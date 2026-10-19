@@ -7,3 +7,7 @@ node_modules/
 
 # Repo git anidado: se preserva en disco con su propia historia, no se absorbe aqui
 agent-framework/skills/ui-ux-pro-max-skill/
+
+# Directorios privados - no commitear
+.planning/
+.codewhale/
