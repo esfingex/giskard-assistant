@@ -121,6 +121,13 @@ mkdir -p config
 echo 'API_TOKEN="RealSecretValue99"' > config/real.env && commit config-real
 out=$(run_hook "$ZERO"); expect_block "B6 secreto en primer commit del repo" "$?" "$out"
 
+# B9: código legítimo — apiKey asignado desde una variable (método), no literal
+new_repo
+mkdir -p src
+echo 'export const x = 1;' > src/base.js && commit base
+echo 'const result = { apiKey: key.trim(), url: conn.url };' > src/conn.js && commit legit-var-assign
+out=$(run_hook "$ZERO"); expect_pass "B9 asignacion desde variable legitima" "$?" "$out"
+
 # B7: bypass de forgejo (no escanea)
 new_repo
 mkdir -p .planning
