@@ -175,10 +175,30 @@ function switchSubTab(tabId) {
     if (!nextTab) return;
 
     const msgDiv = document.getElementById('messages');
-    if (msgDiv) msgDiv.innerHTML = nextTab.messagesHtml || '';
+    if (msgDiv) {
+        msgDiv.innerHTML = nextTab.messagesHtml || '';
+        if (!nextTab.isGenerating) {
+            msgDiv.querySelectorAll('.msg.bot[data-streaming]').forEach(function (el) {
+                el.removeAttribute('data-streaming');
+            });
+        }
+        if (typeof attachCodeBlockActions === 'function') attachCodeBlockActions(msgDiv);
+        if (typeof attachFileClickHandlers === 'function') attachFileClickHandlers(msgDiv);
+    }
     currentActiveModel = nextTab.model || _enabledModelsCache[0] || '';
     currentBotRawText = nextTab.rawText || '';
     currentBotMsgDiv = msgDiv ? msgDiv.querySelector('.msg.bot[data-streaming="true"]') : null;
+    // Pestaña que sigue generando en segundo plano: pintar el parcial ya
+    // acumulado (el HTML guardado puede ir 50ms por detrás).
+    if (nextTab.isGenerating && nextTab.rawText && currentBotMsgDiv) {
+        updateBotMessageDisplay(
+            currentBotMsgDiv,
+            nextTab.rawText,
+            nextTab.model || currentActiveModel,
+            true,
+            false
+        );
+    }
 
     if (activeModelName) {
         activeModelName.textContent = '🤖 ' + (currentActiveModel || 'Modelo');
@@ -243,12 +263,33 @@ function closeSubTab(tabId) {
         _activeTabId = _subTabs[nextIdx].id;
         const nextTab = _subTabs[nextIdx];
         const msgDiv = document.getElementById('messages');
-        if (msgDiv) msgDiv.innerHTML = nextTab.messagesHtml || '';
+        if (msgDiv) {
+            msgDiv.innerHTML = nextTab.messagesHtml || '';
+            if (!nextTab.isGenerating) {
+                msgDiv.querySelectorAll('.msg.bot[data-streaming]').forEach(function (el) {
+                    el.removeAttribute('data-streaming');
+                });
+            }
+            if (typeof attachCodeBlockActions === 'function') attachCodeBlockActions(msgDiv);
+            if (typeof attachFileClickHandlers === 'function') attachFileClickHandlers(msgDiv);
+        }
         currentActiveModel = nextTab.model || '';
+        currentBotRawText = nextTab.rawText || '';
+        currentBotMsgDiv = msgDiv ? msgDiv.querySelector('.msg.bot[data-streaming="true"]') : null;
+        if (nextTab.isGenerating && nextTab.rawText && currentBotMsgDiv) {
+            updateBotMessageDisplay(
+                currentBotMsgDiv,
+                nextTab.rawText,
+                nextTab.model || currentActiveModel,
+                true,
+                false
+            );
+        }
         if (activeModelName) {
             activeModelName.textContent = '🤖 ' + (currentActiveModel || 'Modelo');
         }
         refreshModelProviderBadge();
+        setGenerationState(Boolean(nextTab.isGenerating));
     }
 
     renderSubTabs();

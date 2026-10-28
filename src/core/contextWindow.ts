@@ -27,6 +27,84 @@ export function estimateTokens(text: string): number {
     return Math.max(1, Math.ceil(effective / 3.2));
 }
 
+/** Coste estimado de una lista de mensajes (para presupuestos conjuntos). */
+export function messagesTokenCost(messages: ChatMessage[]): number {
+    let total = 0;
+    for (const message of messages) total += estimateTokens(message.content);
+    return total;
+}
+
+/**
+ * Recorta texto a un máximo de tokens aproximados desde el inicio o el final.
+ * Se usa para conservar la cabecera del sistema y la pregunta del usuario a la
+ * vez que se elimina el contexto intermedio que ya no cabe.
+ */
+export function sliceTextByTokens(
+    text: string,
+    maxTokens: number,
+    from: 'start' | 'end' = 'start'
+): string {
+    if (!text || maxTokens <= 0) return '';
+    if (estimateTokens(text) <= maxTokens) return text;
+
+    let low = 0;
+    let high = text.length;
+    while (low < high) {
+        const mid = Math.ceil((low + high) / 2);
+        const candidate = from === 'start' ? text.slice(0, mid) : text.slice(text.length - mid);
+        if (estimateTokens(candidate) <= maxTokens) {
+            low = mid;
+        } else {
+            high = mid - 1;
+        }
+    }
+    return from === 'start' ? text.slice(0, low) : text.slice(text.length - low);
+}
+
+/**
+ * Ajusta el prompt completo a la ventana del modelo SIN cortar la pregunta del
+ * usuario. Conserva el inicio (reglas/sistema) y el final (la petición actual) y
+ * elimina el bloque intermedio. Si la pregunta por sí sola excede el presupuesto,
+ * se conserva su comienzo y se descarta la cabecera antes que la pregunta.
+ */
+export function fitPromptPreservingQuestion(
+    fullPrompt: string,
+    userPrompt: string | undefined,
+    budgetTokens: number
+): string {
+    if (!fullPrompt) return '';
+    const budget = Math.max(64, Math.floor(budgetTokens));
+    if (estimateTokens(fullPrompt) <= budget) return fullPrompt;
+
+    const marker = '\n\n… [contexto intermedio recortado para ajustar la ventana del modelo] …\n\n';
+    const available = Math.max(32, budget - estimateTokens(marker));
+    const question = (userPrompt || '').trim();
+    const questionIndex = question.length >= 8 ? fullPrompt.lastIndexOf(question) : -1;
+
+    if (questionIndex >= 0) {
+        const head = fullPrompt.slice(0, questionIndex);
+        const tail = fullPrompt.slice(questionIndex);
+        // Reserva una cabecera pequeña; el resto va a la pregunta actual.
+        const headReserve = Math.min(1200, Math.floor(available * 0.3));
+        const tailBudget = Math.min(estimateTokens(tail), Math.max(64, available - headReserve));
+        const headBudget = Math.max(0, available - tailBudget);
+        return (
+            sliceTextByTokens(head, headBudget, 'start') +
+            marker +
+            sliceTextByTokens(tail, tailBudget, 'start')
+        );
+    }
+
+    // Sin coincidencia exacta: conserva el inicio y el final, corta el centro.
+    const headBudget = Math.floor(available * 0.35);
+    const tailBudget = available - headBudget;
+    return (
+        sliceTextByTokens(fullPrompt, headBudget, 'start') +
+        marker +
+        sliceTextByTokens(fullPrompt, tailBudget, 'end')
+    );
+}
+
 /**
  * Sliding window: trim the OLDEST whole turns (user+assistant pairs) until the
  * history fits inside `budget` tokens. The system message and the FIRST user

@@ -10,6 +10,10 @@ import { fetchQwenModels } from './qwenProvider';
 import { fetchOpenRouterModels } from './openrouterProvider';
 import { fetchGiskardSysModels } from './giskardSysProvider';
 import { fetchOllamaModels } from './ollamaProvider';
+import { fetchOpenAiModels } from './openaiProvider';
+import { fetchAnthropicModels } from './anthropicProvider';
+import { fetchGeminiModels } from './geminiProvider';
+import { fetchCustomModels } from './customProvider';
 
 export * from './nvidiaProvider';
 export * from './deepseekProvider';
@@ -18,6 +22,10 @@ export * from './qwenProvider';
 export * from './openrouterProvider';
 export * from './giskardSysProvider';
 export * from './ollamaProvider';
+export * from './openaiProvider';
+export * from './anthropicProvider';
+export * from './geminiProvider';
+export * from './customProvider';
 
 /** Unified Model Fetcher Router dispatching requests to provider-specific client modules.
  * @param url   Base URL of the connection.
@@ -59,7 +67,29 @@ export async function fetchModelsForProvider(
         return await fetchOpenRouterModels(url, apiKey);
     }
 
-    // 6. Local backends: dispatch by Connection.type first, then tag heuristics
+    // 6. Anthropic (x-api-key + /v1/messages) — antes caía al contrato OpenAI.
+    if (cleanTag.includes('anthropic') || cleanUrl.includes('anthropic.com')) {
+        return await fetchAnthropicModels(url, apiKey);
+    }
+
+    // 7. Google Gemini (API nativa para /models; chat OpenAI-compatible).
+    if (
+        cleanTag.includes('gemini') ||
+        cleanTag.includes('google') ||
+        cleanUrl.includes('generativelanguage.googleapis.com')
+    ) {
+        return await fetchGeminiModels(url, apiKey);
+    }
+
+    // 8. OpenAI oficial y custom OpenAI-compatible (vLLM, LM Studio, LocalAI…)
+    if (cleanTag.includes('openai') || cleanUrl.includes('api.openai.com')) {
+        return await fetchOpenAiModels(url, apiKey);
+    }
+    if (cleanTag.includes('custom') || cleanTag.includes('localai') || cleanTag.includes('vllm')) {
+        return await fetchCustomModels(url, apiKey);
+    }
+
+    // 9. Local backends: dispatch by Connection.type first, then tag heuristics
     if (connType === 'local') {
         if (cleanTag.includes('giskard')) {
             return await fetchGiskardSysModels(url);
@@ -68,8 +98,11 @@ export async function fetchModelsForProvider(
         return await fetchOllamaModels(url);
     }
 
-    // 7. Remote connections: try the provider API directly
+    // 10. Remote connections sin tag conocido: probar el contrato OpenAI
+    // genérico primero (una sola request en vez de 5 en cascada).
     if (connType === 'remote') {
+        const customModels = await fetchCustomModels(url, apiKey);
+        if (customModels.length > 0) return customModels;
         let models = await fetchNvidiaModels(url, apiKey);
         if (models.length === 0) models = await fetchDeepseekModels(url, apiKey);
         if (models.length === 0) models = await fetchKimiModels(url, apiKey);
@@ -78,7 +111,7 @@ export async function fetchModelsForProvider(
         return models;
     }
 
-    // 8. Legacy fallback (no connType — backward compatible heuristics)
+    // 11. Legacy fallback (no connType — backward compatible heuristics)
     if (cleanUrl.includes(':3500') || cleanTag.includes('giskard')) {
         return await fetchGiskardSysModels(url);
     }

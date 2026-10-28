@@ -45,6 +45,7 @@ export interface AgentLoopContext {
     ): Promise<void>;
     clearAbort(): void;
     firstEnabledModel(): string;
+    getOverrides?(model: string): { numCtx?: number; numPredict?: number } | undefined;
 }
 
 /** Presupuesto de pasos máximo del bucle agéntico */
@@ -145,10 +146,14 @@ export async function agentLoopOllama(
     const key = tabId || '_main';
     let history = ctx.tabHistory.get(key) || [];
     // Presupuesto dinámico: prompt debe caber en num_ctx - num_predict - margen
-    const numCtx = Math.min(getModelMaxContextWindow(model), 32768);
-    const predictBudget = 8192;
-    const margin = 2000;
-    const loopBudget = Math.max(4000, numCtx - predictBudget - margin);
+    const overrides = ctx.getOverrides?.(model);
+    const numCtx = Math.min(overrides?.numCtx || getModelMaxContextWindow(model), 32768);
+    const predictBudget = Math.min(
+        overrides?.numPredict || 8192,
+        Math.max(512, numCtx - 2048)
+    );
+    const margin = Math.min(2000, Math.max(256, Math.floor(numCtx * 0.05)));
+    const loopBudget = Math.max(1024, numCtx - predictBudget - margin);
     let messages = buildChatMessages(history, system, userContent, loopBudget);
     let finalReply = '';
     let produced = false; // wave 013: ¿el loop produjo una respuesta real del modelo?

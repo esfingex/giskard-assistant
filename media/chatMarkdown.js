@@ -209,6 +209,100 @@ function preprocessMarkdown(text) {
         .join('');
 }
 
+/**
+ * Sanitiza el HTML generado por marked antes de inyectarlo con innerHTML.
+ * CSP ya bloquea scripts, pero un `<img onerror>` o un enlace
+ * `javascript:` siguen siendo vectores en webviews. Se eliminan etiquetas
+ * activas, atributos on*, style/id y URLs peligrosas.
+ */
+function sanitizeRenderedHtml(html) {
+    if (!html) return '';
+    if (typeof document === 'undefined' || typeof document.createElement !== 'function') return html;
+
+    const template = document.createElement('template');
+    template.innerHTML = html;
+
+    const blockedTags = new Set([
+        'SCRIPT',
+        'IFRAME',
+        'OBJECT',
+        'EMBED',
+        'LINK',
+        'META',
+        'STYLE',
+        'FORM',
+        'BASE',
+        'FRAME',
+        'FRAMESET'
+    ]);
+    const allowedAttrs = new Set([
+        'class',
+        'href',
+        'src',
+        'alt',
+        'title',
+        'colspan',
+        'rowspan',
+        'align',
+        'lang',
+        'start',
+        'open',
+        'checked',
+        'disabled',
+        'type'
+    ]);
+
+    const nodes = template.content.querySelectorAll('*');
+    for (const el of nodes) {
+        const tag = el.tagName.toUpperCase();
+        if (blockedTags.has(tag)) {
+            el.remove();
+            continue;
+        }
+        if (tag === 'INPUT' && (el.getAttribute('type') || '').toLowerCase() !== 'checkbox') {
+            el.remove();
+            continue;
+        }
+
+        for (const attr of Array.from(el.attributes)) {
+            const name = attr.name.toLowerCase();
+            const value = (attr.value || '').trim();
+            if (
+                name.startsWith('on') ||
+                name === 'style' ||
+                name === 'id' ||
+                name === 'srcdoc' ||
+                name === 'formaction'
+            ) {
+                el.removeAttribute(attr.name);
+                continue;
+            }
+            if (name === 'href') {
+                if (/^(javascript|vbscript|data:text\/html)/i.test(value)) {
+                    el.removeAttribute(attr.name);
+                } else {
+                    el.setAttribute('rel', 'noopener noreferrer');
+                }
+                continue;
+            }
+            if (name === 'src') {
+                const unsafeData =
+                    /^data:/i.test(value) &&
+                    !/^data:image\/(png|jpe?g|gif|webp);base64,/i.test(value);
+                if (/^(javascript|vbscript)/i.test(value) || unsafeData) {
+                    el.removeAttribute(attr.name);
+                }
+                continue;
+            }
+            if (!allowedAttrs.has(name) && !name.startsWith('aria-')) {
+                el.removeAttribute(attr.name);
+            }
+        }
+    }
+
+    return template.innerHTML;
+}
+
 function formatMarkdown(text) {
     if (!text) return '';
 
@@ -227,16 +321,7 @@ function formatMarkdown(text) {
             if (typeof marked.setOptions === 'function') {
                 marked.setOptions({
                     breaks: true,
-                    gfm: true,
-                    highlight: function (code, lang) {
-                        if (typeof hljs !== 'undefined') {
-                            if (lang && hljs.getLanguage && hljs.getLanguage(lang)) {
-                                return hljs.highlight(code, { language: lang }).value;
-                            }
-                            return hljs.highlightAuto(code).value;
-                        }
-                        return code;
-                    }
+                    gfm: true
                 });
             }
             htmlText = marked.parse(preprocessed);
@@ -247,5 +332,7 @@ function formatMarkdown(text) {
     } else {
         htmlText = escapeHtml(preprocessed);
     }
-    return htmlText;
+    // marked v15 ya no soporta la opción `highlight`; el resaltado real se
+    // aplica sobre el DOM en attachCodeBlockActions (highlightElement).
+    return sanitizeRenderedHtml(htmlText);
 }

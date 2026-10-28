@@ -20,6 +20,7 @@ import {
     updateRun
 } from '../core/agentRegistry';
 import { resolvePromptTarget } from './promptBuilder';
+import { buildChatRequestBody, parseChatSseData, resolveChatEndpoint } from '../core/chatTransport';
 
 /** Bolsa de estado persistente de runs sobre globalState */
 export function makeAgentRunState(context: vscode.ExtensionContext): AgentRunState {
@@ -128,8 +129,28 @@ export class AgentRunner {
 
         const ac = new AbortController();
         this._aborts.set(run.id, ac);
-        const base = target.resolvedRemoteUrl.replace(/\/$/, '');
-        const url = base.endsWith('/chat/completions') ? base : `${base}/chat/completions`;
+        const endpoint = resolveChatEndpoint(
+            target.resolvedRemoteUrl,
+            target.apiKey,
+            target.targetTag
+        );
+        const overrides = this.store.getModelOverrides(run.model);
+        const body = buildChatRequestBody({
+            protocol: endpoint.protocol,
+            model: run.model,
+            stream: true,
+            messages: [
+                { role: 'system', content: AGENT_ROLES[run.role]?.prompt || AGENT_ROLES.ejecutor.prompt },
+                { role: 'user', content: run.task }
+            ],
+            maxTokens: overrides.numPredict || 4096,
+            temperature: overrides.temperature,
+            topP: overrides.topP,
+            thinking: overrides.think,
+            thinkingBudget: overrides.thinkBudget,
+            baseUrl: target.resolvedRemoteUrl,
+            directOpenAi: endpoint.directOpenAi
+        });
 
         // NIM encola los modelos grandes (550b puede tardar minutos en dar el
         // primer token). Latido de espera + timeout de cola con error claro.
@@ -154,21 +175,11 @@ export class AgentRunner {
         }, 30_000);
 
         try {
-            channel.appendLine(`🔄 Conectando a ${base}…`);
-            const res = await fetch(url, {
+            channel.appendLine(`🔄 Conectando a ${endpoint.url}…`);
+            const res = await fetch(endpoint.url, {
                 method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    Authorization: `Bearer ${target.apiKey}`
-                },
-                body: JSON.stringify({
-                    model: run.model,
-                    stream: true,
-                    messages: [
-                        { role: 'system', content: AGENT_ROLES[run.role]?.prompt || AGENT_ROLES.ejecutor.prompt },
-                        { role: 'user', content: run.task }
-                    ]
-                }),
+                headers: endpoint.headers,
+                body: JSON.stringify(body),
                 signal: ac.signal
             });
             if (!res.ok || !res.body) {
@@ -182,56 +193,73 @@ export class AgentRunner {
             let acc = '';
             let reasoningAcc = '';
             let inReasoning = false;
-            while (true) {
-                const { done, value } = await reader.read();
-                if (done) break;
-                buffer += decoder.decode(value, { stream: true });
-                const lines = buffer.split('\n');
-                buffer = lines.pop() || '';
-                for (const line of lines) {
-                    if (!line.startsWith('data:')) continue;
-                    const data = line.slice(5).trim();
-                    if (!data || data === '[DONE]') continue;
+            let streamDone = false;
+
+            const handleLine = (line: string): void => {
+                if (!line.startsWith('data:')) return;
+                const data = line.slice(5).trim();
+                if (!data) return;
+                const delta = parseChatSseData(endpoint.protocol, data);
+                if (delta.error) throw new Error(delta.error);
+                if (delta.done) {
+                    streamDone = true;
+                    return;
+                }
+
+                const reasonTok = delta.reasoning || '';
+                if (reasonTok) {
+                    if (!firstTokenAt) {
+                        firstTokenAt = Date.now();
+                        channel.appendLine(
+                            `🧠 Primer token en ${Math.round((firstTokenAt - startedAt) / 1000)}s — razonando…`
+                        );
+                    }
+                    if (!inReasoning) {
+                        inReasoning = true;
+                        channel.appendLine('🧠 ── Razonamiento ──');
+                    }
+                    reasoningAcc += reasonTok;
+                    channel.append(reasonTok);
+                }
+
+                const tok = delta.content || '';
+                if (tok) {
+                    if (!firstTokenAt) {
+                        firstTokenAt = Date.now();
+                        channel.appendLine(
+                            `🧠 Primer token en ${Math.round((firstTokenAt - startedAt) / 1000)}s`
+                        );
+                    }
+                    if (inReasoning) {
+                        inReasoning = false;
+                        channel.appendLine(`\n── fin razonamiento (${reasoningAcc.length} chars) ──\n💬 Respuesta:`);
+                    }
+                    acc += tok;
+                    channel.append(tok);
+                }
+            };
+
+            try {
+                while (!streamDone) {
+                    const { done, value } = await reader.read();
+                    if (done) break;
+                    buffer += decoder.decode(value, { stream: true });
+                    const lines = buffer.split('\n');
+                    buffer = lines.pop() || '';
+                    for (const line of lines) {
+                        handleLine(line);
+                        if (streamDone) break;
+                    }
+                }
+                // El último chunk puede no terminar en '\n': procesarlo antes de
+                // dar el stream por cerrado.
+                if (buffer.trim() && !streamDone) handleLine(buffer);
+            } finally {
+                if (!streamDone) {
                     try {
-                        const json = JSON.parse(data);
-                        const choice = json.choices && json.choices[0];
-                        const delta = choice?.delta || choice?.message || {};
-                        // Razonamiento (nemotron-3, deepseek-r1, o1...): se muestra
-                        // en el canal — sin esto el run parece colgado mientras
-                        // el modelo piensa minutos antes del primer contenido.
-                        const reasonTok = delta.reasoning_content || delta.reasoning || '';
-                        if (reasonTok) {
-                            if (!firstTokenAt) {
-                                firstTokenAt = Date.now();
-                                channel.appendLine(
-                                    `🧠 Primer token en ${Math.round((firstTokenAt - startedAt) / 1000)}s — razonando…`
-                                );
-                            }
-                            if (!inReasoning) {
-                                inReasoning = true;
-                                channel.appendLine('🧠 ── Razonamiento ──');
-                            }
-                            reasoningAcc += reasonTok;
-                            channel.append(reasonTok);
-                            continue;
-                        }
-                        const tok = delta.content || json.response || '';
-                        if (tok) {
-                            if (!firstTokenAt) {
-                                firstTokenAt = Date.now();
-                                channel.appendLine(
-                                    `🧠 Primer token en ${Math.round((firstTokenAt - startedAt) / 1000)}s`
-                                );
-                            }
-                            if (inReasoning) {
-                                inReasoning = false;
-                                channel.appendLine(`\n── fin razonamiento (${reasoningAcc.length} chars) ──\n💬 Respuesta:`);
-                            }
-                            acc += tok;
-                            channel.append(tok);
-                        }
+                        await reader.cancel();
                     } catch {
-                        // chunk SSE no-JSON: best-effort, se ignora
+                        /* ya cerrado */
                     }
                 }
             }

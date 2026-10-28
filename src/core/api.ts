@@ -20,6 +20,20 @@ export function setConnectionStore(store: ConnectionStore): void {
 /** Returns the active backend URL — from ConnectionStore if set, else VS Code config fallback */
 export function getConnectorUrl(): string {
     if (_store) {
+        const connections = _store.getAll();
+        // Los endpoints REST (/exec, /memory, /list, /llm/stream…) viven en
+        // giskard-sys. Antes se devolvía la PRIMERA conexión activa, que podía
+        // ser un proveedor remoto (NVIDIA/OpenRouter) y romper todo el backend.
+        const giskard = connections.find(
+            (c) => c.isActive && (c.tag === 'giskard-sys' || /:3500(?:\/|$)/.test(c.url))
+        );
+        if (giskard) return giskard.url.replace(/\/$/, '');
+
+        const anyGiskard = connections.find(
+            (c) => c.tag === 'giskard-sys' || /:3500(?:\/|$)/.test(c.url)
+        );
+        if (anyGiskard) return anyGiskard.url.replace(/\/$/, '');
+
         const active = _store.getActive();
         if (active) return active.url.replace(/\/$/, '');
     }
@@ -41,6 +55,24 @@ export function getClientToken(): string {
     return config.get<string>('clientToken', '') || '';
 }
 
+/**
+ * ¿La URL pertenece al backend giskard-sys? Solo ahí se envía el
+ * X-Client-Token: antes se inyectaba en TODAS las requests (NVIDIA,
+ * OpenRouter, DeepSeek…) y filtraba el secreto a terceros.
+ */
+function isGiskardBackendUrl(url: string): boolean {
+    try {
+        const target = new URL(url);
+        const connector = new URL(getConnectorUrl());
+        if (target.origin === connector.origin) return true;
+        const loopback = (host: string) =>
+            host === 'localhost' || host === '127.0.0.1' || host === '::1' || host === '[::1]';
+        return loopback(target.hostname) && loopback(connector.hostname) && target.port === connector.port;
+    } catch {
+        return false;
+    }
+}
+
 /** Wrapper fetch with AbortController timeout (default 15s) */
 export async function fetchWithTimeout(
     url: string,
@@ -50,10 +82,8 @@ export async function fetchWithTimeout(
     const controller = new AbortController();
     const id = setTimeout(() => controller.abort(), timeoutMs);
     try {
-        // Pendiente #2: inyecta X-Client-Token si está configurado — todas las
-        // llamadas a giskard-sys pasan por aquí (stream, exec, agents, list...).
         const headers = new Headers(options.headers);
-        if (!headers.has('X-Client-Token')) {
+        if (!headers.has('X-Client-Token') && isGiskardBackendUrl(url)) {
             const token = getClientToken();
             if (token) headers.set('X-Client-Token', token);
         }
@@ -235,7 +265,13 @@ export async function updateProviderConfig(
 /** Formas de lista de modelos de los proveedores (OpenAI-compatible, Ollama, giskard-sys). */
 export interface ProviderModelsResponse {
     /** OpenAI-compatible (NVIDIA NIM, DeepSeek, Kimi, Qwen, OpenRouter) y giskard-sys */
-    data?: Array<{ id?: string; name?: string }>;
+    data?: Array<{
+        id?: string;
+        name?: string;
+        /** OpenRouter: ventana real del modelo en tokens. */
+        context_length?: number;
+        supported_parameters?: string[];
+    }>;
     /** Ollama /api/tags */
     models?: Array<{ name?: string; id?: string }>;
 }

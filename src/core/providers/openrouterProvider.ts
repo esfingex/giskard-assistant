@@ -8,6 +8,7 @@
  */
 
 import { ProviderModelsResponse, fetchWithTimeout, CLIENT_ID } from '../api';
+import { setModelContextWindow } from '../contextWindow';
 
 export const OPENROUTER_DEFAULT_URL = 'https://openrouter.ai/api/v1';
 
@@ -59,6 +60,13 @@ export async function fetchOpenRouterModels(
         if (res && res.ok) {
             const data = (await res.json().catch(() => null)) as ProviderModelsResponse | null;
             if (data && Array.isArray(data.data) && data.data.length > 0) {
+                // Registrar la ventana REAL de cada modelo: el presupuesto de
+                // contexto deja de asumir 128k para todos (los de 4k fallaban).
+                for (const model of data.data) {
+                    if (model.id && model.context_length && model.context_length > 0) {
+                        setModelContextWindow(model.id, model.context_length);
+                    }
+                }
                 const models = data.data
                     .map((m) => (m.id || '').trim())
                     .filter(filterModel)

@@ -101,6 +101,15 @@ export interface StreamErrorMessage {
     error: string;
 }
 
+/** Cancelación del usuario: no es un error y conserva la respuesta parcial. */
+export interface StreamAbortedMessage {
+    type: 'streamAborted';
+    model?: string;
+    tabId?: string;
+    /** Respuesta visible acumulada antes del abort (sin bloque <think>). */
+    partial?: string;
+}
+
 export interface StreamStatusMessage {
     type: 'streamStatus';
     phase: 'connecting' | 'connected' | 'done';
@@ -221,6 +230,7 @@ export type HostToWebviewMessage =
     | StreamTokenMessage
     | StreamCompleteMessage
     | StreamErrorMessage
+    | StreamAbortedMessage
     | StreamStatusMessage
     | OfflineModeMessage
     | HandoffMessage

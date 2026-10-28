@@ -40,6 +40,29 @@ function cleanModelName(m) {
     return String(m).trim();
 }
 
+/**
+ * Reconciliación del modelo activo: si el modelo elegido desaparece del
+ * catálogo habilitado (conexión borrada, modelo deshabilitado, 404 de NIM…),
+ * el chat no debe quedarse apuntando a un id inexistente. Se cae al primer
+ * modelo disponible y se corrigen también los modelos de las sub-pestañas.
+ */
+function reconcileActiveModel() {
+    const available = _enabledModelsCache.map(cleanModelName).filter(Boolean);
+    if (available.length === 0) {
+        currentActiveModel = '';
+        return;
+    }
+    if (!currentActiveModel || available.indexOf(currentActiveModel) === -1) {
+        currentActiveModel = available[0];
+    }
+    _subTabs.forEach(function (t) {
+        if (!t.model || available.indexOf(t.model) === -1) t.model = currentActiveModel;
+    });
+    if (activeModelName) {
+        activeModelName.textContent = '🤖 ' + (currentActiveModel || 'Modelo');
+    }
+}
+
 // ── Internal Sub-Tabs State Management ──────────────────────────────
 let _subTabs = [{ id: 'tab-1', title: 'Chat 1', model: '', messagesHtml: '' }];
 let _activeTabId = 'tab-1';

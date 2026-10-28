@@ -68,17 +68,33 @@ function addMessageCopyButton(div, text) {
     const btn = document.createElement('button');
     btn.className = 'msg-copy-btn';
     btn.textContent = '📋 Copiar';
+    // El texto se guarda como atributo para que el botón siga funcionando
+    // después de restaurar el historial (innerHTML no conserva `onclick`).
+    btn.setAttribute('data-copy-text', text);
     btn.style.cssText =
         'display:inline-block;margin-top:6px;padding:3px 10px;font-size:10px;cursor:pointer;' +
         'background:rgba(255,255,255,0.06);color:var(--vscode-descriptionForeground,#9ca3af);' +
         'border:1px solid var(--vscode-input-border,#374151);border-radius:4px;user-select:none;';
-    btn.onclick = function () {
-        var payload = text;
+    div.appendChild(btn);
+}
+
+/** Delegación global: cubre botones nuevos y restaurados desde historial. */
+if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+    document.addEventListener('click', function (e) {
+        const btn = e.target && e.target.closest ? e.target.closest('.msg-copy-btn') : null;
+        if (!btn) return;
+        let payload = btn.getAttribute('data-copy-text') || '';
+        if (!payload) {
+            const msg = btn.closest('.msg');
+            const answer = msg ? msg.querySelector('.answer-content') : null;
+            payload = answer ? answer.innerText : msg ? msg.innerText.replace('📋 Copiar', '').trim() : '';
+        }
+        if (!payload) return;
         try {
             if (navigator.clipboard && navigator.clipboard.writeText) {
                 navigator.clipboard.writeText(payload).catch(function () {});
             }
-        } catch (e) {
+        } catch (err) {
             /* sin permiso de clipboard en el webview — cae al host */
         }
         vscode.postMessage({ type: 'copyToClipboard', text: payload });
@@ -86,8 +102,7 @@ function addMessageCopyButton(div, text) {
         setTimeout(function () {
             btn.textContent = '📋 Copiar';
         }, 1500);
-    };
-    div.appendChild(btn);
+    });
 }
 
 /** Fase 3b: render the model's [PLAN] with Approve/Discard buttons */
@@ -128,6 +143,9 @@ function showPlanCard(planText, modelName, tabId) {
 /** Fase 4a: serialize current tabs and persist them in the extension host */
 function persistChatHistory() {
     try {
+        // La pestaña activa vive en el DOM: sin este snapshot se persistía el
+        // HTML viejo (la respuesta recién terminada se perdía al recargar).
+        if (typeof saveCurrentTabState === 'function') saveCurrentTabState();
         const serializable = _subTabs.map(function (t) {
             return {
                 id: t.id,
@@ -165,14 +183,26 @@ function restoreChatHistory(tabs) {
         _activeTabId = restored[0].id;
 
         const firstTab = restored[0];
-        if (messagesDiv) messagesDiv.innerHTML = firstTab.messagesHtml;
+        if (messagesDiv) {
+            messagesDiv.innerHTML = firstTab.messagesHtml;
+            // Un cierre durante el stream pudo persistir data-streaming="true".
+            messagesDiv.querySelectorAll('.msg.bot[data-streaming]').forEach(function (el) {
+                el.removeAttribute('data-streaming');
+            });
+        }
         currentActiveModel = firstTab.model || _enabledModelsCache[0] || '';
         refreshModelProviderBadge(); // wave 014: badge sigue al modelo restaurado
         currentBotRawText = firstTab.rawText || '';
-        currentBotMsgDiv = messagesDiv ? messagesDiv.querySelector('.msg.bot[data-streaming="true"]') : null;
+        currentBotMsgDiv = null;
 
         if (activeModelName) {
             activeModelName.textContent = '🤖 ' + (currentActiveModel || 'Modelo');
+        }
+        // innerHTML no conserva los listeners: re-enganchar copiar, rutas y
+        // bloques de código para que el historial restaurado sea interactivo.
+        if (messagesDiv) {
+            if (typeof attachCodeBlockActions === 'function') attachCodeBlockActions(messagesDiv);
+            if (typeof attachFileClickHandlers === 'function') attachFileClickHandlers(messagesDiv);
         }
         renderSubTabs();
         renderPopoverLists();
@@ -202,9 +232,11 @@ function getActiveBotMsgDiv(tabId) {
     return null;
 }
 
-function updateBotMessageDisplay(div, fullText, modelName, isStreaming) {
+function updateBotMessageDisplay(div, fullText, modelName, isStreaming, syncGlobal) {
     if (!div) return;
-    currentBotRawText = fullText;
+    // Los renders de pestañas en segundo plano NO deben pisar el acumulador
+    // global de la pestaña activa.
+    if (syncGlobal !== false) currentBotRawText = fullText;
 
     const activeModel = modelName || (modelSelect ? modelSelect.value : 'model');
     const modelTagHtml = '<div class="model-tag">🏷️ ' + escapeHtml(activeModel) + '</div>';
@@ -262,6 +294,54 @@ function updateBotMessageDisplay(div, fullText, modelName, isStreaming) {
     }
     attachCodeBlockActions(div);
     attachFileClickHandlers(div);
+}
+
+/**
+ * Coalesce de renders durante el stream: sin esto cada token re-parsea todo
+ * el markdown acumulado (O(n²) en respuestas largas). 50ms mantiene la
+ * sensación de streaming sin bloquear el webview.
+ */
+let _pendingStreamRender = null;
+let _pendingStreamRenderTimer = null;
+
+function scheduleStreamRender(div, text, modelName) {
+    _pendingStreamRender = { div, text, modelName };
+    if (_pendingStreamRenderTimer) return;
+    _pendingStreamRenderTimer = setTimeout(function () {
+        _pendingStreamRenderTimer = null;
+        const pending = _pendingStreamRender;
+        _pendingStreamRender = null;
+        if (!pending || !pending.div) return;
+        if (!document.body.contains(pending.div)) return;
+        if (!pending.div.hasAttribute('data-streaming')) return;
+        updateBotMessageDisplay(pending.div, pending.text, pending.modelName, true);
+    }, 50);
+}
+
+/**
+ * Coalesce de renders para pestañas EN SEGUNDO PLANO: el tab activo no está
+ * en el DOM, así que se re-renderiza su HTML guardado cada 50ms en vez de
+ * parsear markdown en cada token.
+ */
+const _pendingTabRenders = {};
+
+function scheduleTabStreamRender(tab, modelName) {
+    if (!tab || !tab.id || !tab.isGenerating) return;
+    if (_pendingTabRenders[tab.id]) return;
+    _pendingTabRenders[tab.id] = setTimeout(function () {
+        delete _pendingTabRenders[tab.id];
+        if (!tab.isGenerating) return;
+        const tempContainer = document.createElement('div');
+        tempContainer.innerHTML = tab.messagesHtml || '';
+        let botDiv = tempContainer.querySelector('.msg.bot[data-streaming="true"]');
+        if (!botDiv) {
+            const botMsgs = tempContainer.querySelectorAll('.msg.bot');
+            if (botMsgs.length > 0) botDiv = botMsgs[botMsgs.length - 1];
+        }
+        if (!botDiv) return;
+        updateBotMessageDisplay(botDiv, tab.rawText, modelName || tab.model, true, false);
+        tab.messagesHtml = tempContainer.innerHTML;
+    }, 50);
 }
 
 function updateTokenCounter() {

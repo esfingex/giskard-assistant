@@ -223,7 +223,8 @@ export class GiskardChatWebviewProvider implements vscode.WebviewViewProvider {
             clearAbort: () => {
                 this._activeAbortController = null;
             },
-            firstEnabledModel: () => this._store.getEnabledModels()[0] || ''
+            firstEnabledModel: () => this._store.getEnabledModels()[0] || '',
+            getOverrides: (model) => this._store.getModelOverrides(model)
         };
     }
 
@@ -273,7 +274,8 @@ export class GiskardChatWebviewProvider implements vscode.WebviewViewProvider {
                 userPrompt,
                 extractedPath,
                 includeActiveFile,
-                tabId
+                tabId,
+                connectionTag
             ) =>
                 this._streamFromRemoteApi(
                     baseUrl,
@@ -283,7 +285,8 @@ export class GiskardChatWebviewProvider implements vscode.WebviewViewProvider {
                     userPrompt,
                     extractedPath,
                     includeActiveFile,
-                    tabId
+                    tabId,
+                    connectionTag
                 ),
             streamOllamaFallback: (
                 fullPrompt,
@@ -317,7 +320,8 @@ export class GiskardChatWebviewProvider implements vscode.WebviewViewProvider {
         userPrompt?: string,
         extractedPath?: string,
         includeActiveFile?: boolean,
-        tabId?: string
+        tabId?: string,
+        connectionTag?: string
     ) {
         if (!this._view) return;
         this._activeAbortController = new AbortController();
@@ -325,6 +329,8 @@ export class GiskardChatWebviewProvider implements vscode.WebviewViewProvider {
             view: this._view,
             abortController: this._activeAbortController,
             lastBotResponse: { text: '' },
+            connectionTag,
+            overrides: this._store.getModelOverrides(model),
             maybeAutoTriggerDiff: (u, r, p, f) => maybeAutoTriggerDiff(this._diffCtx(), u, r, p, f),
             clearAbort: () => {
                 this._activeAbortController = null;
@@ -394,11 +400,12 @@ export class GiskardChatWebviewProvider implements vscode.WebviewViewProvider {
         const ctx: StreamContext = {
             view: this._view,
             abortController: this._activeAbortController,
-            lastBotResponse: { text: '' }
+            lastBotResponse: { text: '' },
+            overrides: this._store.getModelOverrides(targetModel)
         };
 
         try {
-            await streamFromOllamaLegacy(ctx, ollamaBaseUrl, fullPrompt, targetModel, tabId);
+            await streamFromOllamaLegacy(ctx, ollamaBaseUrl, fullPrompt, targetModel, tabId, userPrompt);
             this._agentState.lastBotResponse = ctx.lastBotResponse.text;
             clearAgentActivity();
             this._view.webview.postMessage({ type: 'streamComplete', model: targetModel, tabId });
@@ -410,7 +417,18 @@ export class GiskardChatWebviewProvider implements vscode.WebviewViewProvider {
                 includeActiveFile
             );
         } catch (err: any) {
-            if (err.name === 'AbortError') return;
+            if (err.name === 'AbortError') {
+                const partial = ctx.lastBotResponse.text;
+                this._agentState.lastBotResponse = partial;
+                clearAgentActivity();
+                this._view?.webview.postMessage({
+                    type: 'streamAborted',
+                    model: targetModel,
+                    tabId,
+                    partial: partial.trim() ? partial : undefined
+                });
+                return;
+            }
             if (this._view) {
                 this._view.webview.postMessage({
                     type: 'streamError',
@@ -437,7 +455,8 @@ export class GiskardChatWebviewProvider implements vscode.WebviewViewProvider {
         const ctx: StreamContext = {
             view: this._view,
             abortController: this._activeAbortController,
-            lastBotResponse: { text: '' }
+            lastBotResponse: { text: '' },
+            overrides: this._store.getModelOverrides(model)
         };
         return await streamOllamaChat(ctx, messages, model, ollamaUrl, tabId);
     }

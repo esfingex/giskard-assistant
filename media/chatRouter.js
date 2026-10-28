@@ -76,11 +76,10 @@ window.addEventListener('message', (event) => {
 
                 currentBotRawText = targetTab ? targetTab.rawText : currentBotRawText;
                 if (targetTokenDiv) {
-                    updateBotMessageDisplay(
+                    scheduleStreamRender(
                         targetTokenDiv,
                         currentBotRawText,
-                        message.model || currentActiveModel,
-                        true
+                        message.model || currentActiveModel
                     );
                 }
 
@@ -89,22 +88,7 @@ window.addEventListener('message', (event) => {
                 }
                 updateTokenCounter();
             } else if (targetTab) {
-                const tempContainer = document.createElement('div');
-                tempContainer.innerHTML = targetTab.messagesHtml || '';
-                let botDiv = tempContainer.querySelector('.msg.bot[data-streaming="true"]');
-                if (!botDiv) {
-                    const botMsgs = tempContainer.querySelectorAll('.msg.bot');
-                    if (botMsgs.length > 0) botDiv = botMsgs[botMsgs.length - 1];
-                }
-                if (botDiv) {
-                    updateBotMessageDisplay(
-                        botDiv,
-                        targetTab.rawText,
-                        message.model || targetTab.model,
-                        true
-                    );
-                    targetTab.messagesHtml = tempContainer.innerHTML;
-                }
+                scheduleTabStreamRender(targetTab, message.model || targetTab.model);
             }
             break;
         }
@@ -144,7 +128,7 @@ window.addEventListener('message', (event) => {
                     addMessageCopyButton(targetCompDiv, stripThinking(displayText) || answerOnly);
                 }
                 currentBotMsgDiv = null;
-                currentBotRawText = '';
+                currentBotRawText = rawFull;
                 updateTokenCounter();
                 setGenerationState(false);
             } else if (targetTab) {
@@ -157,7 +141,8 @@ window.addEventListener('message', (event) => {
                 }
                 if (botDiv) {
                     botDiv.removeAttribute('data-streaming');
-                    updateBotMessageDisplay(botDiv, displayText, message.model || targetTab.model, false);
+                    updateBotMessageDisplay(botDiv, displayText, message.model || targetTab.model, false, false);
+                    addMessageCopyButton(botDiv, stripThinking(displayText) || answerOnly);
                     targetTab.messagesHtml = tempContainer.innerHTML;
                 }
             }
@@ -267,6 +252,16 @@ window.addEventListener('message', (event) => {
                 currentBotMsgDiv = null;
                 currentBotRawText = '';
             }
+            {
+                // No persistir el HTML anterior: la pestaña activa también se limpia.
+                const clearTab = _subTabs.find((t) => t.id === _activeTabId);
+                if (clearTab) {
+                    clearTab.messagesHtml = '';
+                    clearTab.rawText = '';
+                    clearTab.isGenerating = false;
+                }
+            }
+            setGenerationState(false);
             persistChatHistory();
             break;
 
@@ -279,9 +274,7 @@ window.addEventListener('message', (event) => {
             if (Array.isArray(message.enabledModels)) {
                 _enabledModelsCache = message.enabledModels.map(cleanModelName).filter(Boolean);
                 _allModelsCache = _enabledModelsCache.slice();
-                if (_enabledModelsCache.length > 0 && !currentActiveModel) {
-                    currentActiveModel = _enabledModelsCache[0];
-                }
+                reconcileActiveModel();
                 if (activeModelName) {
                     activeModelName.textContent = '🤖 ' + (currentActiveModel || 'Modelo');
                 }
@@ -331,6 +324,7 @@ window.addEventListener('message', (event) => {
             if (!currentActiveModel) {
                 currentActiveModel = _enabledModelsCache[0] || _allModelsCache[0] || '';
             }
+            reconcileActiveModel();
 
             const activeCurTab = _subTabs.find((t) => t.id === _activeTabId);
             if (activeCurTab) {
@@ -483,6 +477,58 @@ window.addEventListener('message', (event) => {
             }
             break;
 
+        case 'streamAborted': {
+            const targetTabId = message.tabId || _activeTabId;
+            const targetTab = _subTabs.find((t) => t.id === targetTabId);
+            if (targetTab) targetTab.isGenerating = false;
+
+            var rawPartial = targetTab ? targetTab.rawText || '' : currentBotRawText;
+            var partialText = rawPartial.trim()
+                ? rawPartial
+                : message.partial || '⛔ Generación detenida por el usuario.';
+            if (targetTab) targetTab.rawText = partialText;
+
+            if (targetTabId === _activeTabId) {
+                const targetAbortDiv = getActiveBotMsgDiv(targetTabId);
+                if (targetAbortDiv) {
+                    targetAbortDiv.removeAttribute('data-streaming');
+                    updateBotMessageDisplay(
+                        targetAbortDiv,
+                        partialText,
+                        message.model || currentActiveModel,
+                        false
+                    );
+                    addMessageCopyButton(targetAbortDiv, stripThinking(partialText) || partialText);
+                }
+                currentBotMsgDiv = null;
+                currentBotRawText = partialText;
+                updateTokenCounter();
+                setGenerationState(false);
+            } else if (targetTab) {
+                const tempContainer = document.createElement('div');
+                tempContainer.innerHTML = targetTab.messagesHtml || '';
+                let botDiv = tempContainer.querySelector('.msg.bot[data-streaming="true"]');
+                if (!botDiv) {
+                    const botMsgs = tempContainer.querySelectorAll('.msg.bot');
+                    if (botMsgs.length > 0) botDiv = botMsgs[botMsgs.length - 1];
+                }
+                if (botDiv) {
+                    botDiv.removeAttribute('data-streaming');
+                    updateBotMessageDisplay(
+                        botDiv,
+                        partialText,
+                        message.model || targetTab.model,
+                        false,
+                        false
+                    );
+                    addMessageCopyButton(botDiv, stripThinking(partialText) || partialText);
+                    targetTab.messagesHtml = tempContainer.innerHTML;
+                }
+            }
+            persistChatHistory();
+            break;
+        }
+
         case 'streamError':
         case 'settingsError': {
             const targetTabId = message.tabId || _activeTabId;
@@ -521,7 +567,7 @@ window.addEventListener('message', (event) => {
                 }
                 if (botDiv) {
                     botDiv.removeAttribute('data-streaming');
-                    updateBotMessageDisplay(botDiv, formattedErr, message.model || targetTab.model, false);
+                    updateBotMessageDisplay(botDiv, formattedErr, message.model || targetTab.model, false, false);
                     targetTab.messagesHtml = tempContainer.innerHTML;
                 }
             }

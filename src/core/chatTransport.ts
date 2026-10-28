@@ -1,0 +1,382 @@
+/**
+ * Giskard Assistant VSCode Extension — Transporte multi-proveedor
+ * Copyright (C) 2025-2026 Giskard Project
+ *
+ * Un solo lugar para resolver endpoint, headers, body y parseo SSE de los
+ * contratos que usa el chat:
+ *   - OpenAI-compatible (OpenAI, DeepSeek, Kimi, Qwen, NIM, OpenRouter, Ollama /v1)
+ *   - Gemini OpenAI-compat (generativelanguage.googleapis.com)
+ *   - Anthropic Messages API (api.anthropic.com)
+ *
+ * Sin dependencias de `vscode` para poder testearse con node:test.
+ */
+
+import type { ChatMessage } from './contextWindow';
+
+export type ChatProtocol = 'openai' | 'anthropic' | 'gemini-openai';
+
+export interface ChatEndpoint {
+    protocol: ChatProtocol;
+    url: string;
+    headers: Record<string, string>;
+    /** API oficial de OpenAI: usa max_completion_tokens y omite temperature en reasoning. */
+    directOpenAi: boolean;
+}
+
+export interface ChatRequestOptions {
+    protocol: ChatProtocol;
+    model: string;
+    messages: ChatMessage[];
+    stream?: boolean;
+    temperature?: number;
+    topP?: number;
+    maxTokens?: number;
+    thinking?: boolean;
+    thinkingBudget?: number;
+    baseUrl?: string;
+    directOpenAi?: boolean;
+}
+
+export interface ChatDelta {
+    content?: string;
+    reasoning?: string;
+    done?: boolean;
+    error?: string;
+}
+
+export interface ModelsEndpoint {
+    url: string;
+    headers: Record<string, string>;
+}
+
+function trimBase(baseUrl: string): string {
+    return (baseUrl || '').trim().replace(/\/+$/, '');
+}
+
+function hostOf(url: string): string {
+    try {
+        return new URL(url).hostname.toLowerCase();
+    } catch {
+        return '';
+    }
+}
+
+export function isAnthropicBase(baseUrl: string, tag?: string): boolean {
+    const cleanTag = (tag || '').toLowerCase();
+    return (
+        cleanTag.includes('anthropic') ||
+        cleanTag.includes('claude') ||
+        hostOf(baseUrl).includes('anthropic.com')
+    );
+}
+
+export function isGeminiBase(baseUrl: string, tag?: string): boolean {
+    const cleanTag = (tag || '').toLowerCase();
+    return (
+        cleanTag.includes('gemini') ||
+        cleanTag.includes('google') ||
+        hostOf(baseUrl).includes('generativelanguage.googleapis.com')
+    );
+}
+
+/** Resuelve el endpoint de chat correcto sin depender de que el usuario escriba /v1. */
+export function resolveChatEndpoint(baseUrl: string, apiKey: string, tag?: string): ChatEndpoint {
+    const base = trimBase(baseUrl);
+    const key = (apiKey || '').trim();
+    const headers: Record<string, string> = {
+        'Content-Type': 'application/json',
+        Accept: 'text/event-stream'
+    };
+
+    if (isAnthropicBase(base, tag)) {
+        let url = base;
+        if (!url.endsWith('/messages')) {
+            url = url.endsWith('/v1') ? `${url}/messages` : `${url}/v1/messages`;
+        }
+        if (key) headers['x-api-key'] = key;
+        headers['anthropic-version'] = '2023-06-01';
+        return { protocol: 'anthropic', url, headers, directOpenAi: false };
+    }
+
+    if (isGeminiBase(base, tag)) {
+        let url = base;
+        if (url.endsWith('/chat/completions')) {
+            // ya viene completa
+        } else if (url.endsWith('/v1beta/openai')) {
+            url = `${url}/chat/completions`;
+        } else if (url.endsWith('/v1beta')) {
+            url = `${url}/openai/chat/completions`;
+        } else if (url.endsWith('/v1')) {
+            url = `${url}/chat/completions`;
+        } else {
+            url = `${url}/v1beta/openai/chat/completions`;
+        }
+        if (key) headers['Authorization'] = `Bearer ${key}`;
+        return { protocol: 'gemini-openai', url, headers, directOpenAi: false };
+    }
+
+    let url = base;
+    if (!url.endsWith('/chat/completions')) {
+        url = url.endsWith('/v1') ? `${url}/chat/completions` : `${url}/v1/chat/completions`;
+    }
+    if (key) headers['Authorization'] = `Bearer ${key}`;
+    return {
+        protocol: 'openai',
+        url,
+        headers,
+        directOpenAi: hostOf(base) === 'api.openai.com'
+    };
+}
+
+/** Endpoint de listado de modelos para cada contrato. */
+export function resolveModelsEndpoint(baseUrl: string, tag: string | undefined, apiKey: string): ModelsEndpoint {
+    const base = trimBase(baseUrl);
+    const key = (apiKey || '').trim();
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+
+    if (isAnthropicBase(base, tag)) {
+        const clean = base.endsWith('/messages') ? base.slice(0, -'/messages'.length) : base;
+        const url = clean.endsWith('/models')
+            ? clean
+            : clean.endsWith('/v1')
+              ? `${clean}/models`
+              : `${clean}/v1/models`;
+        if (key) headers['x-api-key'] = key;
+        headers['anthropic-version'] = '2023-06-01';
+        return { url, headers };
+    }
+
+    if (isGeminiBase(base, tag)) {
+        const native = base
+            .replace(/\/openai\/chat\/completions$/, '')
+            .replace(/\/openai$/, '')
+            .replace(/\/chat\/completions$/, '');
+        const url = `${native}/models?key=${encodeURIComponent(key)}`;
+        return { url, headers };
+    }
+
+    let url = base;
+    if (!url.endsWith('/models')) {
+        url = url.endsWith('/v1') ? `${url}/models` : `${url}/v1/models`;
+    }
+    if (key) headers['Authorization'] = `Bearer ${key}`;
+    return { url, headers };
+}
+
+/** Modelos de razonamiento de OpenAI (o-series / gpt-5+): no aceptan temperature. */
+export function isReasoningModel(model: string): boolean {
+    const clean = (model || '').toLowerCase();
+    return /(^|[/:])o[1-9]($|[-:.])/.test(clean) || /gpt-5/.test(clean) || /gpt-6/.test(clean);
+}
+
+function asText(value: unknown): string {
+    if (typeof value === 'string') return value;
+    if (Array.isArray(value)) {
+        return value
+            .map((part) => {
+                if (typeof part === 'string') return part;
+                if (part && typeof part === 'object') {
+                    const p = part as { text?: unknown; content?: unknown };
+                    return asText(p.text) || asText(p.content);
+                }
+                return '';
+            })
+            .join('');
+    }
+    if (value && typeof value === 'object') {
+        const v = value as { text?: unknown };
+        return asText(v.text);
+    }
+    return '';
+}
+
+function reasoningDetailsText(value: unknown): string {
+    if (!Array.isArray(value)) return '';
+    return value
+        .map((item) => {
+            if (!item || typeof item !== 'object') return '';
+            const d = item as { text?: unknown; summary?: unknown; content?: unknown };
+            return asText(d.text) || asText(d.summary) || asText(d.content);
+        })
+        .join('');
+}
+
+/** Normaliza turnos para Anthropic: solo user/assistant, alternados y empezando por user. */
+function anthropicTurns(messages: ChatMessage[]): Array<{ role: 'user' | 'assistant'; content: string }> {
+    const out: Array<{ role: 'user' | 'assistant'; content: string }> = [];
+    for (const message of messages) {
+        if (message.role !== 'user' && message.role !== 'assistant') continue;
+        const last = out[out.length - 1];
+        if (last && last.role === message.role) {
+            last.content += `\n\n${message.content}`;
+        } else {
+            out.push({ role: message.role, content: message.content });
+        }
+    }
+    if (out.length === 0) out.push({ role: 'user', content: '' });
+    if (out[0].role !== 'user') out.unshift({ role: 'user', content: '(continuación)' });
+    return out;
+}
+
+/** Body correcto por contrato. No incluye opciones que el proveedor rechaza. */
+export function buildChatRequestBody(opts: ChatRequestOptions): Record<string, unknown> {
+    const maxTokens = Math.max(1, Math.floor(opts.maxTokens || 4096));
+    const thinking = Boolean(opts.thinking);
+
+    if (opts.protocol === 'anthropic') {
+        const system = opts.messages
+            .filter((m) => m.role === 'system')
+            .map((m) => m.content)
+            .join('\n\n');
+        const body: Record<string, unknown> = {
+            model: opts.model,
+            messages: anthropicTurns(opts.messages),
+            max_tokens: maxTokens,
+            stream: Boolean(opts.stream)
+        };
+        if (system) body.system = system;
+        if (thinking) {
+            const budget = Math.min(
+                Math.max(1024, opts.thinkingBudget || 2048),
+                Math.max(1024, maxTokens - 1)
+            );
+            body.thinking = { type: 'enabled', budget_tokens: budget };
+            // Anthropic exige temperature=1 con extended thinking.
+            body.temperature = 1;
+        } else {
+            if (opts.temperature !== undefined) body.temperature = opts.temperature;
+            if (opts.topP !== undefined) body.top_p = opts.topP;
+        }
+        return body;
+    }
+
+    const body: Record<string, unknown> = {
+        model: opts.model,
+        messages: opts.messages.map((m) => ({ role: m.role, content: m.content })),
+        stream: Boolean(opts.stream)
+    };
+
+    const reasoningModel = opts.directOpenAi && isReasoningModel(opts.model);
+    if (reasoningModel) {
+        body.max_completion_tokens = maxTokens;
+    } else {
+        body.max_tokens = maxTokens;
+    }
+
+    if (!reasoningModel) {
+        if (opts.temperature !== undefined) body.temperature = opts.temperature;
+        if (opts.topP !== undefined) body.top_p = opts.topP;
+    }
+
+    if (thinking) {
+        if (opts.directOpenAi) {
+            body.reasoning_effort = 'medium';
+        } else if ((opts.baseUrl || '').includes('openrouter.ai')) {
+            body.reasoning = {
+                enabled: true,
+                max_tokens: Math.max(1024, opts.thinkingBudget || 2048)
+            };
+        }
+    }
+
+    return body;
+}
+
+/** Parsea una línea `data:` de SSE. Devuelve contenido, razonamiento o error. */
+export function parseChatSseData(protocol: ChatProtocol, rawData: string): ChatDelta {
+    const data = (rawData || '').trim();
+    if (!data) return {};
+    if (data === '[DONE]') return { done: true };
+
+    let json: any;
+    try {
+        json = JSON.parse(data);
+    } catch {
+        return {};
+    }
+
+    if (protocol !== 'anthropic' && json && json.error) {
+        return {
+            error:
+                json.error?.message ||
+                (typeof json.error === 'string' ? json.error : '') ||
+                'Proveedor devolvió un error en el stream'
+        };
+    }
+
+    if (protocol === 'anthropic') {
+        if (json.type === 'error') {
+            return { error: json.error?.message || 'Anthropic stream error' };
+        }
+        if (json.type === 'message_stop') return { done: true };
+        if (json.type === 'content_block_delta') {
+            const delta = json.delta || {};
+            if (delta.type === 'thinking_delta' && delta.thinking) {
+                return { reasoning: String(delta.thinking) };
+            }
+            if (delta.type === 'text_delta' && delta.text) {
+                return { content: String(delta.text) };
+            }
+            if (delta.text) return { content: String(delta.text) };
+            if (delta.thinking) return { reasoning: String(delta.thinking) };
+        }
+        if (json.type === 'content_block_start') {
+            const block = json.content_block || {};
+            if (block.type === 'text' && block.text) return { content: String(block.text) };
+            if (block.type === 'thinking' && block.thinking) {
+                return { reasoning: String(block.thinking) };
+            }
+        }
+        return {};
+    }
+
+    const choice = json.choices?.[0];
+    const delta = choice?.delta || choice?.message || {};
+    const content =
+        asText(delta.content) ||
+        asText(choice?.text) ||
+        asText(json.content) ||
+        asText(json.response) ||
+        asText(json.text);
+    const reasoning =
+        asText(delta.reasoning_content) ||
+        asText(delta.reasoning) ||
+        reasoningDetailsText(delta.reasoning_details) ||
+        asText(json.thinking) ||
+        asText(json.reasoning_content) ||
+        asText(json.reasoning);
+
+    return {
+        content: content || undefined,
+        reasoning: reasoning || undefined
+    };
+}
+
+/** Parsea una respuesta no-streaming (inline completion / tests). */
+export function parseChatCompletionResponse(
+    protocol: ChatProtocol,
+    json: any
+): { content: string; reasoning: string } {
+    if (protocol === 'anthropic') {
+        const blocks = Array.isArray(json?.content) ? json.content : [];
+        return {
+            content: blocks
+                .filter((b: any) => b?.type === 'text')
+                .map((b: any) => asText(b?.text))
+                .join(''),
+            reasoning: blocks
+                .filter((b: any) => b?.type === 'thinking')
+                .map((b: any) => asText(b?.thinking))
+                .join('')
+        };
+    }
+    const choice = json?.choices?.[0];
+    const msg = choice?.message || {};
+    return {
+        content: asText(msg.content) || asText(choice?.text),
+        reasoning:
+            asText(msg.reasoning_content) ||
+            asText(msg.reasoning) ||
+            reasoningDetailsText(msg.reasoning_details)
+    };
+}

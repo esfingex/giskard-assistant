@@ -119,100 +119,145 @@ export async function handleSearchSmitheryRegistry(view: vscode.WebviewView | un
     }
 }
 
+/** Divide un comando tipo shell en argv sin invocar /bin/sh (evita inyección). */
+function splitCommandLine(command: string): string[] {
+    const parts: string[] = [];
+    let current = '';
+    let quote: '"' | "'" | null = null;
+    for (const ch of (command || '').trim()) {
+        if (quote) {
+            if (ch === quote) quote = null;
+            else current += ch;
+            continue;
+        }
+        if (ch === '"' || ch === "'") {
+            quote = ch;
+            continue;
+        }
+        if (/\s/.test(ch)) {
+            if (current) {
+                parts.push(current);
+                current = '';
+            }
+            continue;
+        }
+        current += ch;
+    }
+    if (current) parts.push(current);
+    return parts;
+}
+
 /** Queries live SSE MCP Server (e.g. Supergateway on http://localhost:3070) over SSE transport in ~130ms */
 export async function querySseMcpTools(serverUrl: string): Promise<McpTool[]> {
     const cleanUrl = serverUrl.trim();
     const sseUrl = cleanUrl.endsWith('/sse') ? cleanUrl : `${cleanUrl.replace(/\/$/, '')}/sse`;
     const hostUrl = sseUrl.substring(0, sseUrl.indexOf('/sse'));
 
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 6000);
     try {
-        const controller = new AbortController();
-        const timeout = setTimeout(() => controller.abort(), 6000);
-
         const response = await fetch(sseUrl, {
             headers: { Accept: 'text/event-stream' },
             signal: controller.signal
         });
 
-        if (!response.ok || !response.body) {
-            clearTimeout(timeout);
-            return [];
-        }
+        if (!response.ok || !response.body) return [];
 
         const reader = response.body.getReader();
         const decoder = new TextDecoder('utf-8');
         let sessionPath = '';
+        let buffer = '';
 
         while (true) {
             const { done, value } = await reader.read();
             if (done) break;
 
-            const text = decoder.decode(value);
-            const match = text.match(/data:\s*(\/message\?sessionId=[\w-]+)/);
+            // stream:true evita romper UTF-8 multibyte entre chunks.
+            buffer += decoder.decode(value, { stream: true });
+            const lines = buffer.split(/\r?\n/);
+            buffer = lines.pop() || '';
 
-            if (match && !sessionPath) {
-                sessionPath = match[1];
-                const postUrl = `${hostUrl}${sessionPath}`;
-
-                // Send initialize immediately without static delays
-                fetch(postUrl, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        jsonrpc: '2.0',
-                        id: 1,
-                        method: 'initialize',
-                        params: {
-                            protocolVersion: '2024-11-05',
-                            capabilities: {},
-                            clientInfo: { name: 'giskard-assistant', version: '4.2.0' }
-                        }
-                    })
-                }).catch(() => {});
-            }
-
-            const lines = text.split('\n');
             for (const line of lines) {
-                if (line.startsWith('data:')) {
-                    const jsonStr = line.substring(5).trim();
-                    try {
-                        const json = JSON.parse(jsonStr);
-                        // When initialize response arrives -> immediately send initialized & tools/list
-                        if (json.id === 1 && json.result) {
-                            const postUrl = `${hostUrl}${sessionPath}`;
-                            fetch(postUrl, {
+                if (!line.startsWith('data:')) continue;
+                const payload = line.slice(5).trim();
+                if (!payload) continue;
+
+                // Endpoint SSE del transporte MCP: /message?sessionId=…
+                if (!sessionPath && payload.startsWith('/message?sessionId=')) {
+                    sessionPath = payload;
+                    const postUrl = `${hostUrl}${sessionPath}`;
+                    void fetchWithTimeout(
+                        postUrl,
+                        {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                                jsonrpc: '2.0',
+                                id: 1,
+                                method: 'initialize',
+                                params: {
+                                    protocolVersion: '2024-11-05',
+                                    capabilities: {},
+                                    clientInfo: { name: 'giskard-assistant', version: '4.2.0' }
+                                }
+                            })
+                        },
+                        5000
+                    ).catch(() => {});
+                    continue;
+                }
+
+                try {
+                    const json = JSON.parse(payload);
+                    const postUrl = `${hostUrl}${sessionPath}`;
+                    // initialize response → initialized + tools/list inmediato
+                    if (json.id === 1 && json.result && sessionPath) {
+                        void fetchWithTimeout(
+                            postUrl,
+                            {
                                 method: 'POST',
                                 headers: { 'Content-Type': 'application/json' },
-                                body: JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' })
-                            }).catch(() => {});
-
-                            fetch(postUrl, {
+                                body: JSON.stringify({
+                                    jsonrpc: '2.0',
+                                    method: 'notifications/initialized'
+                                })
+                            },
+                            5000
+                        ).catch(() => {});
+                        void fetchWithTimeout(
+                            postUrl,
+                            {
                                 method: 'POST',
                                 headers: { 'Content-Type': 'application/json' },
                                 body: JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/list' })
-                            }).catch(() => {});
+                            },
+                            5000
+                        ).catch(() => {});
+                    }
+                    // tools/list response → devolver inmediatamente
+                    if (json.id === 2 && json.result && Array.isArray(json.result.tools)) {
+                        try {
+                            await reader.cancel();
+                        } catch {
+                            /* best-effort */
                         }
-                        // When tools/list response arrives -> return instantly
-                        if (json.id === 2 && json.result && Array.isArray(json.result.tools)) {
-                            clearTimeout(timeout);
-                            try {
-                                reader.cancel();
-                            } catch {}
-                            return json.result.tools.map((t: any) => ({
-                                id: t.name || t.id,
-                                name: t.name || 'tool',
-                                description:
-                                    t.description || t.title || 'Herramienta MCP autogenerada dinámicamente',
-                                enabled: true
-                            }));
-                        }
-                    } catch {}
+                        return json.result.tools.map((t: any) => ({
+                            id: t.name || t.id,
+                            name: t.name || 'tool',
+                            description:
+                                t.description || t.title || 'Herramienta MCP autogenerada dinámicamente',
+                            enabled: true
+                        }));
+                    }
+                } catch {
+                    /* chunk no-JSON (endpoint SSE, ping…) */
                 }
             }
         }
-        clearTimeout(timeout);
     } catch (err) {
         console.warn('[Giskard] Error querying SSE MCP tools:', err);
+    } finally {
+        clearTimeout(timeout);
     }
     return [];
 }
@@ -220,78 +265,100 @@ export async function querySseMcpTools(serverUrl: string): Promise<McpTool[]> {
 /** Queries live STDIO MCP process via JSON-RPC tools/list to dynamically autogenerate tools list */
 export async function queryStdioMcpTools(commandOrUrl: string): Promise<McpTool[]> {
     return new Promise((resolve) => {
-        const parts = commandOrUrl.trim().split(/\s+/);
+        const parts = splitCommandLine(commandOrUrl);
         if (parts.length === 0) return resolve([]);
 
-        let proc: any;
+        let proc: cp.ChildProcess;
         try {
-            proc = cp.spawn(commandOrUrl.trim(), [], { shell: true });
+            // shell:false — el comando se ejecuta como argv, no interpretado por
+            // /bin/sh. Antes shell:true permitía inyección con `;`, `&&`, `$()`.
+            proc = cp.spawn(parts[0], parts.slice(1), {
+                shell: false,
+                windowsHide: true,
+                cwd: vscode.workspace.workspaceFolders?.[0]?.uri.fsPath
+            });
         } catch {
             return resolve([]);
         }
 
-        let output = '';
-        const timeout = setTimeout(() => {
+        let settled = false;
+        let buffer = '';
+        let initialized = false;
+        const settle = (tools: McpTool[]) => {
+            if (settled) return;
+            settled = true;
+            clearTimeout(timeout);
+            clearTimeout(initTimer);
             try {
                 proc.kill();
-            } catch {}
-            resolve([]);
-        }, 5000);
+            } catch {
+                /* ya terminó */
+            }
+            resolve(tools);
+        };
+
+        const send = (payload: Record<string, unknown>) => {
+            try {
+                proc.stdin?.write(JSON.stringify(payload) + '\n');
+            } catch {
+                /* stdin cerrado */
+            }
+        };
+        const sendInitializedAndList = () => {
+            if (initialized) return;
+            initialized = true;
+            send({ jsonrpc: '2.0', method: 'notifications/initialized' });
+            send({ jsonrpc: '2.0', id: 2, method: 'tools/list' });
+        };
+
+        const timeout = setTimeout(() => settle([]), 6000);
+        // Fallback: algunos servidores no responden a initialize pero aceptan
+        // tools/list igualmente. Se envía tras 1.5s si no hubo respuesta.
+        const initTimer = setTimeout(sendInitializedAndList, 1500);
 
         proc.stdout?.on('data', (data: Buffer) => {
-            output += data.toString('utf-8');
-            const lines = output.split('\n');
+            buffer += data.toString('utf-8');
+            const lines = buffer.split(/\r?\n/);
+            buffer = lines.pop() || '';
             for (const line of lines) {
                 if (!line.trim()) continue;
                 try {
                     const json = JSON.parse(line.trim());
-                    if (json.result && Array.isArray(json.result.tools)) {
-                        clearTimeout(timeout);
-                        try {
-                            proc.kill();
-                        } catch {}
-                        const tools: McpTool[] = json.result.tools.map((t: any) => ({
-                            id: t.name || t.id,
-                            name: t.name || 'tool',
-                            description:
-                                t.description || t.title || 'Herramienta MCP autogenerada dinámicamente',
-                            enabled: true
-                        }));
-                        return resolve(tools);
+                    if (json.id === 1 && json.result) {
+                        clearTimeout(initTimer);
+                        sendInitializedAndList();
                     }
-                } catch {}
+                    if (json.result && Array.isArray(json.result.tools)) {
+                        settle(
+                            json.result.tools.map((t: any) => ({
+                                id: t.name || t.id,
+                                name: t.name || 'tool',
+                                description:
+                                    t.description || t.title || 'Herramienta MCP autogenerada dinámicamente',
+                                enabled: true
+                            }))
+                        );
+                        return;
+                    }
+                } catch {
+                    /* línea no-JSON (logs del servidor) */
+                }
             }
         });
 
-        proc.on('error', () => {
-            clearTimeout(timeout);
-            resolve([]);
+        proc.on('error', () => settle([]));
+        proc.on('exit', () => settle([]));
+
+        send({
+            jsonrpc: '2.0',
+            id: 1,
+            method: 'initialize',
+            params: {
+                protocolVersion: '2024-11-05',
+                capabilities: {},
+                clientInfo: { name: 'giskard-assistant', version: '4.2.0' }
+            }
         });
-
-        try {
-            const initReq =
-                JSON.stringify({
-                    jsonrpc: '2.0',
-                    id: 1,
-                    method: 'initialize',
-                    params: {
-                        protocolVersion: '2024-11-05',
-                        capabilities: {},
-                        clientInfo: { name: 'giskard-assistant', version: '4.2.0' }
-                    }
-                }) + '\n';
-
-            proc.stdin.write(initReq);
-
-            setTimeout(() => {
-                try {
-                    proc.stdin.write(
-                        JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }) + '\n'
-                    );
-                    proc.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/list' }) + '\n');
-                } catch {}
-            }, 400);
-        } catch {}
     });
 }
 
@@ -407,9 +474,13 @@ export async function handleTestMcpServer(
         if (cleanUrl.startsWith('http')) {
             const sseUrl = cleanUrl.endsWith('/sse') ? cleanUrl : `${cleanUrl.replace(/\/$/, '')}/sse`;
 
-            let res = await fetch(sseUrl, { headers: { Accept: 'text/event-stream' } }).catch(() => null);
+            let res = await fetchWithTimeout(
+                sseUrl,
+                { headers: { Accept: 'text/event-stream' } },
+                6000
+            ).catch(() => null);
             if (!res || !res.ok) {
-                res = await fetch(cleanUrl).catch(() => null);
+                res = await fetchWithTimeout(cleanUrl, {}, 6000).catch(() => null);
             }
 
             const ms = Date.now() - start;

@@ -14,31 +14,18 @@ import { AgentState, AgentLoopContext, loadProjectRules, agentLoopOllama } from 
 import { DiffContext, maybeAutoTriggerDiff } from './diffHandlers';
 import { handleOpenFile } from './toolHandlers';
 import { clearAgentActivity } from './statusBar';
-import { createThinkingEmitter } from './streamManager';
+import { streamFromGiskardSys, StreamContext } from './streamManager';
 import { getActiveMcpPromptContext } from './mcpHandlers';
-import { getClientId, getClientToken, getConnectorUrl } from '../core/api';
+import { getConnectorUrl } from '../core/api';
 import {
     buildSystemHeader,
     extractOpenFileTarget,
-    extractSseContentToken,
     includeActiveFileContext,
     injectWorkspacePrefix,
     maybeApplyLastResponse,
     PROVIDER_DISPLAY_NAMES,
     resolvePromptTarget
 } from './promptBuilder';
-
-/** Forma mínima de un chunk SSE para clasificar razonamiento vs respuesta. */
-interface SseChunk {
-    choices?: Array<{
-        delta?: { content?: string; reasoning_content?: string; reasoning?: string };
-        message?: { content?: string; reasoning_content?: string };
-    }>;
-    content?: string;
-    response?: string;
-    thinking?: string;
-    reasoning_content?: string;
-}
 
 /** Dependencias del orquestador de prompts (implementado por GiskardChatWebviewProvider). */
 export interface PromptHost {
@@ -60,7 +47,8 @@ export interface PromptHost {
         userPrompt?: string,
         extractedPath?: string,
         includeActiveFile?: boolean,
-        tabId?: string
+        tabId?: string,
+        connectionTag?: string
     ): Promise<void>;
     streamOllamaFallback(
         fullPrompt: string,
@@ -246,7 +234,8 @@ export async function handlePrompt(
                 prompt,
                 targetPathMatch,
                 includeActiveFile,
-                tabId
+                tabId,
+                targetTag
             );
             return;
         }
@@ -298,95 +287,27 @@ export async function handlePrompt(
         }
 
         host.setAbort(new AbortController());
-        const signal = host.getAbort()!.signal;
+        const abortController = host.getAbort()!;
+        const lastBotResponse = { text: '' };
+        const streamCtx: StreamContext = {
+            view,
+            abortController,
+            lastBotResponse,
+            overrides: host.store.getModelOverrides(targetModel)
+        };
 
         try {
-            const streamUrl = `${connectorUrl}/llm/stream`;
-            // Historial compartido con el dashboard: session_id = nombre del workspace
-            const sessionName = vscode.workspace.workspaceFolders?.[0]?.name || 'default';
-            const payload = {
-                prompt: fullPrompt,
-                model: targetModel || undefined,
-                session_id: sessionName,
-                project: sessionName
-            };
-            const response = await fetch(streamUrl, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    Accept: 'text/event-stream',
-                    'X-Client-Id': getClientId(),
-                    // Auth simétrica con giskard-sys: en modo strict el stream
-                    // también exige el token (mismo criterio que el resto del API).
-                    'X-Client-Token': getClientToken()
-                },
-                body: JSON.stringify(payload),
-                signal
-            });
-
-            if (!response.ok || !response.body) {
-                const errText = await response.text().catch(() => response.statusText);
-                throw new Error(`Servidor respondió HTTP ${response.status}: ${errText}`);
-            }
-
-            view.webview.postMessage({ type: 'streamStatus', phase: 'connected', isLocal: true, tabId });
-            const reader = response.body.getReader();
-            const decoder = new TextDecoder('utf-8');
-            const emitter = createThinkingEmitter(view, targetModel, tabId);
-            let buffer = '';
-
-            while (true) {
-                const { done, value } = await reader.read();
-                if (done) break;
-
-                buffer += decoder.decode(value, { stream: true });
-                const lines = buffer.split('\n');
-                buffer = lines.pop() || '';
-
-                for (const line of lines) {
-                    if (!line || line.startsWith(':')) continue;
-
-                    if (line.startsWith('data:')) {
-                        const rawData = line.substring(line.indexOf(':') + 1);
-                        if (rawData.trim() === '[DONE]') continue;
-
-                        const tokenStr = rawData.startsWith(' ') ? rawData.substring(1) : rawData;
-                        if (!tokenStr) continue;
-
-                        try {
-                            const json = JSON.parse(tokenStr.trim());
-                            const contentToken = extractSseContentToken(json);
-                            const j = json as SseChunk;
-                            const reasoningField =
-                                j?.choices?.[0]?.delta?.reasoning_content ||
-                                j?.choices?.[0]?.delta?.reasoning ||
-                                j?.choices?.[0]?.message?.reasoning_content ||
-                                j?.thinking ||
-                                j?.reasoning_content ||
-                                '';
-                            const contentField =
-                                j?.choices?.[0]?.delta?.content ||
-                                j?.choices?.[0]?.message?.content ||
-                                j?.content ||
-                                j?.response ||
-                                '';
-
-                            if (contentToken) {
-                                emitter.push(contentToken, Boolean(reasoningField) && !contentField);
-                            } else if (tokenStr) {
-                                // Token JSON válido sin forma conocida (p. ej. un
-                                // tool-call inline `{"tool": ...}`): NO descartarlo.
-                                emitter.push(tokenStr, false);
-                            }
-                        } catch {
-                            if (tokenStr) emitter.push(tokenStr, false);
-                        }
-                    }
-                }
-            }
-
-            // Wave 015: historial/diff solo con la respuesta visible
-            const answerText = emitter.finish().answer;
+            // Una sola implementación de stream giskard-sys (streamManager):
+            // antes este archivo duplicaba el parser SSE y el manejo de headers.
+            await streamFromGiskardSys(
+                streamCtx,
+                connectorUrl,
+                fullPrompt,
+                targetModel,
+                tabId,
+                prompt
+            );
+            const answerText = lastBotResponse.text;
             host.agentState.lastBotResponse = answerText;
             clearAgentActivity();
             if (!answerText.trim()) {
@@ -409,7 +330,20 @@ export async function handlePrompt(
                 includeActiveFile
             );
         } catch (err: any) {
-            if (err.name === 'AbortError') return;
+            if (err.name === 'AbortError') {
+                // Cancelación del usuario: conservar la respuesta parcial y
+                // cerrar el spinner del webview (antes quedaba "generando").
+                const partial = lastBotResponse.text;
+                host.agentState.lastBotResponse = partial;
+                clearAgentActivity();
+                view.webview.postMessage({
+                    type: 'streamAborted',
+                    model: targetModel,
+                    tabId,
+                    partial: partial.trim() ? partial : undefined
+                });
+                return;
+            }
 
             try {
                 view.webview.postMessage({ type: 'offlineMode', active: true });

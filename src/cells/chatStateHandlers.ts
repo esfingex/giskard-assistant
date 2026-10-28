@@ -8,7 +8,7 @@
 
 import * as vscode from 'vscode';
 import { ConnectionStore } from '../core/connectionStore';
-import { fetchLlmModels, fetchLlmModelsGrouped, execCliCommand, getConnectorUrl } from '../core/api';
+import { fetchLlmModelsGrouped, execCliCommand, getConnectorUrl } from '../core/api';
 import { fetchOllamaModels } from '../core/providers';
 import { ConnectionModelsGroup } from '../core/api';
 import { HostToWebviewMessage } from '../core/webviewContract';
@@ -33,7 +33,6 @@ export async function sendModelsList(ctx: ChatStateContext): Promise<void> {
     const activeName = activeConn?.name || (activeConn?.type === 'remote' ? 'Remote API' : 'Giskard-Sys');
 
     const groups = await fetchLlmModelsGrouped().catch(() => []);
-    const remoteModels = await fetchLlmModels().catch(() => []);
 
     const ollamaConn = ctx.store.getAll().find((c) => c.tag === 'ollama' || c.url.includes(':11434'));
     const ollamaUrl = ollamaConn?.url || 'http://127.0.0.1:11434';
@@ -52,12 +51,19 @@ export async function sendModelsList(ctx: ChatStateContext): Promise<void> {
 
     // Solo los modelos de conexiones ACTIVAS son candidatos visibles (las
     // conexiones deshabilitadas —p. ej. Ollama apagado— quedan fuera).
-    const knownModels = new Set([...flatGroupModels, ...remoteModels].filter((m) => Boolean(m)));
+    // `fetchLlmModelsGrouped` ya consulta TODAS las conexiones activas; antes
+    // se llamaba también a fetchLlmModels() y se repetían todas las requests.
+    const knownModels = new Set(flatGroupModels.filter((m) => Boolean(m)));
 
     // Regla estricta del picker: SOLO lo que el usuario habilitó en el sidebar,
     // existente en conexiones ACTIVAS. El webview recibe la lista YA filtrada
     // (antes le mandábamos el store completo y pintaba modelos desconectados).
-    const visibleModels = enabledModels.filter((m) => knownModels.has(m));
+    // Si el catálogo remoto falló por red (knownModels vacío), NO se vacía el
+    // picker: se cae a la lista habilitada del store.
+    const visibleModels =
+        knownModels.size === 0
+            ? enabledModels
+            : enabledModels.filter((m) => knownModels.has(m) || m.startsWith('local:'));
 
     ctx.postMessage({ type: 'setEnabledModels', enabledModels: visibleModels });
 

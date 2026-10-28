@@ -145,6 +145,8 @@ function send(isAutoFollowUp) {
     if (curTab) {
         curTab.isGenerating = true;
         curTab.model = currentActiveModel;
+        // Nueva generación: el acumulador del tab no debe arrastrar la respuesta anterior.
+        curTab.rawText = '';
     }
 
     const bMsg = document.createElement('div');

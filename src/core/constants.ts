@@ -31,7 +31,19 @@ export const SECRET_REF_PREFIX = 'conn_';
 // ── Tags de proveedor ───────────────────────────────────────────────────────
 
 /** Tags que cuentan como conexión REMOTA (getActiveRemote) */
-export const REMOTE_PROVIDER_TAGS = ['nvidia', 'deepseek', 'kimi', 'qwen', 'openai', 'openrouter'];
+export const REMOTE_PROVIDER_TAGS = [
+    'nvidia',
+    'deepseek',
+    'kimi',
+    'qwen',
+    'openai',
+    'openrouter',
+    'anthropic',
+    'gemini',
+    'groq',
+    'mistral',
+    'custom'
+];
 
 /** Tags que cuentan como conexión LOCAL (getActiveLocal) */
 export const LOCAL_PROVIDER_TAGS = ['giskard-sys', 'ollama'];

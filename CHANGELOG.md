@@ -1,5 +1,27 @@
 # CHANGELOG — Giskard Assistant (VSCode Extension)
 
+## [4.7.0] - 2026-10-28
+
+### Added
+- **Transporte multi-proveedor único (`src/core/chatTransport.ts`):** endpoint, headers, body y parseo SSE por contrato (`openai`, `anthropic`, `gemini-openai`). Anthropic usa `/v1/messages` + `x-api-key` + `anthropic-version`; Gemini usa `/v1beta/openai/chat/completions`; OpenAI oficial usa `max_completion_tokens` y omite `temperature` en modelos de razonamiento. Chat remoto, agentes, inline completion y giskard-sys comparten el mismo parser.
+- **OpenAI, Anthropic, Gemini y custom como proveedores de primera clase:** listado de modelos por contrato (`/v1/models`, `models?key=`), tags remotos y nombres de display propios; dejan de caer al fallback OpenAI genérico.
+- **Presupuesto de contexto por tokens (`contextWindow.ts`):** `messagesTokenCost`, `sliceTextByTokens` y `fitPromptPreservingQuestion` reservan la salida y conservan cabecera + pregunta. Se aplica a streams remotos, giskard-sys, Ollama y bucle agéntico — los modelos de 4k/8k dejan de morir por prompts gigantes.
+- **`streamAborted`:** cancelar la generación ya no es un error; conserva la respuesta parcial, cierra el spinner y persiste el histórico.
+- **Reintentos y timeout TTFB:** 429/5xx con `Retry-After` en streams remotos; el timeout cubre hasta el primer token y mantiene el latido de cola de los modelos grandes.
+- **Reconciliación del picker e historial:** el modelo activo cae al primero disponible si desaparece del catálogo; el historial restaurado reengancha copiar/rutas/bloques de código; las pestañas en segundo plano coalescen renders cada 50 ms y no pisan el acumulador de la pestaña activa.
+- **Markdown seguro y resaltado real:** sanitización de HTML (scripts, `on*`, `javascript:`, `data:` no-imagen) y `hljs.highlightElement` post-render (marked v15 ya no soporta `highlight`).
+- **MCP robusto:** stdio con `shell:false` (argv sin inyección), handshake `initialize` con espera real y fallback a 1.5 s, parser SSE con buffer y `stream:true`.
+
+### Fixed
+- Endpoints Gemini/Anthropic y listado de modelos por contrato.
+- `X-Client-Token` ya no se filtra a proveedores externos: solo se inyecta hacia giskard-sys.
+- `getConnectorUrl()` prioriza giskard-sys (`tag` o `:3500`) sobre la primera conexión activa.
+- El picker ya no se vacía si el catálogo falla por red; se cae a los modelos habilitados.
+- `sendModelsList` deja de duplicar todas las requests de modelos (llamaba dos veces al mismo fetch).
+- OpenRouter registra la ventana real (`context_length`) en vez de asumir 128k.
+- Inline completion usa `/api/chat` en Ollama, `/llm/stream` en giskard-sys y el transporte compartido en remotos.
+- Tests de regresión nuevos: transporte multi-proveedor (16), presupuesto de contexto (8) y contrato de `streamAborted`.
+
 ## [4.6.0] - 2026-10-28
 
 ### Added

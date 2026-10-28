@@ -84,8 +84,25 @@ function attachFileClickHandlers(container) {
     });
 }
 
+/**
+ * Resaltado real post-render. marked v15 ignora la opción `highlight`, así
+ * que highlight.js se aplica sobre los nodos ya insertados en el DOM.
+ */
+function applySyntaxHighlighting(container) {
+    if (!container || typeof hljs === 'undefined' || typeof hljs.highlightElement !== 'function') return;
+    container.querySelectorAll('pre code').forEach((el) => {
+        if (el.getAttribute('data-highlighted') === 'yes') return;
+        try {
+            hljs.highlightElement(el);
+        } catch (e) {
+            /* lenguaje desconocido: dejar el texto plano */
+        }
+    });
+}
+
 function attachCodeBlockActions(container) {
     if (!container) return;
+    applySyntaxHighlighting(container);
     const pres = container.querySelectorAll('pre');
     let codeBlockCount = 0;
     let lastCodeText = '';
