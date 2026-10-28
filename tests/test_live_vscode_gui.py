@@ -2,7 +2,7 @@
 """
 🖥️ PRUEBA GUI EN VIVO — GISKARD ASSISTANT Y PEQUÉN USB EN VSCODE REAL (LINUX)
 Esta prueba realiza una validación visual e interactiva en vivo:
-1. Abre VSCode real (modo no-headless) en la carpeta /home/esfingex/Github/pequen-usb.
+1. Abre VSCode real (modo no-headless) en la carpeta configurada por TEST_PROJECT_PATH.
 2. Utiliza xdotool para detectar y enfocar la ventana de VSCode en el escritorio Linux.
 3. Envía una consulta de análisis y compilación al conector Giskard Assistant.
 4. Inspecciona la maquetación de la respuesta (pensamientos <think>, listas y bloques de código).

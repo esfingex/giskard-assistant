@@ -60,6 +60,7 @@ function showToolApprovalCard(title, detail, onApprove, onDeny) {
 
 function parseToolCalls(text) {
     const toolCalls = [];
+    const removedRanges = [];
     if (!text) return { cleanText: '', toolCalls: [] };
 
     // 1. Formato [TOOL_CALL] ... [/END_TOOL] y <tool_call> ... </tool_call>
@@ -69,6 +70,7 @@ function parseToolCalls(text) {
     for (const re of [bracketRe, xmlRe]) {
         let match;
         while ((match = re.exec(text)) !== null) {
+            removedRanges.push([match.index, match.index + match[0].length]);
             try {
                 const call = JSON.parse(match[1].trim());
                 toolCalls.push(call);
@@ -77,6 +79,8 @@ function parseToolCalls(text) {
     }
 
     // 2. Balanced brace JSON tool call parser for nested objects like {"tool":"read_file", "args":{"path":"..."}}
+    //    También cubre el JSON suelto {"action":"list_dir","args":{...}} que emiten
+    //    algunos modelos: se ejecuta igual y se oculta del texto visible.
     let idx = text.indexOf('{');
     while (idx !== -1) {
         let depth = 0;
@@ -122,6 +126,7 @@ function parseToolCalls(text) {
                             args: Array.isArray(args.args) ? args.args : undefined,
                             content: content
                         });
+                        removedRanges.push([idx, endIdx + 1]);
                     }
                 }
             } catch (e) {}
@@ -129,9 +134,26 @@ function parseToolCalls(text) {
         idx = text.indexOf('{', idx + 1);
     }
 
-    const cleanText = text
-        .replace(/\[TOOL_CALL\]\s*[\s\S]*?\s*\[\/END_TOOL\]/gi, '')
-        .replace(/<tool_call>\s*[\s\S]*?\s*<\/tool_call>/gi, '')
+    // Quita del texto visible los bloques de tool call (tags y JSON suelto).
+    // Se fusionan rangos solapados y se eliminan de atrás hacia adelante para
+    // no desplazar los índices.
+    removedRanges.sort((a, b) => a[0] - b[0]);
+    const merged = [];
+    for (const range of removedRanges) {
+        const last = merged[merged.length - 1];
+        if (last && range[0] <= last[1]) {
+            last[1] = Math.max(last[1], range[1]);
+        } else {
+            merged.push([range[0], range[1]]);
+        }
+    }
+    let cleanText = text;
+    for (let i = merged.length - 1; i >= 0; i--) {
+        cleanText = cleanText.slice(0, merged[i][0]) + cleanText.slice(merged[i][1]);
+    }
+    cleanText = cleanText
+        .replace(/[ \t]+\n/g, '\n')
+        .replace(/\n{3,}/g, '\n\n')
         .trim();
     return { cleanText, toolCalls };
 }
@@ -148,12 +170,32 @@ function appendSystemMessage(html, icon) {
     messagesDiv.scrollTop = messagesDiv.scrollHeight;
 }
 
+/**
+ * Pill compacta de actividad de tools (leer/listar/buscar/glob/exec).
+ * Existe desde el commit de "activity stream pills", pero su definición se
+ * perdió: los handlers de resultados llamaban a esta función inexistente y
+ * lanzaban ReferenceError, dejando el chat pegado tras "Listando...".
+ */
+function appendActivityPill(html, icon) {
+    const messagesDiv = document.getElementById('messages');
+    if (!messagesDiv) return null;
+    const div = document.createElement('div');
+    div.className = 'msg bot activity-pill';
+    div.style.cssText =
+        'opacity:0.9;border-left:3px solid #38bdf8;padding:3px 8px;font-size:10px;align-self:flex-start;';
+    div.innerHTML =
+        '<span style="color:#38bdf8;font-weight:bold;">' + (icon || '🔧') + '</span> ' + html;
+    messagesDiv.appendChild(div);
+    messagesDiv.scrollTop = messagesDiv.scrollHeight;
+    return div;
+}
+
 function dispatchToolCalls(toolCalls) {
     for (const call of toolCalls) {
         const args = call.args || call;
         switch (call.action) {
             case 'read_file':
-                appendSystemMessage('📖 Leyendo <code>' + escapeHtml(call.path) + '</code>...', '📂');
+                appendActivityPill('Leyendo <code>' + escapeHtml(call.path) + '</code>...', '📖');
                 vscode.postMessage({ type: 'toolReadFile', path: call.path, id: Date.now() });
                 break;
             case 'write_file': {
@@ -205,16 +247,16 @@ function dispatchToolCalls(toolCalls) {
                 break;
             }
             case 'list_dir':
-                appendSystemMessage('📂 Listando <code>' + escapeHtml(call.path || '.') + '</code>...', '📂');
+                appendActivityPill('Listando <code>' + escapeHtml(call.path || '.') + '</code>...', '📂');
                 vscode.postMessage({ type: 'toolListDir', path: call.path || '.', id: Date.now() });
                 break;
             case 'search':
-                appendSystemMessage('🔍 Buscando <code>' + escapeHtml(call.query || '') + '</code>...', '🔍');
+                appendActivityPill('Buscando <code>' + escapeHtml(call.query || '') + '</code>...', '🔍');
                 vscode.postMessage({ type: 'toolSearch', query: call.query || '', id: Date.now() });
                 break;
             case 'glob':
-                appendSystemMessage(
-                    '🗂️ Glob <code>' + escapeHtml(call.pattern || '**/*') + '</code>...',
+                appendActivityPill(
+                    'Glob <code>' + escapeHtml(call.pattern || '**/*') + '</code>...',
                     '🗂️'
                 );
                 vscode.postMessage({ type: 'toolGlob', pattern: call.pattern || '**/*', id: Date.now() });

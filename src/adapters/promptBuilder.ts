@@ -62,7 +62,8 @@ export async function maybeApplyLastResponse(
 /** Header de capacidades del agente (contrato de salida esperado del modelo). */
 export const SYSTEM_CAPABILITIES_HEADER = `[VS CODE AGENT CAPABILITIES]: You are an integrated coding agent in VS Code.
 • REASONING & THINKING: Put step-by-step internal reasoning inside <thinking>...</thinking> tags before providing your answer.
-• TOOL EXECUTION: Emit tool calls as <tool_call>{"action": "read_file", "path": "src/extension.ts"} or [TOOL_CALL] {"tool": "read_file", "args": {"path": "src/extension.ts"}} [/END_TOOL].
+• TOOL EXECUTION: Emit tool calls as <tool_call>{"action": "read_file", "path": "src/extension.ts"}</tool_call> or [TOOL_CALL] {"tool": "read_file", "args": {"path": "src/extension.ts"}} [/END_TOOL]. Always wrap the JSON in one of those tags; never leave a bare JSON object in the visible answer.
+• PATHS: Use workspace-relative paths (e.g. "src/extension.ts"). Absolute paths inside the workspace are accepted, but relative is preferred.
 • TO WRITE OR EDIT A FILE: Place a comment with the relative file path on line 1 of your code block (e.g. // src/extension.ts).
 • TO LIST A DIRECTORY: Emit [TOOL_CALL] {"tool": "list_dir", "args": {"path": "src"}} [/END_TOOL].
 • TO SEARCH FILE CONTENTS: Emit [TOOL_CALL] {"tool": "search", "args": {"query": "functionName"}} [/END_TOOL].

@@ -2,7 +2,7 @@
 """
 🧪 Pruebas Interactivas End-to-End — Instalación Completa de pequen-usb vía Giskard
 Simula una interacción real de VSCode:
-1. Monta el proyecto pequen-usb en /home/esfingex/Github/pequen-usb.
+1. Monta el proyecto de prueba configurado por TEST_PROJECT_PATH.
 2. Envía un prompt solicitando la instalación completa con ./install.sh.
 3. Extrae y ejecuta ./install.sh en el Sandbox Jail.
 4. Verifica los artefactos instalados en el sistema de usuario (~/.local/share/gnome-shell/extensions y ~/.config/systemd/user).

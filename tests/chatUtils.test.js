@@ -59,6 +59,29 @@ test('parseToolCalls: texto vacio devuelve vacio', () => {
     assert.equal(toolCalls.length, 0);
 });
 
+test('parseToolCalls: JSON suelto se parsea y se oculta del texto visible', () => {
+    // Caso real: algunos modelos emiten el tool call sin [TOOL_CALL]/<tool_call>.
+    const absolutePath = path.join(path.sep, 'repo', 'demo');
+    const text =
+        'Voy a revisar el proyecto.\n' +
+        `{"action": "list_dir", "args": {"path": ${JSON.stringify(absolutePath)}}}\n` +
+        'Después te cuento.';
+    const { cleanText, toolCalls } = parseToolCalls(text);
+    assert.equal(toolCalls.length, 1);
+    assert.equal(toolCalls[0].action, 'list_dir');
+    assert.equal(toolCalls[0].path, absolutePath);
+    assert.ok(!cleanText.includes('"action"'), 'el JSON del tool call no debe quedar visible');
+    assert.ok(cleanText.includes('Voy a revisar el proyecto.'));
+    assert.ok(cleanText.includes('Después te cuento.'));
+});
+
+test('parseToolCalls: JSON normal sin action/tool se conserva visible', () => {
+    const text = 'Config: {"name": "demo", "value": 1}';
+    const { cleanText, toolCalls } = parseToolCalls(text);
+    assert.equal(toolCalls.length, 0);
+    assert.ok(cleanText.includes('"name"'), 'un JSON que no es tool call no se oculta');
+});
+
 // ─── preprocessMarkdown: alertas GitHub ───────────────────────────────────────
 
 test('alertas multilinea: bloque completo dentro del div, sin ">" visible', () => {

@@ -4,6 +4,7 @@
  */
 
 import * as vscode from 'vscode';
+import * as path from 'path';
 import { GiskardResponse, getConnectorUrl, getClientId, fetchWithTimeout } from '../core/api';
 // Ciclo ESM seguro: function declarations hoisted, sin uso a nivel de evaluación de módulo.
 import { applyCodeToDocument } from './toolApply';
@@ -91,6 +92,32 @@ export async function resolveWorkspaceFile(targetPath: string): Promise<vscode.T
     return null;
 }
 
+/**
+ * Resuelve una ruta provista por el modelo a una URI del workspace.
+ * Acepta rutas relativas y absolutas DENTRO del workspace (los modelos a
+ * veces mandan la ruta absoluta del proyecto en vez de `src`). Con el sandbox
+ * activo (default) rechaza rutas externas y traversal con '..'.
+ */
+export function resolveWorkspaceUri(targetPath: string): vscode.Uri | null {
+    const folders = vscode.workspace.workspaceFolders;
+    if (!folders || folders.length === 0) return null;
+
+    const raw = (targetPath || '').trim();
+    const sandbox = vscode.workspace
+        .getConfiguration('giskard-assistant')
+        .get<boolean>('workspaceSandbox', true);
+
+    if (sandbox && raw.split(/[\\/]/).includes('..')) return null;
+
+    if (path.isAbsolute(raw)) {
+        const uri = vscode.Uri.file(raw);
+        if (sandbox && !vscode.workspace.getWorkspaceFolder(uri)) return null;
+        return uri;
+    }
+
+    return vscode.Uri.joinPath(folders[0].uri, raw.replace(/^\.\//, ''));
+}
+
 export async function handleOpenFile(relativePath: string) {
     try {
         const doc = await resolveWorkspaceFile(relativePath);
@@ -167,10 +194,8 @@ export async function handleToolWriteFile(
                 });
             }
         } else {
-            const folders = vscode.workspace.workspaceFolders;
-            if (!folders || folders.length === 0) throw new Error('No hay workspace abierto');
-            const cleanRel = targetPath.replace(/^\.\//, '').replace(/^\//, '');
-            const newUri = vscode.Uri.joinPath(folders[0].uri, cleanRel);
+            const newUri = resolveWorkspaceUri(targetPath);
+            if (!newUri) throw new Error(`Ruta fuera del workspace o no válida: ${targetPath}`);
             const enc = new TextEncoder();
             await vscode.workspace.fs.writeFile(newUri, enc.encode(content));
             const newDoc = await vscode.workspace.openTextDocument(newUri);
@@ -217,10 +242,8 @@ export async function handleToolListDir(
 ) {
     if (!view) return;
     try {
-        const folders = vscode.workspace.workspaceFolders;
-        if (!folders || folders.length === 0) throw new Error('No hay workspace abierto');
-        const cleanRel = (targetPath || '').replace(/^\.\//, '').replace(/^\//, '');
-        const dirUri = vscode.Uri.joinPath(folders[0].uri, cleanRel);
+        const dirUri = resolveWorkspaceUri(targetPath);
+        if (!dirUri) throw new Error(`Ruta fuera del workspace o no válida: ${targetPath || '.'}`);
         const entries = await vscode.workspace.fs.readDirectory(dirUri);
         const sorted = entries
             .map(([name, type]) => (type === vscode.FileType.Directory ? '📁 ' : '📄 ') + name)
@@ -381,10 +404,12 @@ export async function executeReadOnlyTool(call: HostToolCall): Promise<{ ok: boo
             return { ok: true, output: `File \`${call.path}\`:\n\`\`\`\n${content}\n\`\`\`` };
         }
         if (action === 'list_dir') {
-            const folders = vscode.workspace.workspaceFolders;
-            if (!folders || folders.length === 0) return { ok: false, output: 'No hay workspace abierto' };
-            const cleanRel = (call.path || '').replace(/^\.\//, '').replace(/^\//, '');
-            const dirUri = vscode.Uri.joinPath(folders[0].uri, cleanRel);
+            const dirUri = resolveWorkspaceUri(call.path || '');
+            if (!dirUri)
+                return {
+                    ok: false,
+                    output: `Ruta fuera del workspace o no válida: ${call.path || '.'}`
+                };
             const entries = await vscode.workspace.fs.readDirectory(dirUri);
             const listing = entries
                 .map(([name, type]) => (type === vscode.FileType.Directory ? '📁 ' : '📄 ') + name)

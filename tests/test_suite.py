@@ -144,7 +144,7 @@ class TestMarkdownPreprocessor(unittest.TestCase):
 
     def test_08_codeblock_preservation(self):
         """8. Verificar que el preprocesador preserve intactos los bloques de código y árboles ASCII"""
-        raw_text = "Texto explicativo.\n```bash\n/home/user/├── .planning/\n│   └── WAVES.md\n```\nTexto final."
+        raw_text = "Texto explicativo.\n```bash\n~/├── .planning/\n│   └── WAVES.md\n```\nTexto final."
         
         # Simular división por bloques de código
         parts = re.split(r'```[\s\S]*?```', raw_text)
