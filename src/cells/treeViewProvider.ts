@@ -137,6 +137,13 @@ export class GiskardLocalModelsTreeProvider implements vscode.TreeDataProvider<G
                     matchingModels = matchingModels.filter((m) => m.toLowerCase().includes(q));
                 }
 
+                // Aviso de filtros activos (wave 014): si el grupo queda a 0,
+                // NO desaparecer en silencio — mostrarse colapsado con el
+                // contador para que el usuario pueda ver por qué falta.
+                const filterActive =
+                    (this.activeCapabilityFilter && this.activeCapabilityFilter !== 'all') ||
+                    Boolean(this.activeSearchQuery && this.activeSearchQuery.trim());
+
                 if (matchingModels.length > 0) {
                     const tagUpper = (grp.connectionTag || 'AI').toUpperCase();
                     const title = `${grp.connectionName} [${tagUpper}] (${matchingModels.length})`;
@@ -172,6 +179,28 @@ export class GiskardLocalModelsTreeProvider implements vscode.TreeDataProvider<G
                         item.description = `[Filter: ${filterTag}]`;
                     }
 
+                    filteredGroups.push(item);
+                } else if (filterActive) {
+                    // Wave 014: un grupo con 0 coincidencias bajo filtro activo
+                    // se lista colapsado y griseado (antes: desaparecía entero y
+                    // parecía que la conexión se había perdido — ej. NVIDIA NIM
+                    // con el filtro 🎁 Free, que no tiene ningún modelo :free).
+                    const tagUpper = (grp.connectionTag || 'AI').toUpperCase();
+                    const item = new GiskardTreeItem(
+                        `${grp.connectionName} [${tagUpper}] (0 de ${grp.models.length} coinciden con el filtro)`,
+                        vscode.TreeItemCollapsibleState.None,
+                        'header',
+                        {
+                            id: grp.connectionId,
+                            connectionId: grp.connectionId,
+                            connectionName: grp.connectionName,
+                            models: []
+                        }
+                    );
+                    item.iconPath = new vscode.ThemeIcon(
+                        'server',
+                        new vscode.ThemeColor('disabled')
+                    );
                     filteredGroups.push(item);
                 }
             }

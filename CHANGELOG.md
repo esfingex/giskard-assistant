@@ -1,5 +1,10 @@
 # CHANGELOG — Giskard Assistant (VSCode Extension)
 
+## [4.4.2] - 2026-10-28
+
+### Fixed
+- **Grupos de conexiones desaparecían en silencio con filtro activo:** en `Active LLM Models`, si un filtro de capacidad (🎁 Free, 🧠…) o de búsqueda dejaba a un grupo con 0 coincidencias, el grupo entero se eliminaba del árbol — p. ej. NVIDIA NIM desaparecía con el filtro 🎁 Free porque NIM no tiene ningún modelo `:free` y hacía creer que la conexión se había perdido. Ahora el grupo a 0 se lista colapsado y griseado: «(0 de N coinciden con el filtro)».
+
 ## [4.4.1] - 2026-10-28
 
 ### Fixed
