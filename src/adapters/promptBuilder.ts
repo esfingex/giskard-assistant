@@ -7,7 +7,9 @@
  */
 
 import * as vscode from 'vscode';
-import { ConnectionModelsGroup } from '../core/api';
+import { ConnectionModelsGroup, getExclusionPatterns } from '../core/api';
+import { isExcludedPath } from '../core/exclusions';
+import { DEFAULT_EXCLUDE_DIRS } from '../core/constants';
 import { ConnectionStore } from '../core/connectionStore';
 import { fetchProjectMemory } from './agentLoop';
 import { extractCodeBlocks } from './toolApply';
@@ -70,7 +72,7 @@ export const SYSTEM_CAPABILITIES_HEADER = `[VS CODE AGENT CAPABILITIES]: You are
 • TO GLOB FILES: Emit [TOOL_CALL] {"tool": "glob", "args": {"pattern": "src/**/*.ts"}} [/END_TOOL].
 • TO PROPOSE A PLAN BEFORE EDITING: Wrap your plan in [PLAN] ... [/END_PLAN] and WAIT for the user to approve it before emitting tool calls or code blocks.
 • RICH OUTPUT FORMATTING: Use structured GitHub Markdown, fenced code blocks with language tags, diff code blocks for changes, tables, and callouts (> [!NOTE], > [!TIP], > [!IMPORTANT], > [!WARNING]).
-• IGNORED DIRECTORIES: Do NOT attempt to read non-source files or build output directories like node_modules, out/, dist/, target/, build/, or .git/. Focus exclusively on source code files (src/, package.json, README.md, etc.).\n\n`;
+• FILE EXCLUSIONS: The workspace has exclusions configured (${DEFAULT_EXCLUDE_DIRS.join(', ')}, plus any user patterns). Tools hide excluded entries and reject excluded reads; if a tool reports "excluido", do not retry it — continue with other files.\n\n`;
 
 /** Nombres de display por tag de proveedor (antes inline en handlePrompt). */
 export const PROVIDER_DISPLAY_NAMES: Record<string, string> = {
@@ -99,9 +101,7 @@ export interface SystemHeaderInputs {
 /** Construye el system header completo: reglas + capacidades + memoria + MCP/seguridad. */
 export async function buildSystemHeader(inputs: SystemHeaderInputs): Promise<string> {
     const { projectRules, isGiskardActive, giskardUrl, mcpContext } = inputs;
-    let header = projectRules
-        ? `[PROJECT RULES — sigue estas reglas del proyecto]\n${projectRules}\n\n`
-        : '';
+    let header = projectRules ? `[PROJECT RULES — sigue estas reglas del proyecto]\n${projectRules}\n\n` : '';
     header += SYSTEM_CAPABILITIES_HEADER;
 
     // Req 5 (wave 012): handoff comun — inyecta la memoria del proyecto
@@ -142,9 +142,14 @@ export function includeActiveFileContext(
     const editor = vscode.window.activeTextEditor;
     if (!editor || editor.document.uri.scheme !== 'file') return fullPrompt;
 
+    const relPath = vscode.workspace.asRelativePath(editor.document.uri);
+
+    if (isExcludedPath(vscode.workspace.asRelativePath(editor.document.uri, false), getExclusionPatterns())) {
+        return fullPrompt;
+    }
+
     let docText = editor.document.getText();
     const fileName = editor.document.fileName;
-    const relPath = vscode.workspace.asRelativePath(editor.document.uri);
 
     const maxFileChars = Math.max(4000, (maxContext - 3000) * 3.5);
     if (docText.length > maxFileChars) {
@@ -181,9 +186,7 @@ export async function resolvePromptTarget(
     let targetConnId: number | undefined = undefined;
 
     const isExplicitLocal =
-        targetModel.startsWith('local:') ||
-        targetModel.startsWith('hf.co/') ||
-        targetModel.endsWith('.gguf');
+        targetModel.startsWith('local:') || targetModel.startsWith('hf.co/') || targetModel.endsWith('.gguf');
 
     if (targetModel.startsWith('local:')) {
         isRemoteConnection = false;

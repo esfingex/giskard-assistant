@@ -5,6 +5,7 @@
 
 import * as vscode from 'vscode';
 import type { ConnectionStore } from './connectionStore';
+import { DEFAULT_EXCLUSIONS } from './constants';
 
 /** Mandatory client identifier per Giskard architecture spec */
 export const CLIENT_ID = 'vscode-assistant';
@@ -29,9 +30,7 @@ export function getConnectorUrl(): string {
         );
         if (giskard) return giskard.url.replace(/\/$/, '');
 
-        const anyGiskard = connections.find(
-            (c) => c.tag === 'giskard-sys' || /:3500(?:\/|$)/.test(c.url)
-        );
+        const anyGiskard = connections.find((c) => c.tag === 'giskard-sys' || /:3500(?:\/|$)/.test(c.url));
         if (anyGiskard) return anyGiskard.url.replace(/\/$/, '');
 
         const active = _store.getActive();
@@ -44,6 +43,24 @@ export function getConnectorUrl(): string {
 /** Returns the mandatory X-Client-Id header value */
 export function getClientId(): string {
     return CLIENT_ID;
+}
+
+/** Patrones de exclusión activos: store del proyecto + `files.exclude` + `search.exclude`. */
+export function getExclusionPatterns(): string[] {
+    const configured = (section: 'files' | 'search'): string[] => {
+        try {
+            const map = vscode.workspace
+                .getConfiguration(section)
+                .get<Record<string, boolean>>('exclude', {});
+            return Object.entries(map)
+                .filter(([, enabled]) => enabled === true)
+                .map(([pattern]) => pattern);
+        } catch {
+            return [];
+        }
+    };
+    const base = _store ? _store.getExclusionPatterns() : DEFAULT_EXCLUSIONS;
+    return [...new Set([...base, ...configured('files'), ...configured('search')])];
 }
 
 /**

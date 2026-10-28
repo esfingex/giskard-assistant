@@ -1,0 +1,163 @@
+/**
+ * Integración de File Exclusions en las tools (webview + loop host).
+ * Mockea `vscode` y ejecuta el output compilado de `toolHandlers`.
+ */
+
+const test = require('node:test');
+const assert = require('node:assert');
+const path = require('node:path');
+const os = require('node:os');
+const Module = require('node:module');
+
+const ROOT = path.join(os.tmpdir(), 'giskard-exclusions-test');
+
+function makeVscodeMock() {
+    const files = {
+        'src/app.ts': 'console.log(1);',
+        'src/generated/api.ts': 'generated();',
+        'node_modules/pkg/index.js': 'module.exports = 1;',
+        'debug.log': 'debug line',
+        'README.md': '# demo'
+    };
+    const dirs = {
+        '': ['src', 'node_modules', 'debug.log', 'README.md'],
+        src: ['app.ts', 'generated'],
+        'src/generated': ['api.ts'],
+        node_modules: ['pkg'],
+        'node_modules/pkg': ['index.js']
+    };
+    const rel = (value) =>
+        path.relative(ROOT, typeof value === 'string' ? value : value.fsPath).split(path.sep).join('/');
+    const uri = (relPath) => {
+        const fsPath = path.join(ROOT, relPath);
+        return { fsPath, path: fsPath, scheme: 'file' };
+    };
+    const isDir = (relPath) => Object.prototype.hasOwnProperty.call(dirs, relPath);
+    const globToRegExp = (glob) =>
+        new RegExp(
+            '^' +
+                glob
+                    .replace(/[.+^${}()|[\]\\]/g, '\\$&')
+                    .replace(/\*\*\//g, '.*/?')
+                    .replace(/\*\*/g, '.*')
+                    .replace(/\*/g, '[^/]*')
+                    .replace(/\?/g, '[^/]') +
+                '$'
+        );
+
+    return {
+        FileType: { Directory: 1, File: 2 },
+        Uri: {
+            file: uri,
+            joinPath: (base, ...parts) => uri(path.posix.join(rel(base), ...parts))
+        },
+        Position: class {},
+        Range: class {},
+        WorkspaceEdit: class {},
+        window: {
+            showErrorMessage: () => {},
+            showInformationMessage: () => {},
+            showTextDocument: async () => {}
+        },
+        commands: { executeCommand: async () => {} },
+        workspace: {
+            workspaceFolders: [{ uri: uri(''), name: 'demo' }],
+            asRelativePath: (value) => rel(value),
+            getConfiguration: (section) => ({
+                get: (key, fallback) =>
+                    key === 'exclude'
+                        ? section === 'files'
+                            ? { '**/.git': true }
+                            : { '**/node_modules': true }
+                        : fallback
+            }),
+            fs: {
+                readDirectory: async (value) =>
+                    (dirs[rel(value)] || []).map((name) => [
+                        name,
+                        isDir(path.posix.join(rel(value), name)) ? 1 : 2
+                    ]),
+                readFile: async () => new Uint8Array()
+            },
+            findFiles: async (include, exclude, max) => {
+                const includeRe = globToRegExp(include || '**/*');
+                return Object.keys(files)
+                    .filter((file) => includeRe.test(file))
+                    .map(uri)
+                    .slice(0, max);
+            },
+            openTextDocument: async (value) => ({
+                uri: value,
+                getText: () => files[rel(value)]
+            })
+        }
+    };
+}
+
+const originalLoad = Module._load;
+Module._load = function (request, parent, isMain) {
+    if (request === 'vscode') return makeVscodeMock();
+    return originalLoad.call(this, request, parent, isMain);
+};
+
+const api = require('../out/core/api.js');
+const handlers = require('../out/adapters/toolHandlers.js');
+
+Module._load = originalLoad;
+
+api.setConnectionStore({
+    getExclusionPatterns: () => ['node_modules', '*.log', 'src/generated']
+});
+
+function makeView() {
+    const posted = [];
+    return {
+        posted,
+        view: { webview: { postMessage: (message) => posted.push(message) } }
+    };
+}
+
+test('list_dir oculta entradas excluidas y rechaza directorios excluidos', async () => {
+    const { view, posted } = makeView();
+
+    await handlers.handleToolListDir(view, '', 1);
+    assert.deepEqual(posted.pop().listing.split('\n'), ['📁 src', '📄 README.md']);
+
+    await handlers.handleToolListDir(view, 'src', 2);
+    assert.deepEqual(posted.pop().listing.split('\n'), ['📄 app.ts']);
+
+    await handlers.handleToolListDir(view, 'node_modules', 3);
+    assert.match(posted.pop().error, /excluido/i);
+});
+
+test('read_file rechaza archivos excluidos y permite los permitidos', async () => {
+    const { view, posted } = makeView();
+
+    await handlers.handleToolReadFile(view, 'debug.log', 1);
+    assert.match(posted.pop().error, /excluido/i);
+
+    await handlers.handleToolReadFile(view, 'src/app.ts', 2);
+    assert.match(posted.pop().content, /console\.log/);
+});
+
+test('executeReadOnlyTool aplica el mismo alcance en el loop host', async () => {
+    const excludedRead = await handlers.executeReadOnlyTool({
+        action: 'read_file',
+        path: 'src/generated/api.ts'
+    });
+    assert.equal(excludedRead.ok, false);
+    assert.match(excludedRead.output, /excluido/i);
+
+    const rootList = await handlers.executeReadOnlyTool({ action: 'list_dir', path: '' });
+    assert.equal(rootList.ok, true);
+    assert.doesNotMatch(rootList.output, /node_modules|debug\.log/);
+    assert.match(rootList.output, /src/);
+
+    const search = await handlers.executeReadOnlyTool({ action: 'search', query: 'debug' });
+    assert.equal(search.ok, true);
+    assert.match(search.output, /sin resultados/);
+
+    const glob = await handlers.executeReadOnlyTool({ action: 'glob', pattern: '**/*.log' });
+    assert.equal(glob.ok, true);
+    assert.match(glob.output, /sin resultados/);
+});

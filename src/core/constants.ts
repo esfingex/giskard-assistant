@@ -51,8 +51,8 @@ export const LOCAL_PROVIDER_TAGS = ['giskard-sys', 'ollama'];
 /** Runs del Agent Manager (AgentRun[]) */
 export const AGENT_RUNS_KEY = 'giskard_agent_runs_v1';
 
-/** Exclusiones por defecto de indexación (coincide con el botón reset de la UI) */
-export const DEFAULT_EXCLUSIONS = [
+/** Directorios excluidos por defecto (coincide con el botón reset de la UI) */
+export const DEFAULT_EXCLUDE_DIRS = [
     'node_modules',
     'out',
     'dist',
@@ -65,3 +65,6 @@ export const DEFAULT_EXCLUSIONS = [
     'venv',
     '.venv'
 ];
+
+/** Alias histórico usado por el store de patrones de exclusión. */
+export const DEFAULT_EXCLUSIONS = DEFAULT_EXCLUDE_DIRS;

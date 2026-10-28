@@ -11,7 +11,14 @@
  */
 
 import * as vscode from 'vscode';
-import { GiskardResponse, fetchWithTimeout, getClientId, getConnectorUrl } from '../core/api';
+import {
+    GiskardResponse,
+    fetchWithTimeout,
+    getClientId,
+    getConnectorUrl,
+    getExclusionPatterns
+} from '../core/api';
+import { isExcludedPath } from '../core/exclusions';
 import { buildChatMessages, trimHistory, getModelMaxContextWindow, ChatMessage } from '../core/contextWindow';
 import { executeReadOnlyTool, extractToolCalls } from './toolHandlers';
 import { setAgentActivity, clearAgentActivity } from './statusBar';
@@ -71,10 +78,12 @@ export async function loadProjectRules(): Promise<string> {
     if (!folders || folders.length === 0) return '';
     const root = folders[0].uri;
     const names = ['AGENTS.md', 'CLAUDE.md', '.cursorrules', 'README.md'];
+    const patterns = getExclusionPatterns();
     const parts: string[] = [];
     for (const n of names) {
         try {
             const uri = vscode.Uri.joinPath(root, n);
+            if (isExcludedPath(vscode.workspace.asRelativePath(uri, false), patterns)) continue;
             const data = await vscode.workspace.fs.readFile(uri);
             const text = new TextDecoder().decode(data);
             const capped = text.slice(0, 2500);
@@ -148,10 +157,7 @@ export async function agentLoopOllama(
     // Presupuesto dinámico: prompt debe caber en num_ctx - num_predict - margen
     const overrides = ctx.getOverrides?.(model);
     const numCtx = Math.min(overrides?.numCtx || getModelMaxContextWindow(model), 32768);
-    const predictBudget = Math.min(
-        overrides?.numPredict || 8192,
-        Math.max(512, numCtx - 2048)
-    );
+    const predictBudget = Math.min(overrides?.numPredict || 8192, Math.max(512, numCtx - 2048));
     const margin = Math.min(2000, Math.max(256, Math.floor(numCtx * 0.05)));
     const loopBudget = Math.max(1024, numCtx - predictBudget - margin);
     let messages = buildChatMessages(history, system, userContent, loopBudget);

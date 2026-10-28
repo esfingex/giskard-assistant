@@ -5,12 +5,27 @@
 
 import * as vscode from 'vscode';
 import * as path from 'path';
-import { GiskardResponse, getConnectorUrl, getClientId, fetchWithTimeout } from '../core/api';
+import {
+    GiskardResponse,
+    getConnectorUrl,
+    getClientId,
+    fetchWithTimeout,
+    getExclusionPatterns
+} from '../core/api';
+import { DEFAULT_EXCLUDE_DIRS } from '../core/constants';
+import { buildExcludeGlob, isExcludedPath } from '../core/exclusions';
 // Ciclo ESM seguro: function declarations hoisted, sin uso a nivel de evaluación de módulo.
 import { applyCodeToDocument } from './toolApply';
 
-export const DEFAULT_EXCLUDE_GLOB =
-    '**/{node_modules,out,dist,target,build,coverage,.git,.gemini,.cache,venv,.venv}/**';
+/** Glob de exclusión dinámico: defaults + directorios simples configurados por el usuario. */
+function toolExcludeGlob(): string {
+    return buildExcludeGlob(getExclusionPatterns(), DEFAULT_EXCLUDE_DIRS);
+}
+
+/** ¿La URI cae en una exclusión activa? Se evalúa contra la ruta relativa al workspace. */
+function isExcludedUri(uri: vscode.Uri): boolean {
+    return isExcludedPath(vscode.workspace.asRelativePath(uri, false), getExclusionPatterns());
+}
 
 /** Real source/editor file extensions — used to avoid treating version strings or package names as file paths */
 const SOURCE_FILE_EXT_RE =
@@ -83,9 +98,10 @@ export async function resolveWorkspaceFile(targetPath: string): Promise<vscode.T
     // 3. Fallback search via findFiles excluding build/dependency dirs
     try {
         const fileName = cleanPath.split('/').pop() || cleanPath;
-        const matches = await vscode.workspace.findFiles(`**/${fileName}`, DEFAULT_EXCLUDE_GLOB, 5);
-        if (matches && matches.length > 0) {
-            return await vscode.workspace.openTextDocument(matches[0]);
+        const matches = await vscode.workspace.findFiles(`**/${fileName}`, toolExcludeGlob(), 5);
+        const allowed = matches.filter((uri) => !isExcludedUri(uri));
+        if (allowed.length > 0) {
+            return await vscode.workspace.openTextDocument(allowed[0]);
         }
     } catch {}
 
@@ -140,8 +156,18 @@ export async function handleToolReadFile(
 ) {
     if (!view) return;
     try {
+        const targetUri = resolveWorkspaceUri(targetPath);
+        if (
+            targetUri &&
+            isExcludedPath(vscode.workspace.asRelativePath(targetUri, false), getExclusionPatterns())
+        ) {
+            throw new Error(`Archivo excluido por File Exclusions: ${targetPath}`);
+        }
         const doc = await resolveWorkspaceFile(targetPath);
         if (!doc) throw new Error(`Archivo no encontrado en el workspace: ${targetPath}`);
+        if (isExcludedUri(doc.uri)) {
+            throw new Error(`Archivo excluido por File Exclusions: ${targetPath}`);
+        }
         let content = doc.getText();
         const MAX_READ_CHARS = 14000;
         if (content.length > MAX_READ_CHARS) {
@@ -244,8 +270,14 @@ export async function handleToolListDir(
     try {
         const dirUri = resolveWorkspaceUri(targetPath);
         if (!dirUri) throw new Error(`Ruta fuera del workspace o no válida: ${targetPath || '.'}`);
+        const relDir = vscode.workspace.asRelativePath(dirUri, false);
+        const patterns = getExclusionPatterns();
+        if (relDir && isExcludedPath(relDir, patterns)) {
+            throw new Error(`Directorio excluido por File Exclusions: ${targetPath || relDir}`);
+        }
         const entries = await vscode.workspace.fs.readDirectory(dirUri);
         const sorted = entries
+            .filter(([name]) => !isExcludedPath(relDir ? `${relDir}/${name}` : name, patterns))
             .map(([name, type]) => (type === vscode.FileType.Directory ? '📁 ' : '📄 ') + name)
             .sort();
         const listing = sorted.slice(0, 200).join('\n');
@@ -261,7 +293,9 @@ export async function handleToolSearch(view: vscode.WebviewView | undefined, que
     try {
         if (!query || !query.trim()) throw new Error('Query de búsqueda vacía');
         const q = query.trim().toLowerCase();
-        const candidates = await vscode.workspace.findFiles('**/*', DEFAULT_EXCLUDE_GLOB, 400);
+        const candidates = (await vscode.workspace.findFiles('**/*', toolExcludeGlob(), 400)).filter(
+            (uri) => !isExcludedUri(uri)
+        );
         const results: string[] = [];
         for (const uri of candidates.slice(0, 200)) {
             try {
@@ -289,15 +323,15 @@ export async function handleToolSearch(view: vscode.WebviewView | undefined, que
 export async function handleToolGlob(view: vscode.WebviewView | undefined, pattern: string, id: number) {
     if (!view) return;
     try {
-        const matches = await vscode.workspace.findFiles(pattern || '**/*', DEFAULT_EXCLUDE_GLOB, 100);
+        const matches = (await vscode.workspace.findFiles(pattern || '**/*', toolExcludeGlob(), 100)).filter(
+            (uri) => !isExcludedUri(uri)
+        );
         const files = matches.map((u) => vscode.workspace.asRelativePath(u)).slice(0, 100);
         view.webview.postMessage({ type: 'toolGlobResult', id, pattern: pattern || '**/*', files });
     } catch (err: any) {
         view.webview.postMessage({ type: 'toolGlobResult', id, error: err.message, pattern });
     }
 }
-
-
 
 /** Host-side tool call parser — mirrors media/chatUtils.js parseToolCalls for the agent loop */
 export interface HostToolCall {
@@ -395,8 +429,24 @@ export async function executeReadOnlyTool(call: HostToolCall): Promise<{ ok: boo
     try {
         const action = (call.action || '').toLowerCase();
         if (action === 'read_file') {
+            const targetUri = resolveWorkspaceUri(call.path || '');
+            if (
+                targetUri &&
+                isExcludedPath(vscode.workspace.asRelativePath(targetUri, false), getExclusionPatterns())
+            ) {
+                return {
+                    ok: false,
+                    output: `Archivo excluido por File Exclusions: ${call.path}`
+                };
+            }
             const doc = await resolveWorkspaceFile(call.path || '');
             if (!doc) return { ok: false, output: `Archivo no encontrado en el workspace: ${call.path}` };
+            if (isExcludedUri(doc.uri)) {
+                return {
+                    ok: false,
+                    output: `Archivo excluido por File Exclusions: ${call.path}`
+                };
+            }
             let content = doc.getText();
             if (content.length > 6000) {
                 content = content.substring(0, 6000) + '\n... [truncado a 6000 caracteres]';
@@ -411,7 +461,16 @@ export async function executeReadOnlyTool(call: HostToolCall): Promise<{ ok: boo
                     output: `Ruta fuera del workspace o no válida: ${call.path || '.'}`
                 };
             const entries = await vscode.workspace.fs.readDirectory(dirUri);
+            const relDir = vscode.workspace.asRelativePath(dirUri, false);
+            const patterns = getExclusionPatterns();
+            if (relDir && isExcludedPath(relDir, patterns)) {
+                return {
+                    ok: false,
+                    output: `Directorio excluido por File Exclusions: ${call.path || relDir}`
+                };
+            }
             const listing = entries
+                .filter(([name]) => !isExcludedPath(relDir ? `${relDir}/${name}` : name, patterns))
                 .map(([name, type]) => (type === vscode.FileType.Directory ? '📁 ' : '📄 ') + name)
                 .sort()
                 .slice(0, 200)
@@ -420,7 +479,9 @@ export async function executeReadOnlyTool(call: HostToolCall): Promise<{ ok: boo
         }
         if (action === 'search') {
             const q = (call.query || '').toLowerCase();
-            const candidates = await vscode.workspace.findFiles('**/*', DEFAULT_EXCLUDE_GLOB, 400);
+            const candidates = (await vscode.workspace.findFiles('**/*', toolExcludeGlob(), 400)).filter(
+                (uri) => !isExcludedUri(uri)
+            );
             const results: string[] = [];
             for (const uri of candidates.slice(0, 200)) {
                 try {
@@ -443,11 +504,9 @@ export async function executeReadOnlyTool(call: HostToolCall): Promise<{ ok: boo
             };
         }
         if (action === 'glob') {
-            const matches = await vscode.workspace.findFiles(
-                call.pattern || '**/*',
-                DEFAULT_EXCLUDE_GLOB,
-                100
-            );
+            const matches = (
+                await vscode.workspace.findFiles(call.pattern || '**/*', toolExcludeGlob(), 100)
+            ).filter((uri) => !isExcludedUri(uri));
             const files = matches.map((u) => vscode.workspace.asRelativePath(u)).slice(0, 100);
             return { ok: true, output: `Glob "${call.pattern}":\n${files.join('\n') || '(sin resultados)'}` };
         }
