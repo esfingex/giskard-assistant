@@ -83,6 +83,7 @@ let currentActiveModel = '';
 let selectedContextType = 'none';
 let _readFilesBatch = [];
 let _readFileTimer = null;
+let _toolReinjectCount = 0; // anti-loop (wave 013): máx. 2 re-inyecciones automáticas por turno del usuario
 
 function getModelMaxContext(modelName) {
     const m = (modelName || '').toLowerCase().trim();

@@ -151,6 +151,7 @@ export async function agentLoopOllama(
     const loopBudget = Math.max(4000, numCtx - predictBudget - margin);
     let messages = buildChatMessages(history, system, userContent, loopBudget);
     let finalReply = '';
+    let produced = false; // wave 013: ¿el loop produjo una respuesta real del modelo?
 
     try {
         for (let step = 0; step < MAX_AGENT_STEPS; step++) {
@@ -163,11 +164,26 @@ export async function agentLoopOllama(
                 });
             }
             const reply = await ctx.streamChat(messages, model, ollamaUrl, tabId);
+            // Guard de muerte silenciosa (wave 013): un stream de 0 tokens no
+            // debe terminar en streamComplete con burbuja en blanco ni
+            // persistir un turno assistant vacío en la historía.
+            if (!reply.trim()) {
+                view.webview.postMessage({
+                    type: 'streamError',
+                    model,
+                    tabId,
+                    error:
+                        `⚠️ ${model} no devolvió contenido en el paso ${step + 1} del agente.\n\n` +
+                        `💡 Causas típicas: ventana de contexto agotada por el contenido de las tools o proveedor saturado. Reintenta o usa un modelo más grande.`
+                });
+                return;
+            }
             messages = trimHistory([...messages, { role: 'assistant', content: reply }], loopBudget);
 
             const calls = extractToolCalls(reply);
             if (calls.length === 0) {
                 finalReply = reply;
+                produced = true;
                 break;
             }
 
@@ -181,6 +197,7 @@ export async function agentLoopOllama(
             // Blocking tools (write/exec) end the loop: the user applies via the existing UI
             if (blocking.length > 0) {
                 finalReply = reply;
+                produced = true;
                 view.webview.postMessage({
                     type: 'streamToken',
                     token: `\n\n[ℹ️] El modelo pidió ${blocking.map((b) => b.action).join(', ')} — aplícalo con el botón 📝 Apply Change.\n`,
@@ -204,8 +221,20 @@ export async function agentLoopOllama(
             setAgentActivity('razonando…');
         }
 
-        if (!finalReply && messages.length > 0) {
-            finalReply = messages[messages.length - 1].content || '';
+        // Wave 013: presupuesto MAX_AGENT_STEPS agotado sin respuesta libre —
+        // avisar en el chat y tomar el último mensaje assistant real (no el
+        // resultado crudo de una tool) como finalReply.
+        if (!produced) {
+            view.webview.postMessage({
+                type: 'streamToken',
+                token: `\n\n🛑 Presupuesto de pasos del agente (${MAX_AGENT_STEPS}) agotado — el modelo siguió pidiendo tools. Escribe un mensaje nuevo para continuar.\n`,
+                model,
+                tabId
+            });
+        }
+        if (!finalReply) {
+            const lastAssistant = [...messages].reverse().find((m) => m.role === 'assistant');
+            finalReply = lastAssistant ? lastAssistant.content : '';
         }
 
         // Persist history (user turn + final assistant reply), keep the window fresh
@@ -218,7 +247,9 @@ export async function agentLoopOllama(
 
         ctx.agentState.lastBotResponse = finalReply;
         clearAgentActivity();
-        view.webview.postMessage({ type: 'streamComplete', model, tabId });
+        // wave 013: hostManaged=true → el webview NO re-dispatcha los tool
+        // calls que este loop ya ejecutó (doble lectura + re-prompt duplicado).
+        view.webview.postMessage({ type: 'streamComplete', model, tabId, hostManaged: true });
         await ctx.maybeAutoTriggerDiff(userPrompt, finalReply, extractedPath, includeActiveFile);
     } catch (err: any) {
         if (err.name === 'AbortError') return;

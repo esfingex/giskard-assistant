@@ -120,13 +120,18 @@ if (promptInput) {
     });
 }
 
-function send() {
+function send(isAutoFollowUp) {
     if (!promptInput) return;
     const prompt = promptInput.value.trim();
     if (!prompt) return;
 
     _lastUserPrompt = prompt;
-    _toolCallDepth = 0;
+    // Anti-loop (wave 013): los caps se resetean SOLO en envíos reales del
+    // usuario; el re-prompt automático de flushToolBatch (true) los conserva.
+    if (!isAutoFollowUp) {
+        _toolCallDepth = 0;
+        _toolReinjectCount = 0;
+    }
 
     const uMsg = document.createElement('div');
     uMsg.className = 'msg user';

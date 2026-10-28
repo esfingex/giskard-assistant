@@ -156,12 +156,26 @@ window.addEventListener('message', (event) => {
             }
 
             // Fase 3b: model proposed a plan — show approve/discard UI, do NOT execute tools yet
+            // Wave 013 — anti double-dispatch: si el agente host-side ya ejecutó
+            // los tool calls (message.hostManaged), el webview NO debe
+            // re-dispatcharlos (re-leía los mismos archivos y re-inyectaba el
+            // prompt duplicado hasta agotar el contexto = muerte silenciosa).
+            // Para flujos webview-side (remoto, giskard-sys /llm/stream), cap
+            // anti-loop de 2 dispatch por turno del usuario.
+            var _canDispatch =
+                hadTools && targetTabId === _activeTabId && !message.hostManaged && _toolCallDepth < 2;
             if (pendingPlan && targetTabId === _activeTabId) {
                 showPlanCard(pendingPlan, message.model || currentActiveModel, targetTabId);
-            } else if (hadTools && targetTabId === _activeTabId) {
+            } else if (_canDispatch) {
+                _toolCallDepth++;
                 setTimeout(function () {
                     dispatchToolCalls(parsed.toolCalls);
                 }, 80);
+            } else if (hadTools && targetTabId === _activeTabId && !message.hostManaged) {
+                appendSystemMessage(
+                    '⛔ El modelo excedió el límite de re-invocaciones de tools en este turno (2). El bucle se detuvo para no agotar el contexto. Envía un mensaje nuevo para continuar.',
+                    '🛡️'
+                );
             }
             persistChatHistory();
             break;

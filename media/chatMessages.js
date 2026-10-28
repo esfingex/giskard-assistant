@@ -11,6 +11,18 @@
 /** Flush accumulated tool results (files read, dirs listed, searches) back to the model */
 function flushToolBatch() {
     if (_readFilesBatch.length > 0 && _lastUserPrompt) {
+        // Anti-loop (wave 013): cap de re-inyecciones automáticas por turno.
+        // Sin esto, el ciclo leer-archivos → re-prompt → volver a leer agota la
+        // ventana de contexto y el modelo muere en silencio.
+        if (_toolReinjectCount >= 2) {
+            _readFilesBatch = [];
+            appendSystemMessage(
+                '⛔ Límite de re-inyección de tools alcanzado (2 por turno). El bucle «leer → re-preguntar» se detuvo para no agotar el contexto. Envía un mensaje nuevo para continuar.',
+                '🛡️'
+            );
+            return;
+        }
+        _toolReinjectCount++;
         var combinedContent = _readFilesBatch
             .map(function (item) {
                 var content = item.content || '';
@@ -38,7 +50,7 @@ function flushToolBatch() {
         if (promptInput) {
             promptInput.value = followUp;
             setTimeout(function () {
-                send();
+                send(true); // isAutoFollowUp=true: no resetea los caps anti-loop
             }, 300);
         }
     }

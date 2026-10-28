@@ -456,6 +456,22 @@ export async function streamFromRemoteApi(
             }
         }
 
+        if (!accumulated.trim()) {
+            // Guard de muerte silenciosa (wave 013): stream vacío sin HTTP error
+            // es una caída del proveedor; antes terminaba en streamComplete con
+            // burbuja en blanco y el usuario veía "el modelo no dice nada".
+            clearAgentActivity();
+            view.webview.postMessage({
+                type: 'streamError',
+                model,
+                tabId,
+                error:
+                    `⚠️ ${model} respondió con un flujo vacío (0 tokens).\n\n` +
+                    `💡 Puede ser una caída temporal del proveedor o contexto agotado por el tamaño del prompt. Reintenta; si persiste revisa la API Key y la conectividad en Settings ⚙️.`
+            });
+            return;
+        }
+
         ctx.lastBotResponse.text = accumulated;
         ctx.saveTabHistory?.(tabId, userPrompt || fullPrompt, accumulated);
         clearAgentActivity();

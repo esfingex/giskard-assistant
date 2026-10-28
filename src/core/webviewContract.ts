@@ -87,6 +87,8 @@ export interface StreamCompleteMessage {
     type: 'streamComplete';
     model?: string;
     tabId?: string;
+    /** true: el agente host-side ya ejecutó los tool calls — el webview NO debe re-dispatcharlos */
+    hostManaged?: boolean;
 }
 
 export interface StreamErrorMessage {
