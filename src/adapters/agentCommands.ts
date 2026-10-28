@@ -1,8 +1,8 @@
 /**
- * Giskard Assistant VSCode Extension — Célula: Comandos del Agent Manager + Checkpoints
+ * Giskard Assistant VSCode Extension — Adapter: Comandos del Agent Manager + Checkpoints
  * Copyright (C) 2025-2026 Giskard Project
  *
- * Extraída del patrón de células de comandos. Comandos: addAgentRunTree,
+ * Extraída del patrón de adapters de comandos. Comandos: addAgentRunTree,
  * cancelAgentRunTree, removeAgentRunTree, openAgentRunOutput, createCheckpoint.
  */
 

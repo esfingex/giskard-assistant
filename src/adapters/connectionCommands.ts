@@ -1,5 +1,5 @@
 /**
- * Giskard Assistant VSCode Extension — Célula: Comandos de Conexiones (TreeView + quickpick)
+ * Giskard Assistant VSCode Extension — Adapter: Comandos de Conexiones (TreeView + quickpick)
  * Copyright (C) 2025-2026 Giskard Project
  *
  * Extraída de extension.ts. Comandos: addModelOrConnection, addRemoteConnectionTree,

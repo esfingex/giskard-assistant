@@ -1,5 +1,5 @@
 /**
- * Giskard Assistant VSCode Extension — Célula: Aplicación de Código & Parseo de Bloques
+ * Giskard Assistant VSCode Extension — Adapter: Aplicación de Código & Parseo de Bloques
  * Copyright (C) 2025-2026 Giskard Project
  *
  * Extraída de toolHandlers.ts (wave B): smart-apply de código a documentos,

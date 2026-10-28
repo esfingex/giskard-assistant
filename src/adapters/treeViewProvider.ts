@@ -1,5 +1,5 @@
 /**
- * Giskard Assistant VSCode Extension — Module: Sidebar Tree View Provider
+ * Giskard Assistant VSCode Extension — Adapter: Sidebar Tree View Provider
  * Copyright (C) 2025-2026 Giskard Project
  */
 

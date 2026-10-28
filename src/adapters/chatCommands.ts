@@ -1,5 +1,5 @@
 /**
- * Giskard Assistant VSCode Extension — Célula: Comandos de Chat (apertura, sync, código adjunto)
+ * Giskard Assistant VSCode Extension — Adapter: Comandos de Chat (apertura, sync, código adjunto)
  * Copyright (C) 2025-2026 Giskard Project
  *
  * Extraída de extension.ts. Comandos: revertLastAiChange, openChat,

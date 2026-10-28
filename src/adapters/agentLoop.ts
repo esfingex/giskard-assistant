@@ -1,5 +1,5 @@
 /**
- * Giskard Assistant VSCode Extension — Agent Loop
+ * Giskard Assistant VSCode Extension — Adapter: Agent Loop
  * Copyright (C) 2025-2026 Giskard Project
  *
  * Extracted from chatWebview.ts (v4.3.0 decomposition, wave 3).
@@ -16,7 +16,7 @@ import { buildChatMessages, trimHistory, getModelMaxContextWindow, ChatMessage }
 import { executeReadOnlyTool, extractToolCalls } from './toolHandlers';
 import { setAgentActivity, clearAgentActivity } from './statusBar';
 
-/** Mutable model/context state shared between the chat cell and the loop. */
+/** Mutable model/context state shared between the chat adapter and the loop. */
 export interface AgentState {
     lastModel: string;
     lastOllamaUrl: string;
@@ -24,7 +24,7 @@ export interface AgentState {
     lastBotResponse: string;
 }
 
-/** Explicit dependency bag passed by the chat cell. */
+/** Explicit dependency bag passed by the chat adapter. */
 export interface AgentLoopContext {
     view?: vscode.WebviewView;
     agentState: AgentState;

@@ -1,5 +1,5 @@
 /**
- * Giskard Assistant VSCode Extension — Cell: Sandbox Commands
+ * Giskard Assistant VSCode Extension — Adapter: Sandbox Commands
  * Copyright (C) 2025  Giskard Project — GPL-3.0
  */
 

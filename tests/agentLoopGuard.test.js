@@ -110,7 +110,7 @@ test('parseToolCalls: el texto acumulado multi-paso reproduce la doble lectura',
 // ── Test 4: el host publica hostManaged en el streamComplete del loop ───────
 
 test('agentLoop.ts: streamComplete del loop lleva hostManaged=true', () => {
-    const src = fs.readFileSync(path.join(root, 'src', 'cells', 'agentLoop.ts'), 'utf8');
+    const src = fs.readFileSync(path.join(root, 'src', 'adapters', 'agentLoop.ts'), 'utf8');
     assert.ok(
         src.includes("postMessage({ type: 'streamComplete', model, tabId, hostManaged: true })"),
         'el loop host-side debe marcar streamComplete con hostManaged'

@@ -1,13 +1,13 @@
 /**
- * Giskard Assistant VSCode Extension — Message Router
+ * Giskard Assistant VSCode Extension — Adapter: Message Router
  * Copyright (C) 2025-2026 Giskard Project
  *
  * Extracted from chatWebview.ts (v4.3.0 decomposition, wave 6b).
  * Single dispatch point for every WebviewToHost message type defined in
  * core/webviewContract.ts. Routing policy lives here (e.g. the DeepSeek
- * off-peak gate); the actual work lives in the extracted cells.
+ * off-peak gate); the actual work lives in the extracted adapters.
  *
- * Depends on the chat cell through an explicit ChatRouterDeps bag.
+ * Depends on the chat adapter through an explicit ChatRouterDeps bag.
  */
 
 import * as vscode from 'vscode';
@@ -57,7 +57,7 @@ import {
 } from './toolHandlers';
 import { AgentLoopContext } from './agentLoop';
 
-/** Explicit dependency bag passed by the chat cell. */
+/** Explicit dependency bag passed by the chat adapter. */
 export interface ChatRouterDeps {
     getView(): vscode.WebviewView | undefined;
     /** Aborta la generación activa y limpia el controlador (stopGeneration / clearContext). */
@@ -73,7 +73,7 @@ export interface ChatRouterDeps {
         tabId?: string
     ): Promise<void>;
     store: ConnectionStore;
-    cellCtx(): ConnectionsContext;
+    adapterCtx(): ConnectionsContext;
     stateCtx(): ChatStateContext;
     diffCtx(): DiffContext;
     agentCtx(): AgentLoopContext;
@@ -118,22 +118,22 @@ export function setWebviewMessageListener(webview: vscode.Webview, deps: ChatRou
                     await deps.refreshState();
                     break;
                 case 'loadConnections':
-                    await sendConnectionsList(deps.cellCtx());
+                    await sendConnectionsList(deps.adapterCtx());
                     break;
                 case 'addConnection':
-                    await handleAddConnection(deps.cellCtx(), data);
+                    await handleAddConnection(deps.adapterCtx(), data);
                     break;
                 case 'removeConnection':
-                    await handleRemoveConnection(deps.cellCtx(), data.id);
+                    await handleRemoveConnection(deps.adapterCtx(), data.id);
                     break;
                 case 'resetConnections':
-                    await handleResetConnections(deps.cellCtx());
+                    await handleResetConnections(deps.adapterCtx());
                     break;
                 case 'activateConnection':
-                    await handleActivateConnection(deps.cellCtx(), data.id);
+                    await handleActivateConnection(deps.adapterCtx(), data.id);
                     break;
                 case 'testConnectionUrl':
-                    await handleTestConnectionUrl(deps.cellCtx(), data.url);
+                    await handleTestConnectionUrl(deps.adapterCtx(), data.url);
                     break;
                 case 'webviewReady':
                     await deps.refreshState();

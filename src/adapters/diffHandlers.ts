@@ -1,5 +1,5 @@
 /**
- * Giskard Assistant VSCode Extension — Diff Handlers
+ * Giskard Assistant VSCode Extension — Adapter: Diff Handlers
  * Copyright (C) 2025-2026 Giskard Project
  *
  * Extracted from chatWebview.ts (v4.3.0 decomposition, wave 4).
@@ -44,7 +44,7 @@ export function revertLastAiEdit(): boolean {
     return true;
 }
 
-/** Callback fired after an edit lands, so the chat cell can run auto-verify. */
+/** Callback fired after an edit lands, so the chat adapter can run auto-verify. */
 export interface DiffContext {
     onEditApplied(): void;
 }

@@ -1,5 +1,5 @@
 /**
- * Giskard Assistant VSCode Extension — Module: i18n Localization Engine
+ * Giskard Assistant VSCode Extension — Adapter: i18n Localization Engine
  * Copyright (C) 2025-2026 Giskard Project
  */
 

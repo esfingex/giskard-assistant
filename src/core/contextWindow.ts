@@ -1,5 +1,5 @@
 /**
- * Giskard Assistant VSCode Extension — Module: Context Window Management
+ * Giskard Assistant VSCode Extension — Adapter: Context Window Management
  * Copyright (C) 2025-2026 Giskard Project
  *
  * Fase 2: token estimation + sliding-window trimming so every request fits inside
@@ -181,4 +181,23 @@ export function getModelMaxContextWindow(modelName: string): number {
     }
     // Remote models default to unrestrictive modern baseline (128,000 tokens), local models default to 32,768 tokens
     return cleanName.startsWith('local:') ? 32768 : 128000;
+}
+
+// ── Presupuesto de tokens para streaming ─────────────────────────────────────
+
+/** Margen de seguridad de la ventana (tokens de plantilla/SSE). */
+export function contextSafetyMargin(maxCtx: number): number {
+    return Math.min(2048, Math.max(256, Math.floor(maxCtx * 0.05)));
+}
+
+/** Presupuesto de salida: nunca se come media ventana en modelos pequeños. */
+export function outputTokenBudget(maxCtx: number, requested?: number): number {
+    const cap = Math.max(256, Math.min(8192, Math.floor(maxCtx * 0.3)));
+    const wanted = requested && requested > 0 ? requested : maxCtx >= 64000 ? 8192 : 4096;
+    return Math.max(256, Math.min(wanted, cap));
+}
+
+/** Tokens disponibles para historial + pregunta, tras reservar la salida. */
+export function promptTokenBudget(maxCtx: number, outputTokens: number): number {
+    return Math.max(512, maxCtx - outputTokens - contextSafetyMargin(maxCtx));
 }

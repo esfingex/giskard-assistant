@@ -1,5 +1,5 @@
 /**
- * Giskard Assistant VSCode Extension — Utils compartidos de comandos TreeView
+ * Giskard Assistant VSCode Extension — Adapter: Utils de comandos TreeView
  * Copyright (C) 2025-2026 Giskard Project
  */
 

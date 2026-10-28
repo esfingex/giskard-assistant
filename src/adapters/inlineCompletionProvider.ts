@@ -1,5 +1,5 @@
 /**
- * Giskard Assistant VSCode Extension — Module: Inline Code Completions (FIM / Ghost Text)
+ * Giskard Assistant VSCode Extension — Adapter: Inline Code Completions (FIM / Ghost Text)
  * Copyright (C) 2025-2026 Giskard Project
  */
 

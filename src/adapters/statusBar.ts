@@ -1,5 +1,5 @@
 /**
- * Giskard Assistant VSCode Extension — Module: Status Bar Heartbeat & Health Indicator
+ * Giskard Assistant VSCode Extension — Adapter: Status Bar Heartbeat & Health Indicator
  * Copyright (C) 2025-2026 Giskard Project
  */
 

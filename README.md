@@ -1,6 +1,6 @@
 # 🤖 Giskard Assistant — AI Assistant for VS Code
 
-[![Version](https://img.shields.io/badge/version-4.3.0-blue.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-4.7.0-blue.svg)](CHANGELOG.md)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 [![VS Code](https://img.shields.io/badge/VS%20Code-^1.80.0-blue.svg)](package.json)
 
@@ -65,8 +65,9 @@ giskard-assistant/
 │   └── mcpView.js               # Gestor visual de servidores y herramientas MCP
 ├── src/                         # Extensión TypeScript (Extension Host)
 │   ├── extension.ts             # Punto de entrada y registro de comandos/vistas
-│   ├── cells/                   # Células funcionales del sistema
-│   │   ├── chatWebview.ts       # Célula del panel lateral de chat y streaming SSE
+│   ├── adapters/                # Adapters de VSCode (comandos, vistas, webviews, streaming)
+│   │   ├── chatWebview.ts       # Adapter del panel lateral de chat
+│   │   ├── streamManager.ts     # Fachada de streaming (stream/ por backend)
 │   │   ├── htmlShell.ts         # Estructura HTML y hojas de estilo CSS
 │   │   ├── treeViewProvider.ts  # Proveedores de árboles de modelos y conexiones
 │   │   ├── mcpHandlers.ts       # Manejadores del protocolo MCP
@@ -75,13 +76,20 @@ giskard-assistant/
 │   │   └── statusBar.ts         # Indicador de estado y heartbeat en la barra de VSCode
 │   └── core/                    # Núcleo de datos y API Client
 │       ├── api.ts               # Cliente HTTP/REST para backend Giskard-Sys
+│       ├── chatTransport.ts     # Endpoints, body y SSE multi-proveedor
+│       ├── contextWindow.ts     # Presupuesto de tokens y trimming de historial
 │       ├── connectionStore.ts   # Almacenamiento persistente SQLite / SecretStorage
 │       └── providers/           # Ruteador e integraciones de proveedores IA
 │           ├── index.ts         # Ruteador maestro
+│           ├── modelList.ts     # Listado por contrato (OpenAI/Anthropic/Gemini)
 │           ├── nvidiaProvider.ts
 │           ├── deepseekProvider.ts
 │           ├── kimiProvider.ts
 │           ├── qwenProvider.ts
+│           ├── openaiProvider.ts
+│           ├── anthropicProvider.ts
+│           ├── geminiProvider.ts
+│           ├── customProvider.ts
 │           ├── giskardSysProvider.ts
 │           └── ollamaProvider.ts
 ├── package.json                 # Manifiesto de extensión y contribuciones de VSCode

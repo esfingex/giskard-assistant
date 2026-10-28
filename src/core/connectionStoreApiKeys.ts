@@ -1,5 +1,5 @@
 /**
- * Giskard Assistant VSCode Extension — Célula: Resolución de API Keys del Store
+ * Giskard Assistant VSCode Extension — Store: Resolución de API Keys
  * Copyright (C) 2025-2026 Giskard Project
  *
  * Extraída de ConnectionStore.getAnyRemoteApiKey (wave D): búsqueda robusta

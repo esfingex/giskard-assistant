@@ -1,5 +1,5 @@
 /**
- * Giskard Assistant VSCode Extension — Célula: Agent Manager (TreeView + Runner)
+ * Giskard Assistant VSCode Extension — Adapter: Agent Manager (TreeView + Runner)
  * Copyright (C) 2025-2026 Giskard Project
  *
  * Orquestación multi-agente estilo Antigravity: cada run es un agente con su

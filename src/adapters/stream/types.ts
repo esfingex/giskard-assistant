@@ -1,0 +1,52 @@
+/**
+ * Giskard Assistant VSCode Extension — Stream types
+ * Copyright (C) 2025-2026 Giskard Project
+ *
+ * Contratos compartidos por los backends de streaming (remoto, Ollama y
+ * giskard-sys). Sin lógica: solo tipos.
+ */
+
+import type * as vscode from 'vscode';
+import type { ChatMessage } from '../../core/contextWindow';
+
+export interface ModelRuntimeOverrides {
+    temperature?: number;
+    topP?: number;
+    numCtx?: number;
+    numPredict?: number;
+    think?: boolean;
+    thinkBudget?: number;
+}
+
+/** Shared streaming context passed by the caller */
+export interface StreamContext {
+    view: vscode.WebviewView;
+    abortController: AbortController;
+    /** Accumulated full response text (updated in-place for legacy methods) */
+    lastBotResponse: { text: string };
+    overrides?: ModelRuntimeOverrides;
+}
+
+/** Contexto extendido para el streaming remoto (callback de diff + estado del host) */
+export interface RemoteStreamContext {
+    view: vscode.WebviewView;
+    abortController: AbortController;
+    lastBotResponse: { text: string };
+    maybeAutoTriggerDiff(
+        userPrompt: string,
+        reply: string,
+        extractedPath?: string,
+        includeActiveFile?: boolean
+    ): Promise<void>;
+    clearAbort(): void;
+    /** Tag de la conexión (anthropic, gemini, openai, openrouter…) para elegir el contrato. */
+    connectionTag?: string;
+    /** Hiperparámetros guardados en Settings → Modelo. */
+    overrides?: ModelRuntimeOverrides;
+    /** Historial del tab (para memoria conversacional del chat remoto) */
+    getTabHistory?(tabId?: string): ChatMessage[];
+    saveTabHistory?(tabId: string | undefined, user: string, assistant: string): void;
+    /** Wave 014: el modelo existe en el catálogo pero la cuenta no tiene acceso — el host lo quita del picker */
+    onModelUnavailable?(model: string, reason: string): void;
+}
+

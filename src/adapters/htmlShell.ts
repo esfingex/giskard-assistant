@@ -1,5 +1,5 @@
 /**
- * Giskard Assistant VSCode Extension — Module: HTML Shell & CSS Styling
+ * Giskard Assistant VSCode Extension — Adapter: HTML Shell & CSS Styling
  * Copyright (C) 2025-2026 Giskard Project
  */
 

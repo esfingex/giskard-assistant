@@ -1,9 +1,9 @@
 /**
- * Giskard Assistant VSCode Extension — Prompt Handlers
+ * Giskard Assistant VSCode Extension — Adapter: Prompt Handlers
  * Copyright (C) 2025-2026 Giskard Project
  *
  * Extraído de chatWebview.ts (v4.3.0 wave 9): el orquestador _handlePrompt.
- * Recibe el host vía PromptHost (structurally satisfied por la célula del chat).
+ * Recibe el host vía PromptHost (structurally satisfied por el adapter del chat).
  */
 
 import * as vscode from 'vscode';

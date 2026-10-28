@@ -1,9 +1,9 @@
 /**
- * Giskard Assistant VSCode Extension — Prompt Builder (secciones extraídas de handlePrompt)
+ * Giskard Assistant VSCode Extension — Adapter: Prompt Builder
  * Copyright (C) 2025-2026 Giskard Project
  *
  * Funciones puras de contexto explícito — cero `this`. Extraídas de
- * promptHandlers.ts (wave B) para mantener cada célula ≤500 líneas.
+ * promptHandlers.ts (wave B) para mantener cada adapter ≤500 líneas.
  */
 
 import * as vscode from 'vscode';

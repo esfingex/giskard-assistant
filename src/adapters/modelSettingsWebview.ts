@@ -1,5 +1,5 @@
 /**
- * Giskard Assistant VSCode Extension — Module: Model Settings Webview View
+ * Giskard Assistant VSCode Extension — Adapter: Model Settings Webview View
  * Copyright (C) 2025-2026 Giskard Project
  */
 

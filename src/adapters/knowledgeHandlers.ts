@@ -1,5 +1,5 @@
 /**
- * Giskard Assistant VSCode Extension — Knowledge Handlers
+ * Giskard Assistant VSCode Extension — Adapter: Knowledge Handlers
  * Copyright (C) 2025-2026 Giskard Project
  *
  * Extracted from chatWebview.ts (v4.3.0 decomposition, wave 5).

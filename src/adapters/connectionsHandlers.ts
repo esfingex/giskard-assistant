@@ -1,5 +1,5 @@
 /**
- * Giskard Assistant VSCode Extension — Connections Handlers
+ * Giskard Assistant VSCode Extension — Adapter: Connections Handlers
  * Copyright (C) 2025-2026 Giskard Project
  *
  * Extracted from chatWebview.ts (v4.3.0 decomposition, wave 2).
@@ -14,7 +14,7 @@ import { ConnectionStore } from '../core/connectionStore';
 import { fetchWithTimeout, getClientId } from '../core/api';
 import { HostToWebviewMessage } from '../core/webviewContract';
 
-/** Explicit dependency bag passed by the chat cell. */
+/** Explicit dependency bag passed by the chat adapter. */
 export interface ConnectionsContext {
     view?: vscode.WebviewView;
     panel?: vscode.WebviewPanel;

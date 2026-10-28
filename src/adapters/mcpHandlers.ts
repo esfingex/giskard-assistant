@@ -1,5 +1,5 @@
 /**
- * Giskard Assistant VSCode Extension — Module: MCP Server Handlers
+ * Giskard Assistant VSCode Extension — Adapter: MCP Server Handlers
  * Copyright (C) 2025-2026 Giskard Project
  */
 

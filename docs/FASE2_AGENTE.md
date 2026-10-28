@@ -3,8 +3,8 @@
 > **Estado: ✅ IMPLEMENTADA** (bucle agente para modelos Ollama locales con
 > `messages[]`, historial por tab, presupuesto de tokens y anti-bucle).
 > Este documento sigue siendo la guía conceptual: el código real está en
-> `src/core/contextWindow.ts`, `src/cells/chatWebview.ts` (`_streamOllamaChat`,
-> `_agentLoopOllama`) y `src/cells/toolHandlers.ts` (`extractToolCalls`,
+> `src/core/contextWindow.ts`, `src/adapters/chatWebview.ts` (`_streamOllamaChat`,
+> `_agentLoopOllama`) y `src/adapters/toolHandlers.ts` (`extractToolCalls`,
 > `executeReadOnlyTool`).
 
 > **Para quién es este documento**: para ti (el autor del proyecto) y para cualquier
@@ -201,7 +201,7 @@ private async _agentLoop(history: ChatMessage[], maxSteps = 10) {
 
 ### Cambios concretos de archivos (cuando se implemente)
 
-- **`src/cells/chatWebview.ts`**
+- **`src/adapters/chatWebview.ts`**
   - Nueva función `_streamOllamaChat(messages)` que llama a `POST {ollama}/api/chat` con
     `{ model, messages, stream: true, options: { num_ctx: 32768 } }` (el `num_ctx` ya se arregló).
   - `_agentLoop()` con historial por tab (`Map<tabId, ChatMessage[]>`).
@@ -246,7 +246,7 @@ private async _agentLoop(history: ChatMessage[], maxSteps = 10) {
 Este documento se escribió junto con la implementación de Fases 3 y 4 en `giskard-assistant`:
 
 - **Fase 3 — Capacidades de agente** (ya en el código):
-  - Tools de workspace: `list_dir`, `search` (grep por contenido), `glob` → `src/cells/toolHandlers.ts`.
+  - Tools de workspace: `list_dir`, `search` (grep por contenido), `glob` → `src/adapters/toolHandlers.ts`.
   - Plan → aprobar → ejecutar: el modelo emite `[PLAN] ... [/END_PLAN]`, el chat muestra botones, y `_handleApprovePlan` re-lanza la ejecución.
   - Diff nativo: tras aplicar un cambio, se abre `vscode.diff` entre original y propuesto.
   - Snapshot + revert: comando `Giskard: Revert last AI change` (paleta de comandos).

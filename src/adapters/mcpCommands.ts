@@ -1,5 +1,5 @@
 /**
- * Giskard Assistant VSCode Extension — Célula: Comandos MCP (TreeView)
+ * Giskard Assistant VSCode Extension — Adapter: Comandos MCP (TreeView)
  * Copyright (C) 2025-2026 Giskard Project
  *
  * Extraída de extension.ts. Comandos: testMcpServerTree, addMcpServerTree,

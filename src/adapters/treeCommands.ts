@@ -1,5 +1,5 @@
 /**
- * Giskard Assistant VSCode Extension — Célula: Comandos de Árboles (modelos, exclusiones, tema)
+ * Giskard Assistant VSCode Extension — Adapter: Comandos de Árboles (modelos, exclusiones, tema)
  * Copyright (C) 2025-2026 Giskard Project
  *
  * Extraída de extension.ts. Comandos: addExclusionPatternTree,

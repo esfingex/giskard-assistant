@@ -7,7 +7,7 @@
  */
 
 import * as vscode from 'vscode';
-import { resolveApiKeyForTag } from './connectionStoreCells';
+import { resolveApiKeyForTag } from './connectionStoreApiKeys';
 
 export interface Connection {
     id: number;

@@ -1,10 +1,10 @@
 /**
- * Giskard Assistant VSCode Extension — Cell: Chat Webview Sidebar
+ * Giskard Assistant VSCode Extension — Adapter: Chat Webview Sidebar
  * Copyright (C) 2025-2026 Giskard Project
  *
- * All HTML layout CSS lives in src/cells/htmlShell.ts.
- * MCP operations live in src/cells/mcpHandlers.ts.
- * Tool call bridge ops live in src/cells/toolHandlers.ts.
+ * All HTML layout CSS lives in src/adapters/htmlShell.ts.
+ * MCP operations live in src/adapters/mcpHandlers.ts.
+ * Tool call bridge ops live in src/adapters/toolHandlers.ts.
  */
 
 import * as vscode from 'vscode';
@@ -125,7 +125,7 @@ export class GiskardChatWebviewProvider implements vscode.WebviewViewProvider {
             this._panel.webview.postMessage({ type: 'exclusionPatternsLoaded', patterns });
         }
 
-        await sendConnectionsList(this._cellCtx());
+        await sendConnectionsList(this._adapterCtx());
         await sendModelsList(this._stateCtx());
         if (this._view) await sendMcpServersList(this._view, this._store);
     }
@@ -174,7 +174,7 @@ export class GiskardChatWebviewProvider implements vscode.WebviewViewProvider {
                     tabId
                 ),
             store: this._store,
-            cellCtx: () => this._cellCtx(),
+            adapterCtx: () => this._adapterCtx(),
             stateCtx: () => this._stateCtx(),
             diffCtx: () => this._diffCtx(),
             agentCtx: () => this._agentCtx(),
@@ -182,7 +182,7 @@ export class GiskardChatWebviewProvider implements vscode.WebviewViewProvider {
         };
     }
 
-    /** Contexto para la célula de estado (decomposition wave 6) */
+    /** Contexto para el adapter de estado (decomposition wave 6) */
     private _stateCtx(): ChatStateContext {
         return {
             view: this._view,
@@ -194,12 +194,12 @@ export class GiskardChatWebviewProvider implements vscode.WebviewViewProvider {
         };
     }
 
-    /** Contexto para la célula de conocimiento (decomposition wave 5) */
+    /** Contexto para el adapter de conocimiento (decomposition wave 5) */
     private _knowledgeCtx(): KnowledgeContext {
         return { view: this._view, store: this._store };
     }
 
-    /** Contexto para la célula de diffs (decomposition wave 4) */
+    /** Contexto para el adapter de diffs (decomposition wave 4) */
     private _diffCtx(): DiffContext {
         return {
             onEditApplied: () =>
@@ -209,7 +209,7 @@ export class GiskardChatWebviewProvider implements vscode.WebviewViewProvider {
         };
     }
 
-    /** Contexto para la célula del bucle agéntico (decomposition wave 3) */
+    /** Contexto para el adapter del bucle agéntico (decomposition wave 3) */
     private _agentCtx(): AgentLoopContext {
         return {
             view: this._view,
@@ -228,8 +228,8 @@ export class GiskardChatWebviewProvider implements vscode.WebviewViewProvider {
         };
     }
 
-    /** Contexto compartido para las células extraídas (decomposition wave 2+) */
-    private _cellCtx(): ConnectionsContext {
+    /** Contexto compartido para los adapters extraídas (decomposition wave 2+) */
+    private _adapterCtx(): ConnectionsContext {
         return {
             view: this._view,
             panel: this._panel,
@@ -249,7 +249,7 @@ export class GiskardChatWebviewProvider implements vscode.WebviewViewProvider {
         await handlePrompt(this._promptHost(), prompt, model, includeActiveFile, contextType, tabId);
     }
 
-    /** Host para la célula del orquestador de prompts (wave 9) */
+    /** Host para el adapter del orquestador de prompts (wave 9) */
     private _promptHost(): PromptHost {
         return {
             getView: () => this._view,

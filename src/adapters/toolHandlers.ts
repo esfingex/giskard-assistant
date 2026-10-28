@@ -1,5 +1,5 @@
 /**
- * Giskard Assistant VSCode Extension — Module: Tool Call Handlers & Workspace Resolution
+ * Giskard Assistant VSCode Extension — Adapter: Tool Call Handlers & Workspace Resolution
  * Copyright (C) 2025-2026 Giskard Project
  */
 
