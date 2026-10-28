@@ -1,5 +1,13 @@
 # CHANGELOG — Giskard Assistant (VSCode Extension)
 
+## [4.5.0] - 2026-10-28
+
+### Added
+- **Botón «📋 Copiar» por mensaje del bot:** cada respuesta terminada gana un botón que copia el texto completo al portapapeles vía el canal confiable `copyToClipboard` del host (la selección manual sobre markdown renderizado en webviews falla a menudo). Regresión cubierta por el contrato existente.
+
+### Fixed
+- **NIM 404 «Function not found for account» ahora es accionable:** el id `nvidia/llama-3.1-nemotron-70b-instruct` sigue en el catálogo público, pero la API key de la cuenta no tiene acceso a ese modelo (keys viejas de build.nvidia.com quedan atadas a modelos retirados). El chat muestra instrucciones concretas (regenerar key / modelo alternativo) en vez del 404 crudo.
+
 ## [4.4.4] - 2026-10-28
 
 ### Fixed

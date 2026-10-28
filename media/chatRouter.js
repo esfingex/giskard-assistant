@@ -135,6 +135,8 @@ window.addEventListener('message', (event) => {
                         message.model || currentActiveModel,
                         false
                     );
+                    // Wave 014: copiar la salida completa con un clic
+                    addMessageCopyButton(targetCompDiv, displayText || rawFull);
                 }
                 currentBotMsgDiv = null;
                 currentBotRawText = '';

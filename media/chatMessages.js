@@ -56,6 +56,40 @@ function flushToolBatch() {
     }
 }
 
+/**
+ * Wave 014: botón «📋 Copiar» por mensaje del bot — copia el texto completo
+ * de la respuesta al portapapeles. La selección manual sobre el markdown
+ * renderizado falla a menudo en webviews; el botón usa el canal confiable
+ * copyToClipboard del host (mismo que los bloques de código).
+ */
+function addMessageCopyButton(div, text) {
+    if (!div || !text || !text.trim()) return;
+    if (div.querySelector('.msg-copy-btn')) return;
+    const btn = document.createElement('button');
+    btn.className = 'msg-copy-btn';
+    btn.textContent = '📋 Copiar';
+    btn.style.cssText =
+        'display:inline-block;margin-top:6px;padding:3px 10px;font-size:10px;cursor:pointer;' +
+        'background:rgba(255,255,255,0.06);color:var(--vscode-descriptionForeground,#9ca3af);' +
+        'border:1px solid var(--vscode-input-border,#374151);border-radius:4px;user-select:none;';
+    btn.onclick = function () {
+        var payload = text;
+        try {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(payload).catch(function () {});
+            }
+        } catch (e) {
+            /* sin permiso de clipboard en el webview — cae al host */
+        }
+        vscode.postMessage({ type: 'copyToClipboard', text: payload });
+        btn.textContent = '✓ Copiado';
+        setTimeout(function () {
+            btn.textContent = '📋 Copiar';
+        }, 1500);
+    };
+    div.appendChild(btn);
+}
+
 /** Fase 3b: render the model's [PLAN] with Approve/Discard buttons */
 function showPlanCard(planText, modelName, tabId) {
     if (!messagesDiv) return;

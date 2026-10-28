@@ -387,6 +387,20 @@ export async function streamFromRemoteApi(
 
         if (!response.ok || !response.body) {
             const errText = await response.text().catch(() => response.statusText);
+            // Wave 014: NIM 404 "Function not found for account" = el id existe
+            // en el catálogo pero la cuenta/API key del usuario no tiene acceso
+            // (keys viejas de build.nvidia.com quedan atadas a modelos
+            // retirados). Mensaje accionable en vez del 404 crudo.
+            if (
+                response.status === 404 &&
+                errText.includes('Not found for account')
+            ) {
+                throw new Error(
+                    `El modelo '${model}' existe en el catálogo de NIM pero tu cuenta/API key no tiene acceso a él.\n\n` +
+                    `💡 Genera una API Key nueva en build.nvidia.com (las keys viejas quedan limitadas a modelos ya retirados), ` +
+                    `guárdala en Settings ⚙️ → NVIDIA, y recarga. O elige otro modelo del árbol (ej. nvidia/nemotron-3-super-120b-a12b).`
+                );
+            }
             throw new Error(`API Remota (${cleanUrl}) respondió HTTP ${response.status}: ${errText}`);
         }
         // NOTA (wave 014): NO se cancela timeoutId aquí — el timer cubre hasta
