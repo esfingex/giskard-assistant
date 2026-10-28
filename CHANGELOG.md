@@ -1,5 +1,10 @@
 # CHANGELOG — Giskard Assistant (VSCode Extension)
 
+## [4.5.1] - 2026-10-28
+
+### Fixed
+- **Auto-sanado del picker con NIM 404 «not found for account»:** «Actualizar modelos» lista el catálogo público de NIM (disponibilidad de catálogo), pero invocar el modelo depende del acceso por cuenta — por eso un modelo aparecía "disponible" y fallaba al usarlo. Ahora, al fallar con ese 404, el modelo se quita automáticamente del picker (con mensaje que lo explica y cómo recuperarlo con una key nueva).
+
 ## [4.5.0] - 2026-10-28
 
 ### Added

@@ -341,6 +341,21 @@ export class GiskardChatWebviewProvider implements vscode.WebviewViewProvider {
                 history = trimHistory(history, Math.floor(maxCtx * 0.6));
                 if (history.length > 40) history = history.slice(-40);
                 this._agentCtx().tabHistory.set(key, history);
+            },
+            // Wave 014: auto-sanado del picker — el modelo está en el catálogo
+            // pero la cuenta no puede invocarlo; fuera de la lista habilitada.
+            onModelUnavailable: (mdl, reason) => {
+                try {
+                    const remaining = this._store
+                        .getEnabledModels()
+                        .filter((m) => m !== mdl && m.replace(/^local:/, '') !== mdl);
+                    this._store.setEnabledModels(remaining);
+                    EventBus.instance.fire('modelsUpdated');
+                    void this.refreshState();
+                    console.warn(`[Giskard] Modelo no disponible para la cuenta (${reason}): ${mdl}`);
+                } catch {
+                    /* best-effort — el error visible ya se muestra en el chat */
+                }
             }
         };
         await streamFromRemoteApi(

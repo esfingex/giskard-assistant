@@ -286,6 +286,8 @@ export interface RemoteStreamContext {
     /** Historial del tab (para memoria conversacional del chat remoto) */
     getTabHistory?(tabId?: string): ChatMessage[];
     saveTabHistory?(tabId: string | undefined, user: string, assistant: string): void;
+    /** Wave 014: el modelo existe en el catálogo pero la cuenta no tiene acceso — el host lo quita del picker */
+    onModelUnavailable?(model: string, reason: string): void;
 }
 
 export async function streamFromRemoteApi(
@@ -395,10 +397,18 @@ export async function streamFromRemoteApi(
                 response.status === 404 &&
                 errText.includes('Not found for account')
             ) {
+                // Auto-sanado (wave 014): el catálogo público lo lista, pero la
+                // cuenta no puede invocarlo — quitarlo del picker para que el
+                // árbol deje de ofrecerlo como "disponible".
+                ctx.onModelUnavailable?.(
+                    model,
+                    'NIM 404: función no disponible para la cuenta del API key actual'
+                );
                 throw new Error(
-                    `El modelo '${model}' existe en el catálogo de NIM pero tu cuenta/API key no tiene acceso a él.\n\n` +
-                    `💡 Genera una API Key nueva en build.nvidia.com (las keys viejas quedan limitadas a modelos ya retirados), ` +
-                    `guárdala en Settings ⚙️ → NVIDIA, y recarga. O elige otro modelo del árbol (ej. nvidia/nemotron-3-super-120b-a12b).`
+                    `El modelo '${model}' está en el catálogo público de NIM pero tu API key no puede invocarlo (404 "Function not found for account").\n\n` +
+                    `🧹 Lo quité del picker para que no vuelva a aparecer como disponible.\n` +
+                    `💡 Genera una API Key nueva en build.nvidia.com (las keys viejas quedan limitadas a modelos ya retirados) y actívala en Settings ⚙️ — luego re-habilita el modelo desde el árbol. ` +
+                    `O elige otro (ej. nvidia/nemotron-3-super-120b-a12b).`
                 );
             }
             throw new Error(`API Remota (${cleanUrl}) respondió HTTP ${response.status}: ${errText}`);
