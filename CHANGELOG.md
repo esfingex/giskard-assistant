@@ -1,5 +1,10 @@
 # CHANGELOG — Giskard Assistant (VSCode Extension)
 
+## [4.4.4] - 2026-10-28
+
+### Fixed
+- **Cola de modelos grandes en free tier (Nemotron Ultra 550B) = chat colgado indefinidamente:** el timeout de `streamFromRemoteApi` se cancelaba al conectar HTTP, pero NIM conecta rápido y luego el modelo puede tardar minutos en cola server-side sin emitir nada — sin timer activo ni feedback, el chat quedaba pegado en «Generando respuesta…». Ahora el timer cubre **hasta el primer token** (300s modelos grandes / 90s resto), con latido visible cada 15s («en cola del proveedor… Ns»), y el mensaje de timeout reporta los segundos reales y la causa correcta.
+
 ## [4.4.3] - 2026-10-28
 
 ### Fixed

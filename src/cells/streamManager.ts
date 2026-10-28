@@ -345,7 +345,25 @@ export async function streamFromRemoteApi(
         modelLower.includes('ultra') ||
         modelLower.includes('235b') ||
         modelLower.includes('200b');
-    const timeoutMs = isLargeModel ? 180000 : 90000;
+    const timeoutMs = isLargeModel ? 300000 : 90000;
+
+    // Wave 014: el timeout solo cubre el TIME-TO-FIRST-TOKEN (se cancela al
+    // conectar). Para que la espera de cola no parezca cuelgue, latido visible
+    // cada 15s hasta el primer token.
+    const queueStartedAt = Date.now();
+    let firstTokenSeen = false;
+    const heartbeatId = setInterval(() => {
+        if (firstTokenSeen || !ctx.abortController) return;
+        const elapsed = Math.round((Date.now() - queueStartedAt) / 1000);
+        view.webview.postMessage({
+            type: 'streamStatus',
+            phase: 'connecting',
+            provider: `${model} — en cola del proveedor… ${elapsed}s${isLargeModel ? ' (los modelos 550B+ en free tier tardan en arrancar)' : ''}`,
+            isLocal: false,
+            model,
+            tabId
+        });
+    }, 15000);
 
     const timeoutId = setTimeout(() => {
         if (ctx.abortController) {
@@ -367,12 +385,14 @@ export async function streamFromRemoteApi(
             signal
         });
 
-        clearTimeout(timeoutId);
-
         if (!response.ok || !response.body) {
             const errText = await response.text().catch(() => response.statusText);
             throw new Error(`API Remota (${cleanUrl}) respondió HTTP ${response.status}: ${errText}`);
         }
+        // NOTA (wave 014): NO se cancela timeoutId aquí — el timer cubre hasta
+        // el PRIMER TOKEN. NIM conecta rápido y luego el modelo 550B puede
+        // quedarse en cola server-side minutos sin emitir nada; cancelar el
+        // timer al conectar dejaba el chat colgado indefinidamente.
 
         view.webview.postMessage({ type: 'streamStatus', phase: 'connected', isLocal: false, tabId });
         const reader = response.body.getReader();
@@ -443,6 +463,11 @@ export async function streamFromRemoteApi(
                         }
 
                         if (contentToken) {
+                            if (!firstTokenSeen) {
+                                firstTokenSeen = true; // primer token: latido y timer TTFB fuera
+                                clearInterval(heartbeatId);
+                                clearTimeout(timeoutId);
+                            }
                             accumulated += contentToken;
                             view.webview.postMessage({
                                 type: 'streamToken',
@@ -484,11 +509,14 @@ export async function streamFromRemoteApi(
         );
     } catch (err: any) {
         if (err.name === 'AbortError') {
+            const waited = Math.round(timeoutMs / 1000);
             view.webview.postMessage({
                 type: 'streamError',
                 model,
                 tabId,
-                error: `⚠️ Timeout de conexión (60s) para '${model}'.\n\n💡 Verifica tu conexión de red o tu API Key en Settings ⚙️.`
+                error:
+                    `⚠️ Timeout esperando el primer token (${waited}s) de '${model}'.\n\n` +
+                    `💡 La cola de modelos grandes (550B+) en free tier puede tardar más de la cuenta — reintenta, o usa un modelo más pequeño. Si persiste, verifica tu API Key en Settings ⚙️.`
             });
             return;
         }
@@ -499,6 +527,8 @@ export async function streamFromRemoteApi(
             error: `Error de API Remota (${model}): ${err.message}`
         });
     } finally {
+        clearInterval(heartbeatId); // sin latido colgado tras terminar/abortar
+        clearTimeout(timeoutId);
         ctx.clearAbort();
     }
 }
