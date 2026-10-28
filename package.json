@@ -2,7 +2,7 @@
   "name": "giskard-assistant",
   "displayName": "Giskard Assistant — Local AI Connector",
   "description": "Asistente IA para VSCode con soporte nativo para Ollama local, NVIDIA NIM, DeepSeek, Moonshot Kimi, Qwen y conector opcional Giskard-Sys con Sandbox Jail.",
-  "version": "4.3.0",
+  "version": "4.3.1",
   "publisher": "giskard",
   "icon": "resources/icon.png",
   "repository": {
@@ -414,7 +414,7 @@
         },
         {
           "command": "giskard-assistant.openAgentRunOutput",
-          "when": "view == giskard-agent-runs && viewItem == agentRun",
+          "when": "(view == giskard-agent-runs && viewItem == agentRun) || (view == giskard-agent-runs && viewItem == agentRunDone)",
           "group": "inline@1"
         },
         {
@@ -424,7 +424,7 @@
         },
         {
           "command": "giskard-assistant.removeAgentRunTree",
-          "when": "view == giskard-agent-runs && viewItem == agentRun",
+          "when": "(view == giskard-agent-runs && viewItem == agentRun) || (view == giskard-agent-runs && viewItem == agentRunDone)",
           "group": "inline@3"
         },
         {

@@ -1,5 +1,17 @@
 # CHANGELOG — Giskard Assistant (VSCode Extension)
 
+## [4.3.1] - 2026-10-28
+
+### Fixed
+- **Muerte silenciosa del loop agéntico (wave 013):** el modelo respondía, leía archivos y luego no decía nada. Cadena corregida:
+  - Doble ejecución de tools: el loop host-side (`agentLoopOllama`) marca `streamComplete` con `hostManaged: true` y el webview ya no re-dispatcha esos tool calls (deja de re-leer los mismos archivos y re-inyectar el prompt duplicado hasta agotar el contexto).
+  - Anti-loop activo: cap de 2 dispatch de tools por turno (`_toolCallDepth`) y cap de 2 re-inyecciones automáticas en `flushToolBatch` (`_toolReinjectCount`); el reset solo ocurre en envíos reales del usuario (`send(isAutoFollowUp)`).
+  - Streams vacíos (0 tokens) ya no mueren en blanco: `agentLoopOllama` (por paso) y `streamFromRemoteApi` emiten `streamError` con causa útil.
+  - Al agotar el presupuesto de 6 pasos, `finalReply` toma el último mensaje `assistant` real (no el resultado crudo de una tool) y avisa en el chat.
+  - Regresión: `tests/agentLoopGuard.test.js` (5 tests, suite 57 en verde).
+
+- **Agent Manager: runs terminados no se podían quitar:** `removeAgentRunTree` y `openAgentRunOutput` solo matcheaban `viewItem == agentRun`, pero los runs `done` usan `agentRunDone` — la basura de eliminación no aparecía para los agentes terminados. Cláusulas `when` ampliadas a ambos contextValues.
+
 ## [4.3.0] - 2026-09-24
 
 ### Added
