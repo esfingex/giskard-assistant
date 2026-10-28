@@ -1,5 +1,10 @@
 # CHANGELOG — Giskard Assistant (VSCode Extension)
 
+## [4.5.2] - 2026-10-28
+
+### Fixed
+- **Ctrl+C sobre texto seleccionado del chat no copiaba:** en webviews de VSCode el atajo lo captura el workbench (el foco de teclado no entra al iframe) o el contexto de clipboard del webview lo bloquea. Handler propio: con selección activa, Ctrl+C/Cmd+C intercepta y copia por el canal confiable `copyToClipboard` del host — además del botón 📋 por mensaje que ya existía.
+
 ## [4.5.1] - 2026-10-28
 
 ### Fixed

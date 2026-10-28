@@ -174,3 +174,32 @@ function send(isAutoFollowUp) {
     if (addCtxBtn) addCtxBtn.textContent = '+ Context';
     setGenerationState(true);
 }
+
+// ── Wave 014: Ctrl+C confiable sobre texto seleccionado del chat ────────────
+// En webviews de VSCode, Ctrl+C a menudo lo captura el workbench (el foco de
+// teclado no entra al iframe) o el contexto de clipboard del webview lo
+// bloquea. Si hay selección activa, interceptamos y copiamos por el canal
+// confiable del host (copyToClipboard — mismo que usa el botón 📋).
+window.addEventListener('keydown', function (e) {
+    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey &&
+        (e.key === 'c' || e.key === 'C')) {
+        var sel = '';
+        try {
+            sel = window.getSelection ? String(window.getSelection() || '') : '';
+        } catch (err) {
+            sel = '';
+        }
+        if (sel && sel.trim()) {
+            e.preventDefault();
+            e.stopPropagation();
+            try {
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    navigator.clipboard.writeText(sel).catch(function () {});
+                }
+            } catch (err) {
+                /* sin permiso en el webview — el host lo hace */
+            }
+            vscode.postMessage({ type: 'copyToClipboard', text: sel });
+        }
+    }
+});
