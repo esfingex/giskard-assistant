@@ -126,6 +126,7 @@ export class GiskardLocalModelsTreeProvider implements vscode.TreeDataProvider<G
                         if (this.activeCapabilityFilter === 'tools') return caps.tools;
                         if (this.activeCapabilityFilter === 'vision') return caps.vision;
                         if (this.activeCapabilityFilter === 'embedding') return caps.embedding;
+                        if (this.activeCapabilityFilter === 'free') return caps.free; // wave 014
                         return true;
                     });
                 }
@@ -159,7 +160,8 @@ export class GiskardLocalModelsTreeProvider implements vscode.TreeDataProvider<G
                             reasoning: '🧠 Reasoning',
                             tools: '🛠️ Tools',
                             vision: '👁️ Vision',
-                            embedding: '🧩 Embedding'
+                            embedding: '🧩 Embedding',
+                            free: '🎁 Free'
                         };
                         filterTag += iconMap[this.activeCapabilityFilter] || this.activeCapabilityFilter;
                     }

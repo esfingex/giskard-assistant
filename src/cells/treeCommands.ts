@@ -136,6 +136,7 @@ export function registerTreeCommands(ctx: TreeCommandsContext): vscode.Disposabl
                     { label: '🛠️ Tools & Coder', key: 'tools' },
                     { label: '👁️ Multimodal Vision', key: 'vision' },
                     { label: '🧩 Vectors & Embeddings', key: 'embedding' },
+                    { label: '🎁 Free Tier (modelos con sufijo :free)', key: 'free' },
                     { label: '✨ All Models (No Filter)', key: 'all' }
                 ],
                 { placeHolder: 'Select capability to filter models tree' }

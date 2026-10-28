@@ -1,5 +1,15 @@
 # CHANGELOG — Giskard Assistant (VSCode Extension)
 
+## [4.4.1] - 2026-10-28
+
+### Fixed
+- **Badge del chat mentía sobre el modo activo:** con una conexión remota activa (NVIDIA NIM, DeepSeek, Kimi, Qwen) el encabezado mostraba «⚡ Ollama Directo». Ahora `sendModelsList` clasifica el modo real (`giskardSysActive` / `remoteActive` / `ollamaDirect`) y el badge muestra «🌐 <TAG>» del proveedor activo.
+
+## [4.4.0] - 2026-10-28
+
+### Added
+- **Filtro de capacidad 🎁 Free Tier** en `Active LLM Models` (botón de filtro 🧠 🛠️ 👁️ 🧩): nueva opción `free` que filtra los modelos marcados con sufijo `:free` (convención de free tier en OpenRouter). Los locales de Ollama no cuentan por decisión de diseño (el filtro sería "todo") — semántica de tier del proveedor, no de precio. Regresión: `tests/modelCapabilities.test.js`.
+
 ## [4.3.1] - 2026-10-28
 
 ### Fixed

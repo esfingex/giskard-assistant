@@ -71,7 +71,16 @@ export async function sendModelsList(ctx: ChatStateContext): Promise<void> {
     });
 
     const isGiskardSysEnabled = config.get<boolean>('giskardSys.enabled', false);
-    const connectionMode = isGiskardSysEnabled ? 'giskardSysActive' : 'ollamaDirect';
+    // Wave 014: el badge del chat refleja la conexión ACTIVA de verdad — no un
+    // falso "Ollama Directo" cuando lo que hay montado es una conexión remota
+    // (NVIDIA NIM, DeepSeek, Kimi, Qwen…). Prioridad: setting giskard-sys >
+    // conexión remota activa > Ollama directo.
+    const connectionMode = isGiskardSysEnabled
+        ? 'giskardSysActive'
+        : activeConn?.type === 'remote'
+          ? 'remoteActive'
+          : 'ollamaDirect';
+    const connectionTag = connectionMode === 'remoteActive' ? activeTag : undefined;
 
     ctx.postMessage({
         type: 'modelsList',
@@ -82,7 +91,8 @@ export async function sendModelsList(ctx: ChatStateContext): Promise<void> {
         activeTag,
         activeName,
         currentUrl: getConnectorUrl(),
-        connectionMode
+        connectionMode,
+        connectionTag
     });
 }
 

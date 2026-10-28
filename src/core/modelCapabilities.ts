@@ -31,6 +31,8 @@ export interface ModelCapabilities {
     tools: boolean;
     vision: boolean;
     embedding: boolean;
+    /** Free tier explícito del proveedor (convención OpenRouter: sufijo `:free`) */
+    free: boolean;
 }
 
 export function getModelCapabilities(modelName: string): ModelCapabilities {
@@ -56,5 +58,9 @@ export function getModelCapabilities(modelName: string): ModelCapabilities {
         l.includes('gemini-2') ||
         l.includes('claude-3');
     const embedding = l.includes('embed') || l.includes('bge') || l.includes('nomic');
-    return { thinking, tools, vision, embedding };
+    // Free: solo el marcado explícito del proveedor — el `:free` de OpenRouter.
+    // Deliberadamente NO cuenta los locales de Ollama (todo lo local es gratis,
+    // el filtro lo deterioraría a "todo"): es un marcador de tier, no de precio.
+    const free = l.includes(':free');
+    return { thinking, tools, vision, embedding, free };
 }
