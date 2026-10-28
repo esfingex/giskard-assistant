@@ -5,6 +5,9 @@ tests/**
 tsconfig.json
 *.vsix
 .gitignore
+.codewhale/**
+.githooks/**
+scripts/**
 agent-framework/**
 .planning/**
 docs/**
