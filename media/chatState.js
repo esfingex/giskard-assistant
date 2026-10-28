@@ -85,6 +85,40 @@ let _readFilesBatch = [];
 let _readFileTimer = null;
 let _toolReinjectCount = 0; // anti-loop (wave 013): máx. 2 re-inyecciones automáticas por turno del usuario
 
+var _connBadgeState = { mode: '', tag: '' }; // último connectionMode/connectionTag recibido en modelsList
+
+/**
+ * Wave 014: el badge del chat refleja el PROVEEDOR DEL MODELO ACTIVO, no la
+ * conexión global — antes se clavaba en el modo de la conexión y no cambiaba
+ * al cambiar de modelo en el picker. Deriva del mapa modelo→tag del
+ * modelsList; sin modelo conocido, cae al modo de conexión recibido.
+ */
+function refreshModelProviderBadge() {
+    if (!offlineBadge) return;
+    const model = cleanModelName(currentActiveModel || '');
+    const tag = (model && _modelProviderMap[model] ? _modelProviderMap[model] : '').toUpperCase();
+    offlineBadge.style.display = 'inline-block';
+    if (tag === 'GISKARD') {
+        offlineBadge.textContent = '🛡️ Giskard-Sys';
+        offlineBadge.title = 'Conector Giskard-Sys activo — modelo: ' + (model || 'sin modelo');
+    } else if (tag === 'OLLAMA') {
+        offlineBadge.textContent = '⚡ Ollama';
+        offlineBadge.title = 'Modelo local Ollama: ' + model;
+    } else if (tag) {
+        offlineBadge.textContent = '🌐 ' + tag;
+        offlineBadge.title = 'Proveedor del modelo ' + (model || '') + ': ' + tag;
+    } else if (_connBadgeState.mode === 'giskardSysActive') {
+        offlineBadge.textContent = '🛡️ Giskard-Sys';
+        offlineBadge.title = 'Conector Giskard-Sys activo con Sandbox Jail';
+    } else if (_connBadgeState.mode === 'remoteActive' && _connBadgeState.tag) {
+        offlineBadge.textContent = '🌐 ' + _connBadgeState.tag.toUpperCase();
+        offlineBadge.title = 'Conexión remota activa: ' + _connBadgeState.tag.toUpperCase();
+    } else {
+        offlineBadge.textContent = '⚡ Ollama Directo';
+        offlineBadge.title = 'Modo Ollama local directo (puerto 11434)';
+    }
+}
+
 function getModelMaxContext(modelName) {
     const m = (modelName || '').toLowerCase().trim();
     return m.startsWith('local:') ? 32768 : 128000;

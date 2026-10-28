@@ -278,6 +278,7 @@ window.addEventListener('message', (event) => {
                 if (activeModelName) {
                     activeModelName.textContent = '🤖 ' + (currentActiveModel || 'Modelo');
                 }
+                refreshModelProviderBadge(); // el badge sigue al modelo activo (wave 014)
                 renderPopoverLists();
             }
             break;
@@ -335,25 +336,13 @@ window.addEventListener('message', (event) => {
                 }
             }
 
-            if (message.connectionMode && offlineBadge) {
-                const _badgeTag = escapeHtml((message.connectionTag || '').toUpperCase());
-                if (message.connectionMode === 'giskardSysActive') {
-                    offlineBadge.style.display = 'inline-block';
-                    offlineBadge.textContent = '🛡️ Giskard-Sys';
-                    offlineBadge.title = 'Conector Giskard-Sys activo con Sandbox Jail';
-                } else if (message.connectionMode === 'remoteActive' && _badgeTag) {
-                    // wave 014: badge operativo de la conexión remota ACTIVA
-                    // (NVIDIA NIM, DeepSeek, Kimi, Qwen, OpenRouter…) — antes
-                    // caía siempre en "Ollama Directo" y mentía.
-                    offlineBadge.style.display = 'inline-block';
-                    offlineBadge.textContent = '🌐 ' + _badgeTag;
-                    offlineBadge.title = 'Conexión remota activa: ' + (_badgeTag || 'API remota');
-                } else {
-                    offlineBadge.style.display = 'inline-block';
-                    offlineBadge.textContent = '⚡ Ollama Directo';
-                    offlineBadge.title = 'Modo Ollama local directo (puerto 11434)';
-                }
+            if (message.connectionMode || message.connectionTag) {
+                _connBadgeState = {
+                    mode: message.connectionMode || '',
+                    tag: message.connectionTag || ''
+                };
             }
+            refreshModelProviderBadge();
 
             renderSubTabs();
             renderPopoverLists();

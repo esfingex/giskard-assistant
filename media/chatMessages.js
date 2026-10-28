@@ -133,6 +133,7 @@ function restoreChatHistory(tabs) {
         const firstTab = restored[0];
         if (messagesDiv) messagesDiv.innerHTML = firstTab.messagesHtml;
         currentActiveModel = firstTab.model || _enabledModelsCache[0] || '';
+        refreshModelProviderBadge(); // wave 014: badge sigue al modelo restaurado
         currentBotRawText = firstTab.rawText || '';
         currentBotMsgDiv = messagesDiv ? messagesDiv.querySelector('.msg.bot[data-streaming="true"]') : null;
 

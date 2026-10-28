@@ -1,5 +1,10 @@
 # CHANGELOG — Giskard Assistant (VSCode Extension)
 
+## [4.4.3] - 2026-10-28
+
+### Fixed
+- **El badge del chat no cambiaba al cambiar de modelo:** el encabezado mostraba el modo de la conexión global (se clavaba en «🌐 NVIDIA» u «⚡ Ollama Directo») aunque el modelo seleccionado perteneciera a otro proveedor. Nueva `refreshModelProviderBadge()` (webview): deriva el badge del mapa modelo→proveedor del chat (`_modelProviderMap`), mostrando el proveedor del modelo ACTIVO en cada picker/pestaña/restauración; cae al modo de conexión solo cuando el modelo no tiene proveedor conocido.
+
 ## [4.4.2] - 2026-10-28
 
 ### Fixed

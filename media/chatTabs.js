@@ -106,6 +106,7 @@ function renderPopoverLists() {
                 if (curTab) {
                     curTab.model = selected;
                 }
+                refreshModelProviderBadge(); // badge = proveedor del modelo elegido
                 if (activeModelName) {
                     activeModelName.textContent = '🤖 ' + selected;
                 }
@@ -182,6 +183,7 @@ function switchSubTab(tabId) {
     if (activeModelName) {
         activeModelName.textContent = '🤖 ' + (currentActiveModel || 'Modelo');
     }
+    refreshModelProviderBadge();
 
     setGenerationState(Boolean(nextTab.isGenerating));
     renderSubTabs();
@@ -213,6 +215,7 @@ function createNewSubTab() {
     if (activeModelName) {
         activeModelName.textContent = '🤖 ' + (currentActiveModel || 'Modelo');
     }
+    refreshModelProviderBadge();
 
     renderSubTabs();
     renderPopoverLists();
@@ -245,6 +248,7 @@ function closeSubTab(tabId) {
         if (activeModelName) {
             activeModelName.textContent = '🤖 ' + (currentActiveModel || 'Modelo');
         }
+        refreshModelProviderBadge();
     }
 
     renderSubTabs();

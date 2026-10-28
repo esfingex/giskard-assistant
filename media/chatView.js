@@ -156,6 +156,7 @@ function send(isAutoFollowUp) {
     currentBotMsgDiv = bMsg;
     currentBotRawText = '';
     currentActiveModel = currentActiveModel || _enabledModelsCache[0] || '';
+    refreshModelProviderBadge(); // wave 014: badge = proveedor del modelo que envía
 
     if (messagesDiv) messagesDiv.scrollTop = messagesDiv.scrollHeight;
     updateTokenCounter();
