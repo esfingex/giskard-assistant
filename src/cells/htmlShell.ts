@@ -49,8 +49,12 @@ export function getHtmlForWebview(extensionUri: vscode.Uri, webview: vscode.Webv
         .msg.context-block { background: rgba(56,189,248,0.08); border: 1px dashed rgba(56,189,248,0.35); align-self: flex-start; width: 96%; font-size: 10px; }
         .model-tag { display: inline-block; font-size: 9px; font-weight: bold; background: rgba(56, 189, 248, 0.15); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.3); padding: 2px 6px; border-radius: 4px; margin-bottom: 6px; }
         details.think-box { background: var(--think-box-bg); border: 1px dashed var(--vscode-input-border); border-radius: 6px; padding: 6px 8px; margin-bottom: 8px; font-size: 10px; }
-        details.think-box summary { cursor: pointer; font-weight: bold; opacity: 0.85; user-select: none; }
+        details.think-box summary { display: flex; align-items: center; justify-content: space-between; gap: 8px; cursor: pointer; font-weight: bold; opacity: 0.85; user-select: none; list-style: none; }
+        details.think-box summary::-webkit-details-marker { display: none; }
         details.think-box summary:hover { opacity: 1; }
+        details.think-box .think-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        details.think-box .think-toggle { flex: 0 0 auto; font-weight: normal; font-size: 9px; padding: 1px 7px; border: 1px solid var(--vscode-input-border, #374151); border-radius: 10px; opacity: 0.9; }
+        details.think-box[open] .think-toggle { background: var(--vscode-button-background); color: var(--vscode-button-foreground); border-color: transparent; }
         .think-content { font-style: italic; opacity: 0.85; border-left: 2px solid var(--vscode-button-background); padding: 4px 8px; margin-top: 6px; font-size: 10px; line-height: 1.5; max-height: 200px; overflow-y: auto; word-break: break-word; }
         .code-block-wrapper { position: relative; margin: 8px 0; }
         .code-actions { display: flex; gap: 4px; position: absolute; top: 6px; right: 6px; opacity: 0; transition: opacity 0.15s; }

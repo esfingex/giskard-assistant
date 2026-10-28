@@ -14,6 +14,7 @@ import { AgentState, AgentLoopContext, loadProjectRules, agentLoopOllama } from 
 import { DiffContext, maybeAutoTriggerDiff } from './diffHandlers';
 import { handleOpenFile } from './toolHandlers';
 import { clearAgentActivity } from './statusBar';
+import { createThinkingEmitter } from './streamManager';
 import { getActiveMcpPromptContext } from './mcpHandlers';
 import { getClientId, getClientToken, getConnectorUrl } from '../core/api';
 import {
@@ -26,6 +27,18 @@ import {
     PROVIDER_DISPLAY_NAMES,
     resolvePromptTarget
 } from './promptBuilder';
+
+/** Forma mínima de un chunk SSE para clasificar razonamiento vs respuesta. */
+interface SseChunk {
+    choices?: Array<{
+        delta?: { content?: string; reasoning_content?: string; reasoning?: string };
+        message?: { content?: string; reasoning_content?: string };
+    }>;
+    content?: string;
+    response?: string;
+    thinking?: string;
+    reasoning_content?: string;
+}
 
 /** Dependencias del orquestador de prompts (implementado por GiskardChatWebviewProvider). */
 export interface PromptHost {
@@ -319,7 +332,7 @@ export async function handlePrompt(
             view.webview.postMessage({ type: 'streamStatus', phase: 'connected', isLocal: true, tabId });
             const reader = response.body.getReader();
             const decoder = new TextDecoder('utf-8');
-            let accumulated = '';
+            const emitter = createThinkingEmitter(view, targetModel, tabId);
             let buffer = '';
 
             while (true) {
@@ -343,44 +356,40 @@ export async function handlePrompt(
                         try {
                             const json = JSON.parse(tokenStr.trim());
                             const contentToken = extractSseContentToken(json);
+                            const j = json as SseChunk;
+                            const reasoningField =
+                                j?.choices?.[0]?.delta?.reasoning_content ||
+                                j?.choices?.[0]?.delta?.reasoning ||
+                                j?.choices?.[0]?.message?.reasoning_content ||
+                                j?.thinking ||
+                                j?.reasoning_content ||
+                                '';
+                            const contentField =
+                                j?.choices?.[0]?.delta?.content ||
+                                j?.choices?.[0]?.message?.content ||
+                                j?.content ||
+                                j?.response ||
+                                '';
 
                             if (contentToken) {
-                                accumulated += contentToken;
-                                view.webview.postMessage({
-                                    type: 'streamToken',
-                                    token: contentToken,
-                                    model: targetModel,
-                                    tabId
-                                });
+                                emitter.push(contentToken, Boolean(reasoningField) && !contentField);
                             } else if (tokenStr) {
                                 // Token JSON válido sin forma conocida (p. ej. un
                                 // tool-call inline `{"tool": ...}`): NO descartarlo.
-                                accumulated += tokenStr;
-                                view.webview.postMessage({
-                                    type: 'streamToken',
-                                    token: tokenStr,
-                                    model: targetModel,
-                                    tabId
-                                });
+                                emitter.push(tokenStr, false);
                             }
                         } catch {
-                            if (tokenStr) {
-                                accumulated += tokenStr;
-                                view.webview.postMessage({
-                                    type: 'streamToken',
-                                    token: tokenStr,
-                                    model: targetModel,
-                                    tabId
-                                });
-                            }
+                            if (tokenStr) emitter.push(tokenStr, false);
                         }
                     }
                 }
             }
 
-            host.agentState.lastBotResponse = accumulated;
+            // Wave 015: historial/diff solo con la respuesta visible
+            const answerText = emitter.finish().answer;
+            host.agentState.lastBotResponse = answerText;
             clearAgentActivity();
-            if (!accumulated.trim()) {
+            if (!answerText.trim()) {
                 // Red de seguridad: stream vacío sin error HTTP → dar un mensaje
                 // útil en vez de dejar la pantalla en blanco.
                 view.webview.postMessage({
@@ -395,7 +404,7 @@ export async function handlePrompt(
             await maybeAutoTriggerDiff(
                 host.diffCtx(),
                 prompt,
-                accumulated,
+                answerText,
                 targetPathMatch,
                 includeActiveFile
             );

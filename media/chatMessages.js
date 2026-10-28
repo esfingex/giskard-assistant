@@ -205,73 +205,61 @@ function getActiveBotMsgDiv(tabId) {
 function updateBotMessageDisplay(div, fullText, modelName, isStreaming) {
     if (!div) return;
     currentBotRawText = fullText;
-    let clean = normalizeThinkingTags(fullText);
 
     const activeModel = modelName || (modelSelect ? modelSelect.value : 'model');
     const modelTagHtml = '<div class="model-tag">🏷️ ' + escapeHtml(activeModel) + '</div>';
 
-    // DeepSeek-R1 / Qwen thinking format:  think ...  response
-    if (clean.includes(' response') && (clean.includes(' think') || clean.startsWith(' think'))) {
-        const parts = clean.split(' response');
-        const thinkContent = parts[0].replace(' think', '').trim();
-        const answerContent = parts.slice(1).join(' response').trim();
-        const openAttr = isStreaming ? 'open' : '';
-        div.innerHTML =
-            modelTagHtml +
-            '<details class="think-box" ' +
-            openAttr +
-            '>' +
-            '<summary>💡 Razonamiento de la IA (Ocultar/Mostrar)</summary>' +
-            '<div class="think-content">' +
-            formatMarkdown(thinkContent) +
-            '</div>' +
-            '</details>' +
-            '<div class="answer-content">' +
-            formatMarkdown(answerContent) +
-            '</div>';
-    } else if (clean.startsWith(' think') && !clean.includes(' response')) {
-        const thinkContent = clean.replace(' think', '').trim();
-        div.innerHTML =
-            modelTagHtml +
-            '<details class="think-box" open>' +
-            '<summary>💡 Razonamiento de la IA (Razonando…)</summary>' +
-            '<div class="think-content">' +
-            formatMarkdown(thinkContent) +
-            '</div>' +
-            '</details>';
-    } else if (clean.indexOf('</think>') !== -1) {
-        const parts = clean.split('</think>');
-        const thinkContent = parts[0].replace('<think>', '').trim();
-        const answerContent = parts.slice(1).join('</think>').trim();
+    // Wave 015: razonamiento y respuesta son burbujas distintas. El host
+    // envuelve reasoning_content/thinking en <think>…</think>; aquí se extrae
+    // a un bloque colapsable y el resto queda como respuesta visible.
+    const split = splitThinkingBlocks(fullText);
+    const thinking = split.thinking;
+    const answer = split.answer;
 
-        const openAttr = isStreaming ? 'open' : '';
+    if (!split.hasThinking) {
         div.innerHTML =
-            modelTagHtml +
-            '<details class="think-box" ' +
-            openAttr +
-            '>' +
-            '<summary>💡 Pensamiento de la IA (Ocultar/Mostrar)</summary>' +
-            '<div class="think-content">' +
-            formatMarkdown(thinkContent) +
-            '</div>' +
-            '</details>' +
-            '<div class="answer-content">' +
-            formatMarkdown(answerContent) +
-            '</div>';
-    } else if (clean.startsWith('<think>')) {
-        const thinkContent = clean.replace('<think>', '').trim();
-        div.innerHTML =
-            modelTagHtml +
-            '<details class="think-box" open>' +
-            '<summary>💡 Pensamiento de la IA (Razonando...)</summary>' +
-            '<div class="think-content">' +
-            formatMarkdown(thinkContent) +
-            '</div>' +
-            '</details>';
-    } else {
-        div.innerHTML = modelTagHtml + '<div class="answer-content">' + formatMarkdown(fullText) + '</div>';
+            modelTagHtml + '<div class="answer-content">' + formatMarkdown(fullText) + '</div>';
+        attachCodeBlockActions(div);
+        attachFileClickHandlers(div);
+        return;
     }
 
+    // Conserva el estado del toggle y el scroll entre re-renderizados del stream
+    const prevDetails = div.querySelector('details.think-box');
+    const wasOpen = Boolean(prevDetails && prevDetails.open);
+    const prevScroll = prevDetails
+        ? (prevDetails.querySelector('.think-content') || {}).scrollTop || 0
+        : 0;
+    const openAttr = wasOpen ? ' open' : '';
+    const label = isStreaming
+        ? '💭 Pensamiento (razonando…)'
+        : '💭 Pensamiento · ' + thinking.length.toLocaleString() + ' caracteres';
+
+    div.innerHTML =
+        modelTagHtml +
+        '<details class="think-box"' +
+        openAttr +
+        '>' +
+        '<summary><span class="think-label">' +
+        label +
+        '</span><span class="think-toggle">' +
+        (wasOpen ? 'Ocultar' : 'Mostrar') +
+        '</span></summary>' +
+        '<div class="think-content">' +
+        formatMarkdown(thinking) +
+        '</div>' +
+        '</details>' +
+        (answer ? '<div class="answer-content">' + formatMarkdown(answer) + '</div>' : '');
+
+    const details = div.querySelector('details.think-box');
+    if (details) {
+        const thinkContent = details.querySelector('.think-content');
+        if (thinkContent && prevScroll) thinkContent.scrollTop = prevScroll;
+        details.addEventListener('toggle', function () {
+            const toggle = details.querySelector('.think-toggle');
+            if (toggle) toggle.textContent = details.open ? 'Ocultar' : 'Mostrar';
+        });
+    }
     attachCodeBlockActions(div);
     attachFileClickHandlers(div);
 }

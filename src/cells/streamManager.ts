@@ -23,6 +23,64 @@ export interface StreamContext {
     lastBotResponse: { text: string };
 }
 
+/**
+ * Wave 015: separa en origen el razonamiento (reasoning_content / thinking)
+ * del texto visible. Los tokens de reasoning se emiten envueltos en
+ * `<think>…</think>` y el webview los pinta en un bloque colapsable.
+ * `answer` (solo respuesta) es lo que se persiste en historial y se usa para
+ * diff/tool-calls — el modelo no debe re-leer su propio monólogo interno.
+ */
+export function createThinkingEmitter(view: vscode.WebviewView, model: string, tabId?: string) {
+    let accumulated = '';
+    let answer = '';
+    let thinking = '';
+    let thinkingOpen = false;
+
+    const post = (text: string) => {
+        view.webview.postMessage({ type: 'streamToken', token: text, model, tabId });
+    };
+
+    return {
+        push(token: string, isReasoning: boolean): void {
+            if (!token) return;
+            if (isReasoning) {
+                if (!thinkingOpen) {
+                    thinkingOpen = true;
+                    accumulated += '<think>\n';
+                    post('<think>\n');
+                }
+                thinking += token;
+                accumulated += token;
+                post(token);
+                return;
+            }
+            if (thinkingOpen) {
+                thinkingOpen = false;
+                accumulated += '\n</think>\n\n';
+                post('\n</think>\n\n');
+            }
+            answer += token;
+            accumulated += token;
+            post(token);
+        },
+        /** Cierra el bloque si el stream terminó mientras el modelo razonaba. */
+        finish(): { accumulated: string; answer: string; thinking: string } {
+            if (thinkingOpen) {
+                thinkingOpen = false;
+                accumulated += '\n</think>\n';
+                post('\n</think>\n');
+            }
+            return { accumulated, answer, thinking };
+        },
+        get text(): string {
+            return accumulated;
+        },
+        get answerText(): string {
+            return answer;
+        }
+    };
+}
+
 // ─── Giskard-Sys Backend (SSE via /llm/stream) ────────────────────────────────
 
 export async function streamFromGiskardSys(
@@ -62,7 +120,7 @@ export async function streamFromGiskardSys(
 
     const reader = response.body.getReader();
     const decoder = new TextDecoder('utf-8');
-    let accumulated = '';
+    const emitter = createThinkingEmitter(view, targetModel, tabId);
     let buffer = '';
 
     while (true) {
@@ -81,32 +139,27 @@ export async function streamFromGiskardSys(
 
             try {
                 const json = JSON.parse(raw);
+                const delta = json?.choices?.[0]?.delta;
                 let token = '';
-                const content = json?.choices?.[0]?.delta?.content;
-                if (content !== undefined && content !== null) {
-                    token = String(content);
-                } else if (json?.choices?.[0]?.delta?.reasoning_content) {
-                    token = String(json.choices[0].delta.reasoning_content);
+                let isReasoning = false;
+                if (delta?.content !== undefined && delta?.content !== null) {
+                    token = String(delta.content);
+                } else if (delta?.reasoning_content) {
+                    token = String(delta.reasoning_content);
+                    isReasoning = true;
                 } else if (json?.text !== undefined) {
                     token = String(json.text);
                 }
 
-                if (token) {
-                    accumulated += token;
-                    view.webview.postMessage({
-                        type: 'streamToken',
-                        token,
-                        model: targetModel,
-                        tabId
-                    });
-                }
+                if (token) emitter.push(token, isReasoning);
             } catch {
                 /* skip malformed SSE chunks */
             }
         }
     }
 
-    lastBotResponse.text = accumulated;
+    // Wave 015: historial/diff solo con la respuesta visible
+    lastBotResponse.text = emitter.finish().answer;
 }
 
 // ─── Ollama /api/generate (legacy, streaming response field) ──────────────────
@@ -147,7 +200,7 @@ export async function streamFromOllamaLegacy(
 
     const reader = response.body.getReader();
     const decoder = new TextDecoder('utf-8');
-    let accumulated = '';
+    const emitter = createThinkingEmitter(view, targetModel, tabId);
     let buffer = '';
 
     while (true) {
@@ -164,32 +217,28 @@ export async function streamFromOllamaLegacy(
             try {
                 const json = JSON.parse(trimmed);
                 let token = '';
+                let isReasoning = false;
                 if (json.response !== undefined) {
                     token = json.response;
                 } else if (json.message?.content) {
                     token = json.message.content;
                 } else if (json.thinking) {
                     token = json.thinking;
+                    isReasoning = true;
                 } else if (json.message?.reasoning_content) {
                     token = json.message.reasoning_content;
+                    isReasoning = true;
                 }
 
-                if (token) {
-                    accumulated += token;
-                    view.webview.postMessage({
-                        type: 'streamToken',
-                        token,
-                        model: targetModel,
-                        tabId
-                    });
-                }
+                if (token) emitter.push(token, isReasoning);
             } catch {
                 /* skip malformed lines */
             }
         }
     }
 
-    lastBotResponse.text = accumulated;
+    // Wave 015: historial/diff solo con la respuesta visible
+    lastBotResponse.text = emitter.finish().answer;
 }
 
 // ─── Ollama /api/chat (structured message history) ────────────────────────────
@@ -229,7 +278,7 @@ export async function streamOllamaChat(
 
     const reader = response.body.getReader();
     const decoder = new TextDecoder('utf-8');
-    let accumulated = '';
+    const emitter = createThinkingEmitter(view, model, tabId);
     let buffer = '';
 
     while (true) {
@@ -246,27 +295,26 @@ export async function streamOllamaChat(
             try {
                 const json = JSON.parse(trimmed);
                 let token = '';
+                let isReasoning = false;
                 if (json.message && json.message.content) token = json.message.content;
-                else if (json.message && json.message.reasoning_content)
+                else if (json.message && json.message.reasoning_content) {
                     token = json.message.reasoning_content;
-                else if (json.thinking) token = json.thinking;
-
-                if (token) {
-                    accumulated += token;
-                    view.webview.postMessage({
-                        type: 'streamToken',
-                        token,
-                        model,
-                        tabId
-                    });
+                    isReasoning = true;
+                } else if (json.thinking) {
+                    token = json.thinking;
+                    isReasoning = true;
                 }
+
+                if (token) emitter.push(token, isReasoning);
             } catch {
                 /* skip */
             }
         }
     }
 
-    return accumulated;
+    // Wave 015: el loop del agente recibe SOLO la respuesta visible; el
+    // razonamiento ya se mostró en el chat como bloque colapsable.
+    return emitter.finish().answer;
 }
 
 // ─── Remote Provider API (OpenAI-compatible SSE) ──────────────────────────────
@@ -421,7 +469,7 @@ export async function streamFromRemoteApi(
         view.webview.postMessage({ type: 'streamStatus', phase: 'connected', isLocal: false, tabId });
         const reader = response.body.getReader();
         const decoder = new TextDecoder('utf-8');
-        let accumulated = '';
+        const emitter = createThinkingEmitter(view, model, tabId);
         let buffer = '';
         let cachedExtractor: ((j: any) => string) | null = null;
 
@@ -477,6 +525,12 @@ export async function streamFromRemoteApi(
                             } else if (msg?.reasoning_content) {
                                 cachedExtractor = (j) => j.choices?.[0]?.message?.reasoning_content || '';
                                 contentToken = msg.reasoning_content;
+                            } else if (json.thinking) {
+                                cachedExtractor = (j) => j.thinking || '';
+                                contentToken = json.thinking;
+                            } else if (json.reasoning_content) {
+                                cachedExtractor = (j) => j.reasoning_content || '';
+                                contentToken = json.reasoning_content;
                             } else if (json.content) {
                                 cachedExtractor = (j) => j.content || '';
                                 contentToken = json.content;
@@ -492,20 +546,37 @@ export async function streamFromRemoteApi(
                                 clearInterval(heartbeatId);
                                 clearTimeout(timeoutId);
                             }
-                            accumulated += contentToken;
-                            view.webview.postMessage({
-                                type: 'streamToken',
-                                token: contentToken,
-                                model,
-                                tabId
-                            });
+                            const choice = json.choices && json.choices[0];
+                            const delta = choice?.delta;
+                            const msg = choice?.message;
+                            const reasoningField =
+                                delta?.reasoning_content ||
+                                delta?.reasoning ||
+                                msg?.reasoning_content ||
+                                json?.thinking ||
+                                json?.reasoning_content ||
+                                '';
+                            const contentField =
+                                delta?.content ||
+                                delta?.text ||
+                                choice?.text ||
+                                msg?.content ||
+                                json?.content ||
+                                json?.text ||
+                                '';
+                            const isReasoning = Boolean(reasoningField) && !contentField;
+                            emitter.push(contentToken, isReasoning);
                         }
                     } catch {}
                 }
             }
         }
 
-        if (!accumulated.trim()) {
+        // Wave 015: cierra el bloque de razonamiento (si quedó abierto) y usa
+        // SOLO la respuesta visible para historial, diff y lastBotResponse.
+        const answerText = emitter.finish().answer;
+
+        if (!answerText.trim()) {
             // Guard de muerte silenciosa (wave 013): stream vacío sin HTTP error
             // es una caída del proveedor; antes terminaba en streamComplete con
             // burbuja en blanco y el usuario veía "el modelo no dice nada".
@@ -521,13 +592,13 @@ export async function streamFromRemoteApi(
             return;
         }
 
-        ctx.lastBotResponse.text = accumulated;
-        ctx.saveTabHistory?.(tabId, userPrompt || fullPrompt, accumulated);
+        ctx.lastBotResponse.text = answerText;
+        ctx.saveTabHistory?.(tabId, userPrompt || fullPrompt, answerText);
         clearAgentActivity();
         view.webview.postMessage({ type: 'streamComplete', model, tabId });
         await ctx.maybeAutoTriggerDiff(
             userPrompt || fullPrompt,
-            accumulated,
+            answerText,
             extractedPath,
             includeActiveFile
         );

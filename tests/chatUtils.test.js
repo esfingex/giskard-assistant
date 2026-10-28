@@ -22,6 +22,8 @@ for (const file of ['chatUtils.js', 'chatTools.js', 'chatMarkdown.js']) {
 const parseToolCalls = sandbox.parseToolCalls;
 const preprocessMarkdown = sandbox.preprocessMarkdown;
 const normalizeThinkingTags = sandbox.normalizeThinkingTags;
+const splitThinkingBlocks = sandbox.splitThinkingBlocks;
+const stripThinking = sandbox.stripThinking;
 const escapeHtml = sandbox.escapeHtml;
 
 // ─── parseToolCalls ───────────────────────────────────────────────────────────
@@ -127,6 +129,38 @@ test('thinking: mezcla de codigo y texto real', () => {
     const out = normalizeThinkingTags(text);
     assert.ok(out.includes('<think>razono</think>'));
     assert.ok(out.includes('<thinking>ejemplo</thinking>'));
+});
+
+// ─── splitThinkingBlocks / stripThinking (wave 015) ──────────────────────────
+
+test('thinking: split separa razonamiento cerrado de la respuesta', () => {
+    const out = splitThinkingBlocks('<think>\npienso mucho\n</think>\n\nHola usuario');
+    assert.equal(out.thinking, 'pienso mucho');
+    assert.equal(out.answer, 'Hola usuario');
+});
+
+test('thinking: bloque sin cerrar (streaming) va a thinking', () => {
+    const out = splitThinkingBlocks('<think>\nrazonando a medias');
+    assert.equal(out.thinking, 'razonando a medias');
+    assert.equal(out.answer, '');
+});
+
+test('thinking: variantes <thinking> se reconocen', () => {
+    const out = splitThinkingBlocks('<thinking>x</thinking>respuesta');
+    assert.equal(out.thinking, 'x');
+    assert.equal(out.answer, 'respuesta');
+});
+
+test('thinking: no extrae tags dentro de fences de codigo', () => {
+    const text = 'Ejemplo:\n```xml\n<think>literal</think>\n```\nfin';
+    const out = splitThinkingBlocks(text);
+    assert.equal(out.thinking, '');
+    assert.ok(out.answer.includes('<think>literal</think>'));
+});
+
+test('thinking: stripThinking devuelve solo la respuesta', () => {
+    assert.equal(stripThinking('<think>interno</think>visible'), 'visible');
+    assert.equal(stripThinking('sin razonamiento'), 'sin razonamiento');
 });
 
 // ─── escapeHtml ───────────────────────────────────────────────────────────────

@@ -115,9 +115,14 @@ window.addEventListener('message', (event) => {
             if (targetTab) targetTab.isGenerating = false;
 
             var rawFull = targetTab ? targetTab.rawText || '' : currentBotRawText;
+            // Wave 015: dispatch e historial se deciden SOLO por la respuesta
+            // visible — un tool call de ejemplo dentro del razonamiento no debe
+            // ejecutarse. El texto visual conserva <think> para separarlo.
+            var answerOnly = stripThinking(rawFull);
             var parsed = parseToolCalls(rawFull);
-            var hadTools = parsed.toolCalls.length > 0;
-            var pendingPlan = extractPlan(rawFull);
+            var parsedAnswer = parseToolCalls(answerOnly);
+            var hadTools = parsedAnswer.toolCalls.length > 0;
+            var pendingPlan = extractPlan(answerOnly);
             var displayText = hadTools ? parsed.cleanText : rawFull;
             if (pendingPlan) {
                 displayText =
@@ -135,8 +140,8 @@ window.addEventListener('message', (event) => {
                         message.model || currentActiveModel,
                         false
                     );
-                    // Wave 014: copiar la salida completa con un clic
-                    addMessageCopyButton(targetCompDiv, displayText || rawFull);
+                    // Wave 014/015: copiar solo la respuesta visible, sin razonamiento
+                    addMessageCopyButton(targetCompDiv, stripThinking(displayText) || answerOnly);
                 }
                 currentBotMsgDiv = null;
                 currentBotRawText = '';
@@ -171,7 +176,7 @@ window.addEventListener('message', (event) => {
             } else if (_canDispatch) {
                 _toolCallDepth++;
                 setTimeout(function () {
-                    dispatchToolCalls(parsed.toolCalls);
+                    dispatchToolCalls(parsedAnswer.toolCalls);
                 }, 80);
             } else if (hadTools && targetTabId === _activeTabId && !message.hostManaged) {
                 appendSystemMessage(

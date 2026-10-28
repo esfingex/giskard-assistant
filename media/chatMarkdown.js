@@ -90,6 +90,64 @@ function normalizeThinkingTags(text) {
         .join('');
 }
 
+/**
+ * Wave 015: separa el razonamiento (<think>...</think>) del texto visible.
+ * Respeta fences ``` e inline ` para no tratar ejemplos de codigo como
+ * razonamiento. Un bloque <think> sin cerrar (streaming en curso) se trata
+ * como razonamiento hasta el final del texto.
+ * @returns {{thinking: string, answer: string}}
+ */
+function splitThinkingBlocks(text) {
+    const src = normalizeThinkingTags(text || '');
+    let thinking = '';
+    let answer = '';
+    let inThink = false;
+    let hasThinking = false;
+    let i = 0;
+    while (i < src.length) {
+        if (src.startsWith('```', i)) {
+            const end = src.indexOf('```', i + 3);
+            const chunk = end === -1 ? src.slice(i) : src.slice(i, end + 3);
+            if (inThink) thinking += chunk;
+            else answer += chunk;
+            i += chunk.length;
+            continue;
+        }
+        if (src[i] === '`') {
+            const nl = src.indexOf('\n', i);
+            const limit = nl === -1 ? src.length : nl;
+            const close = src.indexOf('`', i + 1);
+            if (close !== -1 && close < limit) {
+                const chunk = src.slice(i, close + 1);
+                if (inThink) thinking += chunk;
+                else answer += chunk;
+                i = close + 1;
+                continue;
+            }
+        }
+        if (!inThink && /^<think>/i.test(src.slice(i, i + 7))) {
+            inThink = true;
+            hasThinking = true;
+            i += 7;
+            continue;
+        }
+        if (inThink && /^<\/think>/i.test(src.slice(i, i + 8))) {
+            inThink = false;
+            i += 8;
+            continue;
+        }
+        if (inThink) thinking += src[i];
+        else answer += src[i];
+        i++;
+    }
+    return { thinking: thinking.trim(), answer: answer.trim(), hasThinking: hasThinking };
+}
+
+/** Wave 015: solo la respuesta visible (sin razonamiento) — historial/copiar. */
+function stripThinking(text) {
+    return splitThinkingBlocks(text).answer;
+}
+
 function preprocessMarkdown(text) {
     if (!text) return '';
 

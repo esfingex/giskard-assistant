@@ -1,5 +1,11 @@
 # CHANGELOG — Giskard Assistant (VSCode Extension)
 
+## [4.6.0] - 2026-10-28
+
+### Added
+- **Razonamiento separado de la respuesta, en bloque colapsable:** los tokens de `reasoning_content` / `thinking` (NIM, DeepSeek, Qwen, Ollama, giskard-sys) ya no se mezclan con lo que dice el modelo. El host los envuelve en `<think>…</think>` y el webview los pinta en un bloque `<details>` **minimizado por defecto**, con botón **Mostrar/Ocultar**; el estado del toggle y su scroll se conservan mientras llegan tokens.
+- **El razonamiento no contamina el resto del flujo:** historial, diff automático, detección de tool-calls y el texto que copia el botón 📋 usan solo la respuesta visible (`stripThinking`).
+
 ## [4.5.2] - 2026-10-28
 
 ### Fixed
