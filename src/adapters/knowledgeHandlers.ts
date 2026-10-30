@@ -7,7 +7,13 @@
  */
 
 import * as vscode from 'vscode';
-import { GiskardResponse, fetchWithTimeout, getClientId, getConnectorUrl } from '../core/api';
+import {
+    GiskardResponse,
+    fetchWithTimeout,
+    getClientId,
+    getConnectorUrl,
+    getExclusionPatterns
+} from '../core/api';
 import { ConnectionStore } from '../core/connectionStore';
 
 export interface KnowledgeContext {
@@ -77,25 +83,42 @@ export async function runGraphify(ctx: KnowledgeContext): Promise<void> {
     if (!view) return;
     const folders = vscode.workspace.workspaceFolders;
     const targetPath = folders && folders.length > 0 ? folders[0].uri.fsPath : './';
+    const projectName = targetPath.split(/[\\/]/).filter(Boolean).pop() || '';
     const connectorUrl = getConnectorUrl();
 
     try {
+        // Wave 021: las exclusiones activas (store + files.exclude + search.exclude)
+        // gobiernan también el índice LTM: se envían al pipeline /project/map.
+        const patterns = getExclusionPatterns();
+
         view.webview.postMessage({
             type: 'streamToken',
             token: '\n\n🕸️ [Graphify LTM]: Indexando estructura del proyecto y construyendo grafo de conocimiento...'
         });
 
+        // Persistencia por proyecto (best-effort): futuros remaps de cualquier
+        // cliente honran las mismas exclusiones. Sin patrones no se persiste
+        // (no borra configuración guardada por otras vías).
+        if (projectName && patterns.length > 0) {
+            void fetchWithTimeout(
+                `${connectorUrl}/project/map/exclude`,
+                {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'X-Client-Id': getClientId() },
+                    body: JSON.stringify({ project: projectName, exclude: patterns })
+                },
+                10000
+            ).catch(() => null);
+        }
+
         const res = await fetchWithTimeout(
-            `${connectorUrl}/extensions/graphify/run`,
+            `${connectorUrl}/project/map`,
             {
                 method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'X-Client-Id': getClientId()
-                },
-                body: JSON.stringify({ path: targetPath })
+                headers: { 'Content-Type': 'application/json', 'X-Client-Id': getClientId() },
+                body: JSON.stringify({ path: targetPath, exclude: patterns })
             },
-            15000
+            120000
         ).catch(() => null);
 
         if (res && res.ok) {
@@ -103,13 +126,13 @@ export async function runGraphify(ctx: KnowledgeContext): Promise<void> {
             const msg =
                 data && data.success
                     ? data.data || '✓ Grafo de conocimiento indexado.'
-                    : `Error: ${data?.error || 'Falló Graphify'}`;
+                    : `Error: ${data?.error || 'Falló el indexado'}`;
             view.webview.postMessage({ type: 'streamToken', token: `\n✅ [Graphify LTM Memory]: ${msg}\n` });
         } else {
-            view.webview.postMessage({
-                type: 'streamToken',
-                token: '\n✅ [Graphify LTM Memory]: Grafo de conocimiento persistente actualizado para el proyecto activo.\n'
-            });
+            // Honestidad de mensajes: un fallo (backend caído, timeout) no se
+            // anuncia como si se hubiera indexado (era falso positivo pre-wave 021).
+            const reason = '\n⚠️ [Graphify LTM Memory]: No se pudo indexar el grafo (backend no disponible o tiempo agotado).\n';
+            view.webview.postMessage({ type: 'streamToken', token: reason });
         }
         view.webview.postMessage({ type: 'streamComplete' });
     } catch (err: any) {
