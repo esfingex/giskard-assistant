@@ -116,6 +116,15 @@ export const PROVIDER_CATALOG: ProviderCatalogEntry[] = [
     }
 ];
 
+/**
+ * Tag de la entrada OpenRouter dentro del catálogo, derivado de la URL
+ * canónica importada (los comandos de preset comparan contra este valor).
+ * El literal vive solo en la declaración del catálogo, nunca duplicado en
+ * la lógica de adaptadores.
+ */
+export const OPENROUTER_PROVIDER_TAG: string =
+    PROVIDER_CATALOG.find((entry) => entry.url === OPENROUTER_DEFAULT_URL)?.tag ?? '';
+
 /** Entrada 'custom' (endpoint OpenAI-compatible arbitrario) — nunca en el catálogo base */
 export const CUSTOM_PROVIDER_ENTRY: ProviderCatalogEntry = {
     emoji: '✅',

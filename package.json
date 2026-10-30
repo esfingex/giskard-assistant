@@ -118,6 +118,12 @@
         "category": "Giskard"
       },
       {
+        "command": "giskard-assistant.presetFreeModels",
+        "title": "🎁 Preset modelos gratis (:free)",
+        "icon": "$(star-full)",
+        "category": "Giskard"
+      },
+      {
         "command": "giskard-assistant.addAgentRunTree",
         "title": "🛰️ Nuevo Agente (run en paralelo)",
         "icon": "$(add)"

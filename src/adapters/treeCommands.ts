@@ -10,6 +10,9 @@
 import * as vscode from 'vscode';
 import { ConnectionStore } from '../core/connectionStore';
 import { EventBus } from '../core/eventBus';
+import { fetchOpenRouterFreeModels } from '../core/providers/openrouterProvider';
+import { OPENROUTER_PROVIDER_TAG } from '../core/providerCatalog';
+import { planFreePreset } from './freePreset';
 import { GiskardChatWebviewProvider } from './chatWebview';
 import { GiskardModelSettingsWebviewProvider } from './modelSettingsWebview';
 import {
@@ -216,6 +219,62 @@ export function registerTreeCommands(ctx: TreeCommandsContext): vscode.Disposabl
             EventBus.instance.fire('modelsUpdated');
             vscode.window.showInformationMessage(
                 `♻️ Reactivados ${picks.length} modelo(s). Vuelve a habilitarlos desde el árbol si quieres usarlos.`
+            );
+        }),
+        vscode.commands.registerCommand('giskard-assistant.presetFreeModels', async () => {
+            // Wave 020: preset de arranque con los :free del catálogo vivo.
+            // No cambia el modelo activo ni habilita nada a escondidas: solo
+            // lo que el operador elige en el multi-pick. Los bloqueados por
+            // 404 (wave 019) se excluyen con aviso y jamás se re-habilitan aquí.
+            const active = store.getActive();
+            if (!active || active.tag !== OPENROUTER_PROVIDER_TAG) {
+                vscode.window.showInformationMessage(
+                    '🎁 Preset :free: activa primero una conexión OpenRouter.'
+                );
+                return;
+            }
+            const free = await fetchOpenRouterFreeModels(active.url);
+            if (free.length === 0) {
+                vscode.window.showInformationMessage(
+                    '🎁 Preset :free: el catálogo activo no tiene modelos :free ahora mismo.'
+                );
+                return;
+            }
+            const blocked = new Set(store.getUnavailableModels().map((entry) => entry.model));
+            const offered = free.filter((id) => !blocked.has(id));
+            if (offered.length === 0) {
+                vscode.window.showInformationMessage(
+                    `🎁 Preset :free: los ${free.length} gratis del catálogo están bloqueados (404) — ` +
+                        'reactívalos explícitamente si el proveedor ya los resolvió.'
+                );
+                return;
+            }
+            const picks = await vscode.window.showQuickPick(
+                offered.map((id) => ({ label: id, model: id })),
+                {
+                    canPickMany: true,
+                    placeHolder:
+                        'Modelos :free del catálogo vivo — elige qué habilitar (el modelo activo no cambia)',
+                    title: 'Giskard: Preset modelos gratis (:free)'
+                }
+            );
+            if (!picks || picks.length === 0) return;
+            const plan = planFreePreset(
+                picks.map((p) => p.model),
+                { enabled: store.getEnabledModels(), blocked: [...blocked] }
+            );
+            let enabledCount = 0;
+            for (const id of plan.toEnable) {
+                if (await store.toggleModelEnabled(id)) enabledCount += 1;
+            }
+            localModelsTree.refresh();
+            modelSettingsProvider.refresh();
+            await provider.refreshState();
+            EventBus.instance.fire('modelsUpdated');
+            vscode.window.showInformationMessage(
+                `🎁 Preset aplicado: ${enabledCount} habilitado(s), ` +
+                    `${plan.alreadyEnabled.length} ya lo estaban, ` +
+                    `${plan.blockedExcluded.length} bloqueado(s) excluido(s).`
             );
         }),
         vscode.commands.registerCommand('giskard-assistant.openSettingsModal', async () => {
