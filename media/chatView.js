@@ -140,6 +140,10 @@ function send(isAutoFollowUp) {
 
     promptInput.value = '';
 
+    // Wave 019: nunca enviar un id que ya no está habilitado (p. ej. el modelo
+    // bloqueado tras un 404). Se reconcilia antes de fijar el modelo del tab.
+    currentActiveModel = ensureActiveModelSelectable();
+
     const activeTabId = _activeTabId;
     const curTab = _subTabs.find((t) => t.id === activeTabId);
     if (curTab) {

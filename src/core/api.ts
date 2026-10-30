@@ -213,6 +213,11 @@ export async function fetchLlmModelsGrouped(): Promise<ConnectionModelsGroup[]> 
             return [];
         }
 
+        // El catálogo público puede listar modelos que la cuenta no puede
+        // invocar (NIM 404 "not found for account"). Ya bloqueados en el store,
+        // se excluyen aquí para que no reaparezcan en árbol/picker/settings.
+        const unavailable = new Set(_store.getUnavailableModels().map((e) => e.model));
+
         const groupPromises = activeConnections.map(async (conn) => {
             try {
                 const apiKey = conn.id ? (await _store!.getApiKey(conn.id)) || '' : '';
@@ -222,13 +227,14 @@ export async function fetchLlmModelsGrouped(): Promise<ConnectionModelsGroup[]> 
                     apiKey,
                     conn.type
                 ).catch(() => []);
-                if (providerModels && providerModels.length > 0) {
+                const models = (providerModels || []).filter((m) => !unavailable.has(m));
+                if (models.length > 0) {
                     return {
                         connectionId: conn.id,
                         connectionName: conn.name,
                         connectionTag: conn.tag,
                         connectionUrl: conn.url,
-                        models: providerModels
+                        models
                     } as ConnectionModelsGroup;
                 }
             } catch {

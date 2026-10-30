@@ -190,7 +190,22 @@ function restoreChatHistory(tabs) {
                 el.removeAttribute('data-streaming');
             });
         }
-        currentActiveModel = firstTab.model || _enabledModelsCache[0] || '';
+        // Wave 019: una pestaña persistida puede apuntar a un modelo que ya no
+        // está habilitado (p. ej. bloqueado tras un 404). Si el catálogo ya
+        // llegó, se reconcilia antes de restaurar para no reactivar el id muerto.
+        const availableModels = _enabledModelsCache.map(cleanModelName).filter(Boolean);
+        const preferredModel = firstTab.model || '';
+        currentActiveModel =
+            availableModels.length === 0
+                ? preferredModel
+                : availableModels.indexOf(preferredModel) >= 0
+                  ? preferredModel
+                  : availableModels[0];
+        _subTabs.forEach(function (t) {
+            if (availableModels.length > 0 && availableModels.indexOf(t.model) === -1) {
+                t.model = currentActiveModel;
+            }
+        });
         refreshModelProviderBadge(); // wave 014: badge sigue al modelo restaurado
         currentBotRawText = firstTab.rawText || '';
         currentBotMsgDiv = null;

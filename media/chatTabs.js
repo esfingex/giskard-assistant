@@ -186,6 +186,9 @@ function switchSubTab(tabId) {
         if (typeof attachFileClickHandlers === 'function') attachFileClickHandlers(msgDiv);
     }
     currentActiveModel = nextTab.model || _enabledModelsCache[0] || '';
+    // Wave 019: si el tab apunta a un modelo ya bloqueado/deshabilitado, caer
+    // al primero disponible en vez de reactivar el id muerto.
+    ensureActiveModelSelectable();
     currentBotRawText = nextTab.rawText || '';
     currentBotMsgDiv = msgDiv ? msgDiv.querySelector('.msg.bot[data-streaming="true"]') : null;
     // Pestaña que sigue generando en segundo plano: pintar el parcial ya
@@ -274,6 +277,8 @@ function closeSubTab(tabId) {
             if (typeof attachFileClickHandlers === 'function') attachFileClickHandlers(msgDiv);
         }
         currentActiveModel = nextTab.model || '';
+        // Wave 019: mismo guard que switchSubTab.
+        ensureActiveModelSelectable();
         currentBotRawText = nextTab.rawText || '';
         currentBotMsgDiv = msgDiv ? msgDiv.querySelector('.msg.bot[data-streaming="true"]') : null;
         if (nextTab.isGenerating && nextTab.rawText && currentBotMsgDiv) {

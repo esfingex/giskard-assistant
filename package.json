@@ -112,6 +112,12 @@
         "category": "Giskard"
       },
       {
+        "command": "giskard-assistant.clearUnavailableModels",
+        "title": "♻️ Reactivar modelos no disponibles",
+        "icon": "$(refresh)",
+        "category": "Giskard"
+      },
+      {
         "command": "giskard-assistant.addAgentRunTree",
         "title": "🛰️ Nuevo Agente (run en paralelo)",
         "icon": "$(add)"

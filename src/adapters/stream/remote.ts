@@ -137,31 +137,44 @@ export async function streamFromRemoteApi(
             // Anthropic/OpenAI devuelven {error:{message}}; mostrar solo el mensaje.
             try {
                 const parsed = JSON.parse(errText);
+                const detail =
+                    typeof parsed?.detail === 'string'
+                        ? parsed.detail
+                        : typeof parsed?.error?.detail === 'string'
+                          ? parsed.error.detail
+                          : '';
                 errText =
                     parsed?.error?.message ||
                     parsed?.message ||
+                    detail ||
                     parsed?.error?.type ||
                     errText;
             } catch {
                 /* texto plano */
             }
-            // Wave 014: NIM 404 "Function not found for account" = el id existe
-            // en el catálogo pero la cuenta/API key del usuario no tiene acceso
-            // (keys viejas de build.nvidia.com quedan atadas a modelos
-            // retirados). Mensaje accionable en vez del 404 crudo.
-            if (response.status === 404 && String(errText).includes('Not found for account')) {
-                // Auto-sanado (wave 014): el catálogo público lo lista, pero la
-                // cuenta no puede invocarlo — quitarlo del picker para que el
-                // árbol deje de ofrecerlo como "disponible".
+            // Wave 014/019: 404 "not found for account" = el id existe en el
+            // catálogo público pero la cuenta/API key no puede invocarlo (keys
+            // viejas de build.nvidia.com quedan atadas a modelos retirados).
+            // Detección insensible a mayúsculas y también sobre `detail`, porque
+            // NIM no siempre devuelve el mensaje en `error.message`.
+            const errorText = String(errText);
+            const unavailableForAccount =
+                response.status === 404 &&
+                (/not found for account/i.test(errorText) ||
+                    /function .*not found/i.test(errorText) ||
+                    (ctx.connectionTag === 'nvidia' && /not found/i.test(errorText)));
+            if (unavailableForAccount) {
+                // Auto-sanado persistente (wave 019): el catálogo público lo
+                // lista, pero la cuenta no puede invocarlo — bloquearlo para que
+                // deje de ofrecerse y no se reintente en cada recarga.
                 ctx.onModelUnavailable?.(
                     model,
-                    'NIM 404: función no disponible para la cuenta del API key actual'
+                    'HTTP 404: el modelo no está disponible para la cuenta/API key actual'
                 );
                 throw new Error(
-                    `El modelo '${model}' está en el catálogo público de NIM pero tu API key no puede invocarlo (404 "Function not found for account").\n\n` +
-                    `🧹 Lo quité del picker para que no vuelva a aparecer como disponible.\n` +
-                    `💡 Genera una API Key nueva en build.nvidia.com (las keys viejas quedan limitadas a modelos ya retirados) y actívala en Settings ⚙️ — luego re-habilita el modelo desde el árbol. ` +
-                    `O elige otro (ej. nvidia/nemotron-3-super-120b-a12b).`
+                    `El modelo '${model}' no está disponible para la cuenta o la API key actual (HTTP 404 "not found for account").\n\n` +
+                    `🧹 Quedó bloqueado: no volverá a aparecer en el picker ni en el árbol, así que no se reintentará por accidente.\n` +
+                    `💡 Si el proveedor lo reactiva o generas una API key nueva, ejecuta el comando "Giskard: Reactivar modelos no disponibles" y vuelve a habilitarlo. Mientras tanto, elige otro modelo del catálogo.`
                 );
             }
             throw new Error(`API Remota (${endpoint.url}) respondió HTTP ${response.status}: ${errText}`);

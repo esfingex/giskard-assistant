@@ -37,6 +37,14 @@ export interface McpServer {
     createdAt: string;
 }
 
+/** Modelo que el proveedor rechazó para la cuenta/API key actual (p. ej. NIM 404). */
+export interface UnavailableModelEntry {
+    model: string;
+    reason: string;
+    /** ISO timestamp del primer bloqueo (se conserva al re-marcar). */
+    at: string;
+}
+
 import {
     CONNECTIONS_KEY as STORAGE_KEY,
     MCP_SERVERS_KEY as MCP_STORAGE_KEY,
@@ -45,6 +53,7 @@ import {
     INITIALIZED_KEY,
     ACTIVE_CHAT_MODEL_KEY,
     ENABLED_CHAT_MODELS_KEY,
+    UNAVAILABLE_CHAT_MODELS_KEY,
     SECRET_REF_PREFIX,
     REMOTE_PROVIDER_TAGS,
     LOCAL_PROVIDER_TAGS,
@@ -121,6 +130,14 @@ export class ConnectionStore {
             };
             await this.context.globalState.update(MCP_STORAGE_KEY, [defaultMcp]);
         }
+
+        // Reconciliación de arranque: si el modelo activo guardado ya no está
+        // habilitado (o quedó bloqueado por un 404), no debe seguir apuntando
+        // a un id muerto entre sesiones.
+        const activeModel = this.getActiveChatModel();
+        if (activeModel && !this.isModelEnabled(activeModel)) {
+            await this.context.globalState.update(ACTIVE_CHAT_MODEL_KEY, '');
+        }
     }
 
     private _cachedTokenMap: Map<string, { apiKey: string; url?: string }> = new Map();
@@ -157,7 +174,68 @@ export class ConnectionStore {
     /** Get array of multi-selected enabled models for Chat dropdown */
     getEnabledModels(): string[] {
         const raw = this.context.globalState.get<string[]>(ENABLED_CHAT_MODELS_KEY) || [];
-        return raw.filter((m) => typeof m === 'string' && m.trim().length > 0 && m !== '[object Object]');
+        const blocked = new Set(this.getUnavailableModels().map((e) => e.model));
+        return raw.filter(
+            (m) =>
+                typeof m === 'string' &&
+                m.trim().length > 0 &&
+                m !== '[object Object]' &&
+                !blocked.has(m)
+        );
+    }
+
+    /** Modelos que el proveedor rechazó para la cuenta actual (persistente). */
+    getUnavailableModels(): UnavailableModelEntry[] {
+        const raw = this.context.globalState.get<UnavailableModelEntry[]>(
+            UNAVAILABLE_CHAT_MODELS_KEY,
+            []
+        );
+        if (!Array.isArray(raw)) return [];
+        return raw.filter((e) => e && typeof e.model === 'string' && e.model.trim().length > 0);
+    }
+
+    isModelUnavailable(modelName: string): boolean {
+        return this.getUnavailableModels().some((e) => e.model === modelName);
+    }
+
+    /**
+     * Bloquea un modelo que el proveedor rechazó para esta cuenta (404).
+     * Lo saca de la lista habilitada y limpia el modelo activo si apuntaba a él,
+     * para que no se reintente ni reaparezca en el picker tras reiniciar.
+     */
+    async markModelUnavailable(modelName: string, reason: string): Promise<void> {
+        const model = typeof modelName === 'string' ? modelName.trim() : '';
+        if (!model) return;
+
+        const current = this.getUnavailableModels();
+        const previous = current.find((e) => e.model === model);
+        const entries = current.filter((e) => e.model !== model);
+        entries.push({
+            model,
+            reason: reason || 'No disponible para la cuenta/API key actual',
+            at: previous?.at || new Date().toISOString()
+        });
+        await this.context.globalState.update(UNAVAILABLE_CHAT_MODELS_KEY, entries);
+
+        const rawEnabled = this.context.globalState.get<string[]>(ENABLED_CHAT_MODELS_KEY) || [];
+        await this.context.globalState.update(
+            ENABLED_CHAT_MODELS_KEY,
+            rawEnabled.filter((m) => m !== model)
+        );
+
+        if (this.getActiveChatModel() === model) {
+            await this.context.globalState.update(ACTIVE_CHAT_MODEL_KEY, '');
+        }
+    }
+
+    /** Desbloquea un modelo (tras renovar la API key o si el proveedor lo reactiva). */
+    async clearUnavailableModel(modelName: string): Promise<void> {
+        const entries = this.getUnavailableModels().filter((e) => e.model !== modelName);
+        await this.context.globalState.update(UNAVAILABLE_CHAT_MODELS_KEY, entries);
+    }
+
+    async clearUnavailableModels(): Promise<void> {
+        await this.context.globalState.update(UNAVAILABLE_CHAT_MODELS_KEY, []);
     }
 
     /** Check if a specific model is enabled (Default: FALSE / Disabled) */
@@ -168,6 +246,9 @@ export class ConnectionStore {
 
     /** Toggle multi-selected enabled state for a model */
     async toggleModelEnabled(modelName: string): Promise<boolean> {
+        // Un modelo bloqueado no se puede habilitar: primero hay que desbloquearlo
+        // explícitamente (comando "Reactivar modelos no disponibles").
+        if (this.isModelUnavailable(modelName)) return false;
         const current = this.getEnabledModels();
         const list = [...current];
         const index = list.indexOf(modelName);
@@ -194,7 +275,10 @@ export class ConnectionStore {
 
     /** Bulk-set the enabled models list (replaces any existing list) */
     setEnabledModels(models: string[]): void {
-        const clean = models.map((m) => (typeof m === 'string' ? m.trim() : '')).filter(Boolean);
+        const blocked = new Set(this.getUnavailableModels().map((e) => e.model));
+        const clean = models
+            .map((m) => (typeof m === 'string' ? m.trim() : ''))
+            .filter((m) => Boolean(m) && !blocked.has(m));
         // Use synchronous update pattern — globalState.update is async but fire-and-forget is safe here
         void this.context.globalState.update(ENABLED_CHAT_MODELS_KEY, clean);
     }

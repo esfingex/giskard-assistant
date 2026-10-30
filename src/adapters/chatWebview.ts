@@ -348,20 +348,23 @@ export class GiskardChatWebviewProvider implements vscode.WebviewViewProvider {
                 if (history.length > 40) history = history.slice(-40);
                 this._agentCtx().tabHistory.set(key, history);
             },
-            // Wave 014: auto-sanado del picker — el modelo está en el catálogo
-            // pero la cuenta no puede invocarlo; fuera de la lista habilitada.
+            // Wave 019: auto-sanado persistente — el modelo está en el catálogo
+            // público pero la cuenta no puede invocarlo. Se bloquea en globalState
+            // (no solo se quita del picker): así no reaparece tras recargar ni se
+            // reintenta desde pestañas restauradas o el árbol.
             onModelUnavailable: (mdl, reason) => {
-                try {
-                    const remaining = this._store
-                        .getEnabledModels()
-                        .filter((m) => m !== mdl && m.replace(/^local:/, '') !== mdl);
-                    this._store.setEnabledModels(remaining);
-                    EventBus.instance.fire('modelsUpdated');
-                    void this.refreshState();
-                    console.warn(`[Giskard] Modelo no disponible para la cuenta (${reason}): ${mdl}`);
-                } catch {
-                    /* best-effort — el error visible ya se muestra en el chat */
-                }
+                void (async () => {
+                    try {
+                        await this._store.markModelUnavailable(mdl, reason);
+                        EventBus.instance.fire('modelsUpdated');
+                        await this.refreshState();
+                        console.warn(
+                            `[Giskard] Modelo bloqueado para la cuenta (${reason}): ${mdl}`
+                        );
+                    } catch {
+                        /* best-effort — el error visible ya se muestra en el chat */
+                    }
+                })();
             }
         };
         await streamFromRemoteApi(

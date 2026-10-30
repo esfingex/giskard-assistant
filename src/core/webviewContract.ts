@@ -119,6 +119,18 @@ export interface StreamStatusMessage {
     tabId?: string;
 }
 
+/**
+ * El host cambió de modelo porque el solicitado está bloqueado (404 de cuenta).
+ * El webview debe actualizar su modelo activo y avisar sin romper el stream.
+ */
+export interface ModelFallbackMessage {
+    type: 'modelFallback';
+    from: string;
+    to: string;
+    reason?: string;
+    tabId?: string;
+}
+
 export interface OfflineModeMessage {
     type: 'offlineMode';
     active: boolean;
@@ -232,6 +244,7 @@ export type HostToWebviewMessage =
     | StreamErrorMessage
     | StreamAbortedMessage
     | StreamStatusMessage
+    | ModelFallbackMessage
     | OfflineModeMessage
     | HandoffMessage
     | McpServersLoadedMessage

@@ -117,6 +117,21 @@ export function registerTreeCommands(ctx: TreeCommandsContext): vscode.Disposabl
             }
             if (!modelName) return;
 
+            // Wave 019: un modelo bloqueado por 404 de cuenta no se puede
+            // habilitar en silencio. Se ofrece reactivarlo explícitamente
+            // (tras renovar la API key) o cancelar.
+            if (store.isModelUnavailable(modelName)) {
+                const choice = await vscode.window.showWarningMessage(
+                    `El modelo '${modelName}' está bloqueado: el proveedor lo rechazó para tu cuenta/API key (404).\n\n` +
+                        `Si ya renovaste la API key o el proveedor lo reactivó, puedes desbloquearlo y habilitarlo.`,
+                    { modal: true },
+                    'Reactivar y habilitar'
+                );
+                if (choice !== 'Reactivar y habilitar') return;
+                await store.clearUnavailableModel(modelName);
+                localModelsTree.refresh();
+            }
+
             const isNowEnabled = await store.toggleModelEnabled(modelName);
             const enabledList = store.getEnabledModels();
 
@@ -167,6 +182,41 @@ export function registerTreeCommands(ctx: TreeCommandsContext): vscode.Disposabl
             await provider.refreshState();
             EventBus.instance.fire('modelsUpdated');
             vscode.window.showInformationMessage('🧹 Lista de modelos habilitados vaciada — escoge de nuevo en el árbol.');
+        }),
+        // Wave 019: desbloqueo explícito de los modelos marcados como no
+        // disponibles (404 de cuenta). Tras renovar la API key o si el
+        // proveedor reactiva el modelo, el usuario los re-selecciona aquí y
+        // luego los habilita desde el árbol.
+        vscode.commands.registerCommand('giskard-assistant.clearUnavailableModels', async () => {
+            const blocked = store.getUnavailableModels();
+            if (blocked.length === 0) {
+                vscode.window.showInformationMessage('✓ No hay modelos bloqueados.');
+                return;
+            }
+            const picks = await vscode.window.showQuickPick(
+                blocked.map((e) => ({
+                    label: e.model,
+                    description: e.reason,
+                    detail: e.at ? `Bloqueado: ${new Date(e.at).toLocaleString()}` : undefined,
+                    model: e.model
+                })),
+                {
+                    canPickMany: true,
+                    placeHolder: 'Modelos bloqueados por 404 de cuenta — elige cuáles reactivar',
+                    title: 'Giskard: Reactivar modelos no disponibles'
+                }
+            );
+            if (!picks || picks.length === 0) return;
+            for (const pick of picks) {
+                await store.clearUnavailableModel(pick.model);
+            }
+            localModelsTree.refresh();
+            modelSettingsProvider.refresh();
+            await provider.refreshState();
+            EventBus.instance.fire('modelsUpdated');
+            vscode.window.showInformationMessage(
+                `♻️ Reactivados ${picks.length} modelo(s). Vuelve a habilitarlos desde el árbol si quieres usarlos.`
+            );
         }),
         vscode.commands.registerCommand('giskard-assistant.openSettingsModal', async () => {
             await vscode.commands.executeCommand('workbench.view.extension.giskard-explorer');

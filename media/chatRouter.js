@@ -73,6 +73,32 @@ window.addEventListener('message', (event) => {
             break;
         }
 
+        case 'modelFallback': {
+            const fromModel = message.from || 'modelo anterior';
+            const toModel = message.to || '';
+            const fallbackTabId = message.tabId || _activeTabId;
+            const fallbackTab = _subTabs.find((t) => t.id === fallbackTabId);
+            if (toModel) {
+                if (fallbackTab) fallbackTab.model = toModel;
+                if (fallbackTabId === _activeTabId) {
+                    currentActiveModel = toModel;
+                    if (activeModelName) activeModelName.textContent = '🤖 ' + toModel;
+                    refreshModelProviderBadge();
+                }
+            }
+            if (typeof appendActivityPill === 'function') {
+                appendActivityPill(
+                    'Modelo <code>' +
+                        escapeHtml(fromModel) +
+                        '</code> bloqueado (404 de cuenta). Usando <code>' +
+                        escapeHtml(toModel || 'otro modelo') +
+                        '</code>.',
+                    '⚠️'
+                );
+            }
+            break;
+        }
+
         case 'streamToken': {
             const targetTabId = message.tabId || _activeTabId;
             const targetTab = _subTabs.find((t) => t.id === targetTabId);

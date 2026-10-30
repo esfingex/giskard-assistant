@@ -110,7 +110,32 @@ export async function handlePrompt(
     fullPrompt = injectWorkspacePrefix(fullPrompt);
 
     const activeConn = host.store.getActive();
-    const targetModel = model || host.store.getEnabledModels()[0] || '';
+    const enabledModels = host.store.getEnabledModels();
+    let targetModel = model || enabledModels[0] || '';
+
+    // Wave 019: un id bloqueado (404 de cuenta) no debe volver a golpear al
+    // proveedor aunque venga de una pestaña restaurada o del picker viejo.
+    if (targetModel && host.store.isModelUnavailable(targetModel)) {
+        const fallback = enabledModels.find((m) => m !== targetModel) || '';
+        if (!fallback) {
+            view.webview.postMessage({
+                type: 'streamError',
+                model: targetModel,
+                tabId,
+                error: `⚠️ El modelo '${targetModel}' está bloqueado porque el proveedor lo rechazó para tu cuenta/API key (404).\n\n💡 Renueva la API key y ejecuta "Giskard: Reactivar modelos no disponibles", o habilita otro modelo en el árbol.`
+            });
+            return;
+        }
+        view.webview.postMessage({
+            type: 'modelFallback',
+            from: targetModel,
+            to: fallback,
+            reason: 'Modelo bloqueado por 404 de cuenta',
+            tabId
+        });
+        targetModel = fallback;
+    }
+
     if (!targetModel) {
         view.webview.postMessage({
             type: 'streamError',

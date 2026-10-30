@@ -22,6 +22,12 @@ export const INITIALIZED_KEY = 'giskard_initialized_v1';
 export const ACTIVE_CHAT_MODEL_KEY = 'giskard_active_chat_model';
 /** Modelos multi-seleccionados para el dropdown del chat (string[]) */
 export const ENABLED_CHAT_MODELS_KEY = 'giskard_enabled_chat_models_v1';
+/**
+ * Modelos bloqueados tras un 404 de cuenta/proveedor (UnavailableModelEntry[]).
+ * Persisten entre sesiones: el catálogo público puede seguir listándolos, pero
+ * la cuenta no puede invocarlos y no deben reaparecer en picker/árbol.
+ */
+export const UNAVAILABLE_CHAT_MODELS_KEY = 'giskard_unavailable_chat_models_v1';
 
 // ── SecretStorage ───────────────────────────────────────────────────────────
 

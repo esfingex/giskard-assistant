@@ -63,6 +63,27 @@ function reconcileActiveModel() {
     }
 }
 
+/**
+ * Wave 019: devuelve un modelo realmente habilitado antes de enviar. Si el
+ * activo desapareció del catálogo (404 bloqueado, conexión borrada), cae al
+ * primero disponible. Sin catálogo cargado todavía respeta el id actual: el
+ * host lo valida y bloquea sin volver a golpear al proveedor.
+ */
+function ensureActiveModelSelectable() {
+    const available = _enabledModelsCache.map(cleanModelName).filter(Boolean);
+    if (available.length === 0) return currentActiveModel;
+    if (!currentActiveModel || available.indexOf(currentActiveModel) === -1) {
+        currentActiveModel = available[0];
+    }
+    _subTabs.forEach(function (t) {
+        if (!t.model || available.indexOf(t.model) === -1) t.model = currentActiveModel;
+    });
+    if (activeModelName) {
+        activeModelName.textContent = '🤖 ' + (currentActiveModel || 'Modelo');
+    }
+    return currentActiveModel;
+}
+
 // ── Internal Sub-Tabs State Management ──────────────────────────────
 let _subTabs = [{ id: 'tab-1', title: 'Chat 1', model: '', messagesHtml: '' }];
 let _activeTabId = 'tab-1';
