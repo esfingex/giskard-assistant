@@ -162,10 +162,16 @@ Puedes personalizar la extensión mediante los ajustes de VS Code (`settings.jso
   "giskard-assistant.ollamaBaseUrl": "http://localhost:11434",
   "giskard-assistant.defaultModel": "auto",
   "giskard-assistant.clientId": "vscode-assistant",
+  "giskard-assistant.maxToolRounds": 6,
   "giskard-assistant.autoSync": true,
   "giskard-assistant.language": "es"
 }
 ```
+
+`giskard-assistant.maxToolRounds` controla cuántas rondas automáticas de tools
+(leer archivo, listar, buscar, glob) puede encadenar el modelo por mensaje del
+usuario en el chat remoto; el valor por defecto es 6 y el rango válido 1-20.
+Subirlo permite explorar más archivos; bajarlo corta antes los bucles.
 
 ---
 

@@ -127,7 +127,8 @@ let currentActiveModel = '';
 let selectedContextType = 'none';
 let _readFilesBatch = [];
 let _readFileTimer = null;
-let _toolReinjectCount = 0; // anti-loop (wave 013): máx. 2 re-inyecciones automáticas por turno del usuario
+let _toolReinjectCount = 0; // anti-loop (wave 013): rondas automáticas consumidas en el turno del usuario
+let _maxToolRounds = 6; // presupuesto anti-loop (wave 022): configurable vía giskard-assistant.maxToolRounds
 
 var _connBadgeState = { mode: '', tag: '' }; // último connectionMode/connectionTag recibido en modelsList
 

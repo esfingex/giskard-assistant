@@ -76,6 +76,12 @@ export async function sendModelsList(ctx: ChatStateContext): Promise<void> {
         mode: config.get<'ask' | 'auto'>('toolPermissions', 'ask')
     });
 
+    // Presupuesto anti-bucle del webview (wave 022): antes eran 2 rondas fijas
+    // y un turno legítimo de exploración (leer 3-4 archivos) moría a la tercera.
+    const configuredRounds = config.get<number>('maxToolRounds', 6);
+    const maxToolRounds = Math.min(20, Math.max(1, Math.floor(configuredRounds) || 6));
+    ctx.postMessage({ type: 'toolLoopLimits', maxRounds: maxToolRounds });
+
     const isGiskardSysEnabled = config.get<boolean>('giskardSys.enabled', false);
     // Wave 014: el badge del chat refleja la conexión ACTIVA de verdad — no un
     // falso "Ollama Directo" cuando lo que hay montado es una conexión remota

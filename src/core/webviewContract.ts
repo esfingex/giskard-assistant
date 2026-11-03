@@ -69,6 +69,12 @@ export interface ToolPermissionModeMessage {
     mode: 'ask' | 'auto';
 }
 
+/** Presupuesto anti-bucle del webview: rondas automáticas de tools por turno */
+export interface ToolLoopLimitsMessage {
+    type: 'toolLoopLimits';
+    maxRounds: number;
+}
+
 export interface SettingsErrorMessage {
     type: 'settingsError';
     error: string;
@@ -237,6 +243,7 @@ export type HostToWebviewMessage =
     | ConnectionTestedMessage
     | ModelsListMessage
     | ToolPermissionModeMessage
+    | ToolLoopLimitsMessage
     | SettingsErrorMessage
     | ActionResultMessage
     | StreamTokenMessage

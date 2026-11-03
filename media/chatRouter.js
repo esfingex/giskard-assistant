@@ -190,10 +190,14 @@ window.addEventListener('message', (event) => {
             // los tool calls (message.hostManaged), el webview NO debe
             // re-dispatcharlos (re-leía los mismos archivos y re-inyectaba el
             // prompt duplicado hasta agotar el contexto = muerte silenciosa).
-            // Para flujos webview-side (remoto, giskard-sys /llm/stream), cap
-            // anti-loop de 2 dispatch por turno del usuario.
+            // Para flujos webview-side (remoto, giskard-sys /llm/stream), el
+            // presupuesto anti-loop es configurable (wave 022): N rondas por
+            // turno del usuario, default 6 (antes 2 fijas mataban la exploración).
             var _canDispatch =
-                hadTools && targetTabId === _activeTabId && !message.hostManaged && _toolCallDepth < 2;
+                hadTools &&
+                targetTabId === _activeTabId &&
+                !message.hostManaged &&
+                _toolCallDepth < _maxToolRounds;
             if (pendingPlan && targetTabId === _activeTabId) {
                 showPlanCard(pendingPlan, message.model || currentActiveModel, targetTabId);
             } else if (_canDispatch) {
@@ -203,7 +207,10 @@ window.addEventListener('message', (event) => {
                 }, 80);
             } else if (hadTools && targetTabId === _activeTabId && !message.hostManaged) {
                 appendSystemMessage(
-                    '⛔ El modelo excedió el límite de re-invocaciones de tools en este turno (2). El bucle se detuvo para no agotar el contexto. Envía un mensaje nuevo para continuar.',
+                    '⛔ Límite de rondas de tools alcanzado (' +
+                        _maxToolRounds +
+                        ' por turno). El bucle se detuvo para no agotar el contexto. ' +
+                        'Envía un mensaje nuevo para continuar o sube <code>giskard-assistant.maxToolRounds</code> en Settings.',
                     '🛡️'
                 );
             }
@@ -323,6 +330,12 @@ window.addEventListener('message', (event) => {
 
         case 'toolPermissionMode':
             _toolPermissionMode = message.mode === 'auto' ? 'auto' : 'ask';
+            break;
+
+        case 'toolLoopLimits':
+            // Presupuesto anti-loop configurable (wave 022). El host lo acota
+            // a [1, 20]; aquí solo se defensa el rango por si llega corrupto.
+            _maxToolRounds = Math.min(20, Math.max(1, parseInt(message.maxRounds, 10) || 6));
             break;
 
         case 'modelsList':

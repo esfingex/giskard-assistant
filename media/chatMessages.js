@@ -14,10 +14,13 @@ function flushToolBatch() {
         // Anti-loop (wave 013): cap de re-inyecciones automáticas por turno.
         // Sin esto, el ciclo leer-archivos → re-prompt → volver a leer agota la
         // ventana de contexto y el modelo muere en silencio.
-        if (_toolReinjectCount >= 2) {
+        if (_toolReinjectCount >= _maxToolRounds) {
             _readFilesBatch = [];
             appendSystemMessage(
-                '⛔ Límite de re-inyección de tools alcanzado (2 por turno). El bucle «leer → re-preguntar» se detuvo para no agotar el contexto. Envía un mensaje nuevo para continuar.',
+                '⛔ Límite de rondas de tools alcanzado (' +
+                    _maxToolRounds +
+                    ' por turno). El bucle «leer → re-preguntar» se detuvo para no agotar el contexto. ' +
+                    'Envía un mensaje nuevo para continuar o sube <code>giskard-assistant.maxToolRounds</code> en Settings.',
                 '🛡️'
             );
             return;

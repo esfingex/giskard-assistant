@@ -320,6 +320,13 @@
           "default": "ask",
           "description": "Permisos de las herramientas del agente: aprobar cada write_file/exec (ask) o confianza total (auto)."
         },
+        "giskard-assistant.maxToolRounds": {
+          "type": "number",
+          "default": 6,
+          "minimum": 1,
+          "maximum": 20,
+          "description": "Máximo de rondas automáticas de tools (leer → re-preguntar al modelo) por mensaje del usuario. Al agotarse, el bucle se detiene para no desbordar el contexto; sube el valor si el modelo necesita explorar más archivos."
+        },
         "giskard-assistant.defaultModel": {
           "type": "string",
           "default": "auto",

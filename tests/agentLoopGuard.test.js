@@ -36,9 +36,9 @@ vm.runInContext(
 const sendCalls = () => vm.runInContext('_sendCalls', sandbox);
 const systemMsgs = () => vm.runInContext('_systemMsgs', sandbox);
 
-// ── Test 1: flushToolBatch tiene cap de 2 re-inyecciones por turno ───────────
+// ── Test 1: flushToolBatch respeta el presupuesto de rondas por turno ────────
 
-test('flushToolBatch: cap de 2 re-inyecciones, la 3.ª se descarta con aviso', () => {
+test('flushToolBatch: 6 re-inyecciones por defecto, la 7.ª se descarta con aviso', () => {
     vm.runInContext('_lastUserPrompt = "analiza el proyecto"; _toolReinjectCount = 0;', sandbox);
 
     const refill = () =>
@@ -47,37 +47,72 @@ test('flushToolBatch: cap de 2 re-inyecciones, la 3.ª se descarta con aviso', (
             sandbox
         );
 
-    // Ciclo 1 y 2: re-inyectan (flujo agéntico legítimo de lectura multi-paso)
+    // Ciclos 1..6: re-inyectan (flujo agéntico legítimo de lectura multi-paso)
+    for (let i = 0; i < 6; i++) {
+        refill();
+        vm.runInContext('flushToolBatch()', sandbox);
+        assert.equal(sendCalls().length, i + 1);
+        assert.equal(systemMsgs().length, 0);
+        assert.ok(promptStub.value.includes('File `a.ts`'), 'el followUp debe contener el archivo');
+    }
+
+    // Ciclo 7: presupuesto agotado — descarta el batch, avisa y NO re-envía
     refill();
     vm.runInContext('flushToolBatch()', sandbox);
-    assert.equal(sendCalls().length, 1);
-    assert.equal(systemMsgs().length, 0);
-    assert.ok(promptStub.value.includes('File `a.ts`'), 'el followUp debe contener el archivo');
+    assert.equal(sendCalls().length, 6, 'la 7.ª re-inyección no debe ejecutar send()');
+    assert.equal(systemMsgs().length, 1, 'debe mostrar aviso de límite');
+    assert.ok(
+        String(systemMsgs()[0].html).includes('6'),
+        'el aviso debe reportar el presupuesto configurado'
+    );
+    assert.equal(vm.runInContext('_readFilesBatch.length', sandbox), 0, 'el batch se limpia igual');
+});
 
+test('flushToolBatch: el presupuesto baja si maxToolRounds=2 (compatibilidad wave 013)', () => {
+    vm.runInContext('_lastUserPrompt = "x"; _toolReinjectCount = 0; _maxToolRounds = 2;', sandbox);
+    sendCalls().length = 0;
+    systemMsgs().length = 0;
+
+    const refill = () =>
+        vm.runInContext('_readFilesBatch.push({ path: "a.ts", content: "x" });', sandbox);
+
+    refill();
+    vm.runInContext('flushToolBatch()', sandbox);
     refill();
     vm.runInContext('flushToolBatch()', sandbox);
     assert.equal(sendCalls().length, 2);
 
-    // Ciclo 3: cap alcanzado — descarta el batch, avisa y NO re-envía
     refill();
     vm.runInContext('flushToolBatch()', sandbox);
     assert.equal(sendCalls().length, 2, 'la 3.ª re-inyección no debe ejecutar send()');
     assert.equal(systemMsgs().length, 1, 'debe mostrar aviso de límite');
-    assert.equal(vm.runInContext('_readFilesBatch.length', sandbox), 0, 'el batch se limpia igual');
+
+    vm.runInContext('_maxToolRounds = 6;', sandbox);
 });
 
 // ── Test 2: el dispatch tras streamComplete respeta hostManaged y el cap ────
 
-test('chatRouter: guard anti double-dispatch con hostManaged y cap de depth', () => {
+test('chatRouter: guard anti double-dispatch con hostManaged y presupuesto configurable', () => {
     const routerSrc = fs.readFileSync(path.join(root, 'media', 'chatRouter.js'), 'utf8');
     assert.ok(
         routerSrc.includes('!message.hostManaged'),
         'streamComplete debe ignorar tool calls ya ejecutadas por el host'
     );
     assert.ok(
-        routerSrc.includes('_toolCallDepth < 2'),
-        'dispatch webview-side debe tener cap anti-loop por turno'
+        routerSrc.includes('_toolCallDepth < _maxToolRounds'),
+        'dispatch webview-side debe respetar el presupuesto anti-loop por turno'
     );
+    assert.ok(
+        routerSrc.includes("case 'toolLoopLimits'"),
+        'el webview debe aceptar toolLoopLimits del host'
+    );
+});
+
+test('chatStateHandlers: publica maxToolRounds acotado a [1, 20]', () => {
+    const src = fs.readFileSync(path.join(root, 'src', 'adapters', 'chatStateHandlers.ts'), 'utf8');
+    assert.ok(src.includes("config.get<number>('maxToolRounds', 6)"), 'default 6');
+    assert.ok(src.includes("type: 'toolLoopLimits'"), 'debe publicar toolLoopLimits');
+    assert.ok(src.includes('Math.min(20, Math.max(1'), 'debe acotar el rango');
 });
 
 test('send: solo el envío real del usuario resetea los caps anti-loop', () => {
