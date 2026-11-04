@@ -17,6 +17,14 @@ function showToolApprovalCard(title, detail, onApprove, onDeny) {
         if (onDeny) onDeny();
         return;
     }
+    // Wave 043 (decisión del operador): sin límite por defecto — la tarjeta
+    // espera hasta que decidas. Si el operador configuró
+    // toolApprovalTimeout > 0, ahí sí hay auto-descarte con aviso visible.
+    const timeoutSec = typeof _toolApprovalTimeout === 'number' ? _toolApprovalTimeout : 0;
+    const timeoutHint =
+        timeoutSec > 0
+            ? `⏱ La petición se descarta en ${timeoutSec} segundos si no respondes.`
+            : '⏳ Esperando tu decisión (sin límite de tiempo — Descartar cancela).';
     const div = document.createElement('div');
     div.className = 'msg bot system-tool-msg giskard-card';
     div.innerHTML =
@@ -25,9 +33,7 @@ function showToolApprovalCard(title, detail, onApprove, onDeny) {
         title +
         '</b><br>' +
         detail +
-        // Wave 028: el timeout de 60s era invisible — el operador no sabía
-        // que ignorar la tarjeta cancela la petición del modelo.
-        '<div style="opacity:0.75;margin-top:4px;">⏱ La petición se descarta en 60 segundos si no respondes.</div>' +
+        '<div style="opacity:0.75;margin-top:4px;">' + timeoutHint + '</div>' +
         '</div>';
     const btnApprove = document.createElement('button');
     btnApprove.className = 'giskard-btn giskard-btn-primary';
@@ -57,9 +63,11 @@ function showToolApprovalCard(title, detail, onApprove, onDeny) {
     messagesDiv.appendChild(div);
     messagesDiv.scrollTop = messagesDiv.scrollHeight;
     _pendingApproval = true;
-    setTimeout(() => {
-        if (!decided) finish(false);
-    }, 60000);
+    if (timeoutSec > 0) {
+        setTimeout(() => {
+            if (!decided) finish(false);
+        }, timeoutSec * 1000);
+    }
 }
 
 /**

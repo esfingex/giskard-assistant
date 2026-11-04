@@ -227,6 +227,8 @@ export interface ToolEditFileResultMessage {
 export interface ChatConfigMessage {
     type: 'chatConfig';
     isolateHistoryByModel: boolean;
+    /** Wave 043: segundos antes del auto-descarte de tarjetas de aprobación (0 = sin límite). */
+    toolApprovalTimeout: number;
 }
 
 export interface ToolExecResultMessage {

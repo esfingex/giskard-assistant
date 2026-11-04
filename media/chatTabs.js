@@ -167,7 +167,12 @@ function showModelSwitchCard(newModel, decide) {
         '<div class="giskard-card-body">El historial está <b>aislado por modelo</b>: acá arranca un ' +
         'contexto nuevo y la ventana se limpia. Si querés seguir la conversación con el modelo ' +
         'anterior, mejor abrí una pestaña nueva.' +
-        '<div style="opacity:0.75;margin-top:4px;">⏱ La petición se descarta en 60 segundos si no respondes.</div></div>';
+        // Wave 043: mismo régimen de timeout que las tarjetas de tools (0 = sin límite).
+        '<div style="opacity:0.75;margin-top:4px;">' +
+        (_toolApprovalTimeout > 0
+            ? `⏱ La decisión se descarta en ${_toolApprovalTimeout} segundos si no respondes.`
+            : '⏳ Esperando tu decisión (sin límite de tiempo).') +
+        '</div></div>';
 
     const finish = function (decision) {
         div.remove();
@@ -214,9 +219,13 @@ function showModelSwitchCard(newModel, decide) {
     div.appendChild(actions);
     messagesDiv.appendChild(div);
     messagesDiv.scrollTop = messagesDiv.scrollHeight;
-    setTimeout(function () {
-        if (div.parentNode) finish('cancel');
-    }, 60000);
+    // Wave 043: solo programa auto-cancelación si el operador configuró un
+    // timeout; el default (0) espera indefinido.
+    if (_toolApprovalTimeout > 0) {
+        setTimeout(function () {
+            if (div.parentNode) finish('cancel');
+        }, _toolApprovalTimeout * 1000);
+    }
 }
 
 function renderSubTabs() {

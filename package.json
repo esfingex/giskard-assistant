@@ -335,6 +335,13 @@
           "default": false,
           "description": "Historial aislado por modelo y conexión: cambiar de modelo (o de empresa) en una pestaña arranca un hilo nuevo sin el contexto de los anteriores. Con false (default) las pestañas comparten continuidad como siempre (handoff entre modelos)."
         },
+        "giskard-assistant.toolApprovalTimeout": {
+          "type": "number",
+          "default": 0,
+          "minimum": 0,
+          "maximum": 3600,
+          "description": "Segundos antes del auto-descarte de las tarjetas de aprobación (write_file/edit_file/exec). 0 (default) = la tarjeta espera SIN límite hasta que decidas. Si configuras N, se descarta sola a los N segundos y el modelo recibe el rechazo."
+        },
         "giskard-assistant.diagnostics": {
           "type": "boolean",
           "default": false,

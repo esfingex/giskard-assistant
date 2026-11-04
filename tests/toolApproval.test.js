@@ -42,9 +42,12 @@ function sandboxFor() {
     const sandbox = {
         acquireVsCodeApi: () => ({ postMessage: (msg) => posted.push(msg) }),
         console,
-        // Los timers del webview (timeout de 60s de la tarjeta) no pueden
-        // bloquear el runner de tests: handles falsos, nunca disparan.
-        setTimeout: () => ({}),
+        // Los timers del webview no bloquean el runner: handles falsos
+        // PERO contabilizados (_timersRef) para poder asertar qué se armó.
+        setTimeout: (fn, ms) => {
+            sandbox._timersRef.push({ fn, ms, fired: false });
+            return sandbox._timersRef.length;
+        },
         clearTimeout: () => {},
         document: {
             getElementById: (id) => (id === 'messages' ? messagesDiv : null),
@@ -52,6 +55,7 @@ function sandboxFor() {
         },
         records: messagesDiv.children
     };
+    sandbox._timersRef = [];
     vm.createContext(sandbox);
     // Valores que en runtime define chatState.js (cargado después).
     sandbox._toolPermissionMode = 'ask';
@@ -66,14 +70,26 @@ function sandboxFor() {
 
 const writeCall = [{ action: 'write_file', path: 'src/nuvo.ts', content: 'export const x = 1;' }];
 
-test('write_file en modo gate: tarjeta visible con el timeout declarado', () => {
+test('write_file en modo gate: tarjeta visible; timeout según setting (default 0 = sin límite)', () => {
     const { sandbox, records } = sandboxFor();
+    sandbox._timersRef = [];
     vm.runInContext('dispatchToolCalls(' + JSON.stringify(writeCall) + ')', sandbox);
     const card = records[records.length - 1];
     assert.match(String(card.className), /giskard-card/, 'la tarjeta es una giskard-card');
     assert.match(String(card.innerHTML), /Aprobación requerida/, 'título visible');
-    assert.match(String(card.innerHTML), /descarta en 60 segundos/, 'el timeout de auto-descarte es visible');
+    assert.match(String(card.innerHTML), /sin límite de tiempo/, 'default (0) = espera indefinida (wave 043)');
+    assert.equal(sandbox._timersRef.filter((t) => t.ms === 60000).length, 0, 'sin timer de auto-descarte');
     assert.match(String(card.innerHTML), /nuvo\.ts/, 'muestra el path pedido');
+});
+
+test('wave 043: con toolApprovalTimeout=60 la tarjeta programa el auto-descarte y lo declara', () => {
+    const { sandbox, records } = sandboxFor();
+    sandbox._timersRef = [];
+    vm.runInContext('_toolApprovalTimeout = 60', sandbox);
+    vm.runInContext('dispatchToolCalls(' + JSON.stringify(writeCall) + ')', sandbox);
+    const card = records[records.length - 1];
+    assert.match(String(card.innerHTML), /descarta en 60 segundos/, 'el timeout configurado es visible');
+    assert.equal(sandbox._timersRef.filter((t) => t.ms === 60000).length, 1, 'auto-descarte programado');
 });
 
 test('aprobar: escribe vía toolWriteFile y no inyecta feedback de error', () => {

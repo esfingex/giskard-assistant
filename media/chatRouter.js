@@ -179,6 +179,8 @@ window.addEventListener('message', (event) => {
             // Wave 039: modo de historial — al cambiar de modelo con aislamiento
             // activo se avisa que arranca un contexto nuevo (o pestaña nueva).
             _isolateHistory = Boolean(message.isolateHistoryByModel);
+            // Wave 043: timeout de aprobación (0 = la tarjeta espera sin límite).
+            _toolApprovalTimeout = Math.max(0, Math.floor(Number(message.toolApprovalTimeout) || 0));
             break;
 
         case 'toolLoopLimits':
