@@ -21,6 +21,10 @@ import {
 } from '../core/agentRegistry';
 import { resolvePromptTarget } from './promptBuilder';
 import { buildChatRequestBody, parseChatSseData, resolveChatEndpoint } from '../core/chatTransport';
+import { runAgentLoopCore, toolTargetOf } from '../core/agentLoopCore';
+import { executeReadOnlyTool } from './toolHandlers';
+import { clampToolRounds, DEFAULT_MAX_TOOL_ROUNDS } from '../core/toolBudget';
+import { getModelMaxContextWindow, type ChatMessage } from '../core/contextWindow';
 
 /** Bolsa de estado persistente de runs sobre globalState */
 export function makeAgentRunState(context: vscode.ExtensionContext): AgentRunState {
@@ -85,7 +89,29 @@ export class GiskardAgentManagerTreeProvider implements vscode.TreeDataProvider<
     }
 }
 
-/** Ejecutor de runs: streaming SSE remoto en background hacia un OutputChannel. */
+/** Ejecutor de runs: bucle agéntico read-only en background hacia un OutputChannel. */
+/**
+ * Protocolo de tools del bucle de Agent Manager: mismas formas que el
+ * harness del chat ([TOOL_CALL]{...json...}[/END_TOOL]), SOLO lectura.
+ * Los cambios al workspace salen como bloques de código con la ruta en el
+ * comentario de la primera línea — nunca tools de escritura.
+ */
+const AGENT_LOOP_TOOL_PROTOCOL = `
+
+Tienes herramientas de LECTURA del workspace abierto. Para pedir una, emite
+exactamente (sin texto alrededor en la misma línea):
+[TOOL_CALL]{"tool":"read_file","args":{"path":"src/main.ts"}}[/END_TOOL]
+Herramientas disponibles (todas read-only):
+- read_file: {"path"} — ruta relativa a la raíz del proyecto.
+- list_dir: {"path"} — lista un directorio.
+- search: {"query"} — texto a buscar en el proyecto.
+- glob: {"pattern"} — patrón de archivos (ej. "src/**/*.ts").
+Reglas: rutas relativas al workspace; pide todas las que necesites antes de
+responder; NO uses rutas absolutas ni herramientas de escritura/exec (no
+existen aquí). Cuando tengas suficiente contexto, responde completo sin
+tool calls. Si propones cambios de código, entrega el bloque con la ruta
+del archivo como primera línea de comentario.`;
+
 export class AgentRunner {
     private _aborts = new Map<string, AbortController>();
 
@@ -115,7 +141,7 @@ export class AgentRunner {
             finish({
                 status: 'error',
                 error:
-                    'Wave 1 del Agent Manager solo corre modelos REMOTOS en paralelo (los locales son single-thread). Activa una conexión remota y elige uno de sus modelos.'
+                    'El bucle agéntico del Agent Manager corre con tools read-only del workspace sobre una conexión REMOTA (los locales siguen siendo single-thread). Activa una conexión remota y elige uno de sus modelos.'
             });
             return;
         }
@@ -135,14 +161,23 @@ export class AgentRunner {
             target.targetTag
         );
         const overrides = this.store.getModelOverrides(run.model);
-        const body = buildChatRequestBody({
+
+        // Fusible de rondas: el mismo setting del chat (wave 022/023). El
+        // presupuesto real del bucle sigue siendo la ventana del modelo.
+        const config = vscode.workspace.getConfiguration('giskard-assistant');
+        const maxSteps = clampToolRounds(config.get<number>('maxToolRounds', DEFAULT_MAX_TOOL_ROUNDS));
+        const numCtx = Math.min(overrides.numCtx || getModelMaxContextWindow(run.model), 32768);
+        const predictBudget = Math.min(overrides.numPredict || 4096, Math.max(512, numCtx - 2048));
+        const margin = Math.min(2000, Math.max(256, Math.floor(numCtx * 0.05)));
+        const loopBudget = Math.max(1024, numCtx - predictBudget - margin);
+        channel.appendLine(
+            `🧮 Bucle agéntico: ${maxSteps} rondas máx. · presupuesto ${loopBudget} tokens · tools read-only`
+        );
+
+        const requestOpts = {
             protocol: endpoint.protocol,
             model: run.model,
-            stream: true,
-            messages: [
-                { role: 'system', content: AGENT_ROLES[run.role]?.prompt || AGENT_ROLES.ejecutor.prompt },
-                { role: 'user', content: run.task }
-            ],
+            stream: true as const,
             maxTokens: overrides.numPredict || 4096,
             temperature: overrides.temperature,
             topP: overrides.topP,
@@ -150,11 +185,106 @@ export class AgentRunner {
             thinkingBudget: overrides.thinkBudget,
             baseUrl: target.resolvedRemoteUrl,
             directOpenAi: endpoint.directOpenAi
-        });
+        };
+        const systemMsg =
+            (AGENT_ROLES[run.role]?.prompt || AGENT_ROLES.ejecutor.prompt) + AGENT_LOOP_TOOL_PROTOCOL;
 
+        const startedAt = Date.now();
+        try {
+            channel.appendLine(`🔄 Conectando a ${endpoint.url}…`);
+            const result = await runAgentLoopCore(
+                {
+                    streamChat: (messages) =>
+                        this.streamRemoteTurn(requestOpts, endpoint, messages, ac, channel),
+                    execTool: (call) => executeReadOnlyTool(call),
+                    sink: {
+                        onStepStart: (step) => channel.appendLine(`\n--- 🔧 Paso ${step} del agente ---`),
+                        onEmptyReply: (step) =>
+                            channel.appendLine(
+                                `⚠️ ${run.model} no devolvió contenido en el paso ${step} (stream vacío)`
+                            ),
+                        onBlockingTools: (actions) =>
+                            channel.appendLine(
+                                `[ℹ️] Herramientas de escritura no disponibles en Agent Manager: ${actions
+                                    .join(', ')}. Los cambios quedan como bloques de código en la respuesta.`
+                            ),
+                        onToolStart: (call) => channel.appendLine(`🔧 ${call.action} ${toolTargetOf(call)}…`),
+                        onToolResult: (call, res) =>
+                            channel.appendLine(
+                                `[🔧 ${res.ok ? 'OK' : 'ERROR'} ${call.action} ${toolTargetOf(call)}]`
+                            ),
+                        onBudgetExhausted: (steps) =>
+                            channel.appendLine(
+                                `🛑 Presupuesto de rondas del agente (${steps}) agotado — el modelo siguió pidiendo tools.`
+                            )
+                    }
+                },
+                {
+                    initialMessages: [
+                        { role: 'system', content: systemMsg },
+                        { role: 'user', content: run.task }
+                    ],
+                    maxSteps,
+                    budgetTokens: loopBudget,
+                    signal: ac.signal
+                }
+            );
+
+            if (result.reason === 'empty-reply') {
+                channel.appendLine(`\n❌ Stream vacío dentro del bucle del agente`);
+                finish({
+                    status: 'error',
+                    error:
+                        'El modelo no devolvió ninguna respuesta en un paso del bucle (stream vacío). Reintenta o usa un modelo más grande.'
+                });
+                return;
+            }
+            if (result.reason === 'aborted') {
+                channel.appendLine(`\n⛔ Cancelado por el usuario`);
+                finish({ status: 'cancelled' });
+                return;
+            }
+
+            const totalS = Math.round((Date.now() - startedAt) / 1000);
+            channel.appendLine(
+                `\n${'─'.repeat(60)}\n✅ Completado en ${totalS}s — pasos ${result.stepsExecuted}, tools ${result.toolRuns.length}, respuesta ${result.finalReply.length} chars`
+            );
+            // Salida guardada (recortada) para encadenar el siguiente paso del ciclo
+            finish({ status: 'done', output: (result.finalReply || '').slice(0, AGENT_OUTPUT_CAP) });
+        } catch (err: any) {
+            if (ac.signal.aborted){
+                channel.appendLine(`\n⛔ Cancelado por el usuario`);
+                finish({ status: 'cancelled' });
+            } else {
+                channel.appendLine(`\n❌ ${err.message}`);
+                finish({ status: 'error', error: err.message });
+            }
+        } finally {
+            this._aborts.delete(run.id);
+        }
+    }
+
+    /** Un turno de streaming SSE remoto del run: content y reasoning al canal, devuelve la respuesta. */
+    private async streamRemoteTurn(
+        requestOpts: {
+            protocol: ReturnType<typeof resolveChatEndpoint>['protocol'];
+            model: string;
+            maxTokens: number;
+            temperature?: number;
+            topP?: number;
+            thinking?: boolean;
+            thinkingBudget?: number;
+            baseUrl?: string;
+            directOpenAi?: boolean;
+        },
+        endpoint: ReturnType<typeof resolveChatEndpoint>,
+        messages: ChatMessage[],
+        ac: AbortController,
+        channel: vscode.OutputChannel
+    ): Promise<string> {
         // NIM encola los modelos grandes (550b puede tardar minutos en dar el
         // primer token). Latido de espera + timeout de cola con error claro.
-        const isLargeModel = /550b|405b|671b|235b|200b|ultra/i.test(run.model);
+        const isLargeModel = /550b|405b|671b|235b|200b|ultra/i.test(requestOpts.model);
         const queueTimeoutMs = isLargeModel ? 600_000 : 180_000;
         const startedAt = Date.now();
         let firstTokenAt: number | null = null;
@@ -175,7 +305,19 @@ export class AgentRunner {
         }, 30_000);
 
         try {
-            channel.appendLine(`🔄 Conectando a ${endpoint.url}…`);
+            const body = buildChatRequestBody({
+                protocol: requestOpts.protocol,
+                model: requestOpts.model,
+                stream: true,
+                messages,
+                maxTokens: requestOpts.maxTokens,
+                temperature: requestOpts.temperature,
+                topP: requestOpts.topP,
+                thinking: requestOpts.thinking,
+                thinkingBudget: requestOpts.thinkingBudget,
+                baseUrl: requestOpts.baseUrl,
+                directOpenAi: requestOpts.directOpenAi
+            });
             const res = await fetch(endpoint.url, {
                 method: 'POST',
                 headers: endpoint.headers,
@@ -199,7 +341,7 @@ export class AgentRunner {
                 if (!line.startsWith('data:')) return;
                 const data = line.slice(5).trim();
                 if (!data) return;
-                const delta = parseChatSseData(endpoint.protocol, data);
+                const delta = parseChatSseData(requestOpts.protocol, data);
                 if (delta.error) throw new Error(delta.error);
                 if (delta.done) {
                     streamDone = true;
@@ -263,39 +405,29 @@ export class AgentRunner {
                     }
                 }
             }
-            clearInterval(heartbeat);
-            clearTimeout(queueTimer);
 
-            if (!acc.trim() && !reasoningAcc.trim()) {
-                throw new Error('El modelo no devolvió ninguna respuesta (stream vacío)');
-            }
-            const totalS = Math.round((Date.now() - startedAt) / 1000);
-            channel.appendLine(
-                `\n${'─'.repeat(60)}\n✅ Completado en ${totalS}s — respuesta ${acc.length} chars, razonamiento ${reasoningAcc.length} chars`
-            );
-            // Salida guardada (recortada) para encadenar el siguiente paso del ciclo
-            finish({ status: 'done', output: (acc || reasoningAcc).slice(0, AGENT_OUTPUT_CAP) });
+            // Paridad con la versión pre-bucle: un modelo que solo razona y no
+            // emite content no mata el run — la salida es el razonamiento.
+            if (!acc.trim() && !reasoningAcc.trim()) return '';
+            return acc.trim() ? acc : reasoningAcc;
         } catch (err: any) {
-            clearInterval(heartbeat);
-            clearTimeout(queueTimer);
             if (timedOut) {
                 const waitMin = Math.round(queueTimeoutMs / 60000);
                 channel.appendLine(`\n⏱ Sin primer token tras ${waitMin} min — probablemente en cola de NIM`);
-                finish({
-                    status: 'error',
-                    error: `Sin primer token tras ${waitMin} min (cola de NIM para modelos grandes). Reintenta o usa un modelo más chico.`
-                });
-            } else if (ac.signal.aborted) {
-                channel.appendLine(`\n⛔ Cancelado por el usuario`);
-                finish({ status: 'cancelled' });
-            } else {
-                channel.appendLine(`\n❌ ${err.message}`);
-                finish({ status: 'error', error: err.message });
+                throw new Error(
+                    `Sin primer token tras ${waitMin} min (cola de NIM para modelos grandes). Reintenta o usa un modelo más chico.`,
+                    { cause: err }
+                );
             }
+            if (ac.signal.aborted) {
+                const cancelled = new Error('Cancelado por el usuario', { cause: err });
+                cancelled.name = 'AbortError';
+                throw cancelled;
+            }
+            throw new Error((err?.message || String(err)) as string, { cause: err });
         } finally {
             clearInterval(heartbeat);
             clearTimeout(queueTimer);
-            this._aborts.delete(run.id);
         }
     }
 }

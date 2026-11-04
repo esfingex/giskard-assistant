@@ -333,96 +333,11 @@ export async function handleToolGlob(view: vscode.WebviewView | undefined, patte
     }
 }
 
-/** Host-side tool call parser — mirrors media/chatUtils.js parseToolCalls for the agent loop */
-export interface HostToolCall {
-    action: string;
-    path?: string;
-    query?: string;
-    pattern?: string;
-    command?: string;
-    args?: string[];
-    content?: string;
-}
-
-export function extractToolCalls(text: string): HostToolCall[] {
-    const calls: HostToolCall[] = [];
-    if (!text) return calls;
-
-    // 1. Standard [TOOL_CALL] ... [/END_TOOL]
-    const regex1 = /\[TOOL_CALL\]\s*([\s\S]*?)\s*\[\/END_TOOL\]/g;
-    let m: RegExpExecArray | null;
-    while ((m = regex1.exec(text)) !== null) {
-        try {
-            const obj = JSON.parse(m[1].trim());
-            if (obj && typeof obj === 'object' && (obj.tool || obj.action)) {
-                const args = obj.args || obj;
-                calls.push({
-                    action: obj.tool || obj.action,
-                    path: args.path || obj.path,
-                    query: args.query || obj.query,
-                    pattern: args.pattern || obj.pattern,
-                    command: args.command || obj.command,
-                    args: Array.isArray(args.args) ? args.args : undefined,
-                    content: args.content || obj.content
-                });
-            }
-        } catch {
-            /* ignore malformed */
-        }
-    }
-
-    // 2. Balanced-brace JSON tool calls {"tool":"read_file","args":{"path":"..."}}
-    if (calls.length === 0) {
-        let idx = text.indexOf('{');
-        while (idx !== -1) {
-            let depth = 0;
-            let endIdx = -1;
-            for (let i = idx; i < text.length; i++) {
-                if (text[i] === '{') depth++;
-                else if (text[i] === '}') {
-                    depth--;
-                    if (depth === 0) {
-                        endIdx = i;
-                        break;
-                    }
-                }
-            }
-            if (endIdx !== -1) {
-                try {
-                    const obj = JSON.parse(text.substring(idx, endIdx + 1));
-                    if (obj && typeof obj === 'object' && (obj.tool || obj.action)) {
-                        const args = obj.args || obj;
-                        const call: HostToolCall = {
-                            action: obj.tool || obj.action,
-                            path: args.path || obj.path,
-                            query: args.query || obj.query,
-                            pattern: args.pattern || obj.pattern,
-                            command: args.command || obj.command,
-                            args: Array.isArray(args.args) ? args.args : undefined,
-                            content: args.content || obj.content
-                        };
-                        if (call.path || call.query || call.pattern || call.command) {
-                            calls.push(call);
-                            break;
-                        }
-                    }
-                } catch {
-                    /* ignore */
-                }
-            }
-            idx = text.indexOf('{', idx + 1);
-        }
-    }
-
-    // De-duplicate
-    const seen = new Set<string>();
-    return calls.filter((c) => {
-        const key = `${c.action}|${c.path || c.query || c.pattern || ''}`;
-        if (seen.has(key)) return false;
-        seen.add(key);
-        return true;
-    });
-}
+// Wave 025: el parser puro vive en core/toolCalls.ts; el adapter re-exporta
+// para mantener los call-sites y el drift guard sin cambios.
+import type { HostToolCall } from '../core/toolCalls';
+export { extractToolCalls, READ_ONLY_ACTIONS, isReadOnlyAction } from '../core/toolCalls';
+export type { HostToolCall } from '../core/toolCalls';
 
 /** Fase 2: execute a READ-ONLY tool and return its text result (host-side agent loop) */
 export async function executeReadOnlyTool(call: HostToolCall): Promise<{ ok: boolean; output: string }> {

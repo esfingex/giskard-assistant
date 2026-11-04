@@ -20,7 +20,8 @@ import {
 } from '../core/api';
 import { isExcludedPath } from '../core/exclusions';
 import { buildChatMessages, trimHistory, getModelMaxContextWindow, ChatMessage } from '../core/contextWindow';
-import { executeReadOnlyTool, extractToolCalls } from './toolHandlers';
+import { runAgentLoopCore, toolTargetOf } from '../core/agentLoopCore';
+import { executeReadOnlyTool } from './toolHandlers';
 import { setAgentActivity, clearAgentActivity } from './statusBar';
 
 /** Mutable model/context state shared between the chat adapter and the loop. */
@@ -136,7 +137,12 @@ export async function fetchProjectMemory(): Promise<string | null> {
     }
 }
 
-/** Fase 2: host-side agent loop for local Ollama models — model → read-only tools → model, with history + budget */
+/** Fase 2: host-side agent loop for local Ollama models — model → read-only tools → model, with history + budget
+ *
+ * Wave 025: el bucle vivo vive en core/agentLoopCore.ts; este adapter solo
+ * traduce los sinks del núcleo a postMessages del webview, byte-identicos a
+ * la versión pre-extracción (wave 13/023).
+ */
 export async function agentLoopOllama(
     ctx: AgentLoopContext,
     system: string,
@@ -160,93 +166,66 @@ export async function agentLoopOllama(
     const predictBudget = Math.min(overrides?.numPredict || 8192, Math.max(512, numCtx - 2048));
     const margin = Math.min(2000, Math.max(256, Math.floor(numCtx * 0.05)));
     const loopBudget = Math.max(1024, numCtx - predictBudget - margin);
-    let messages = buildChatMessages(history, system, userContent, loopBudget);
-    let finalReply = '';
-    let produced = false; // wave 013: ¿el loop produjo una respuesta real del modelo?
 
     try {
-        for (let step = 0; step < MAX_AGENT_STEPS; step++) {
-            if (step > 0) {
-                view.webview.postMessage({
-                    type: 'streamToken',
-                    token: `\n\n--- 🔧 Paso ${step + 1} del agente ---\n`,
-                    model,
-                    tabId
-                });
+        const result = await runAgentLoopCore(
+            {
+                streamChat: (messages) => ctx.streamChat(messages, model, ollamaUrl, tabId),
+                execTool: (call) => executeReadOnlyTool(call),
+                sink: {
+                    onStepStart: (step) =>
+                        view.webview.postMessage({
+                            type: 'streamToken',
+                            token: `\n\n--- 🔧 Paso ${step} del agente ---\n`,
+                            model,
+                            tabId
+                        }),
+                    onEmptyReply: (step) =>
+                        view.webview.postMessage({
+                            type: 'streamError',
+                            model,
+                            tabId,
+                            error:
+                                `⚠️ ${model} no devolvió contenido en el paso ${step} del agente.\n\n` +
+                                `💡 Causas típicas: ventana de contexto agotada por el contenido de las tools o proveedor saturado. Reintenta o usa un modelo más grande.`
+                        }),
+                    onBlockingTools: (actions) =>
+                        view.webview.postMessage({
+                            type: 'streamToken',
+                            token: `\n\n[ℹ️] El modelo pidió ${actions.join(', ')} — aplícalo con el botón 📝 Apply Change.\n`,
+                            model,
+                            tabId
+                        }),
+                    onToolStart: (call) => setAgentActivity(`${call.action} ${toolTargetOf(call)}…`),
+                    onToolResult: (call, res) =>
+                        view.webview.postMessage({
+                            type: 'streamToken',
+                            token: `\n\n[🔧 ${res.ok ? 'OK' : 'ERROR'} ${call.action} ${toolTargetOf(call)}]\n`,
+                            model,
+                            tabId
+                        }),
+                    onRethinking: () => setAgentActivity('razonando…'),
+                    onBudgetExhausted: (steps) =>
+                        view.webview.postMessage({
+                            type: 'streamToken',
+                            token: `\n\n🛑 Presupuesto de pasos del agente (${steps}) agotado — el modelo siguió pidiendo tools. Escribe un mensaje nuevo para continuar.\n`,
+                            model,
+                            tabId
+                        })
+                }
+            },
+            {
+                initialMessages: buildChatMessages(history, system, userContent, loopBudget),
+                maxSteps: MAX_AGENT_STEPS,
+                budgetTokens: loopBudget
             }
-            const reply = await ctx.streamChat(messages, model, ollamaUrl, tabId);
-            // Guard de muerte silenciosa (wave 013): un stream de 0 tokens no
-            // debe terminar en streamComplete con burbuja en blanco ni
-            // persistir un turno assistant vacío en la historía.
-            if (!reply.trim()) {
-                view.webview.postMessage({
-                    type: 'streamError',
-                    model,
-                    tabId,
-                    error:
-                        `⚠️ ${model} no devolvió contenido en el paso ${step + 1} del agente.\n\n` +
-                        `💡 Causas típicas: ventana de contexto agotada por el contenido de las tools o proveedor saturado. Reintenta o usa un modelo más grande.`
-                });
-                return;
-            }
-            messages = trimHistory([...messages, { role: 'assistant', content: reply }], loopBudget);
+        );
 
-            const calls = extractToolCalls(reply);
-            if (calls.length === 0) {
-                finalReply = reply;
-                produced = true;
-                break;
-            }
+        // Wave 013/025 (paridad): abort y respuesta vacía cortan sin tocar el
+        // historial; done/blocking/budget persisten el turno exactamente igual.
+        if (result.reason === 'aborted' || result.reason === 'empty-reply') return;
 
-            const readOnly = calls.filter((c) =>
-                ['read_file', 'list_dir', 'search', 'glob'].includes((c.action || '').toLowerCase())
-            );
-            const blocking = calls.filter(
-                (c) => !['read_file', 'list_dir', 'search', 'glob'].includes((c.action || '').toLowerCase())
-            );
-
-            // Blocking tools (write/exec) end the loop: the user applies via the existing UI
-            if (blocking.length > 0) {
-                finalReply = reply;
-                produced = true;
-                view.webview.postMessage({
-                    type: 'streamToken',
-                    token: `\n\n[ℹ️] El modelo pidió ${blocking.map((b) => b.action).join(', ')} — aplícalo con el botón 📝 Apply Change.\n`,
-                    model,
-                    tabId
-                });
-                break;
-            }
-
-            for (const call of readOnly) {
-                setAgentActivity(`${call.action} ${call.path || call.query || call.pattern || ''}…`);
-                const res = await executeReadOnlyTool(call);
-                messages = trimHistory([...messages, { role: 'tool', content: res.output }], loopBudget);
-                view.webview.postMessage({
-                    type: 'streamToken',
-                    token: `\n\n[🔧 ${res.ok ? 'OK' : 'ERROR'} ${call.action} ${call.path || call.query || call.pattern || ''}]\n`,
-                    model,
-                    tabId
-                });
-            }
-            setAgentActivity('razonando…');
-        }
-
-        // Wave 013: presupuesto MAX_AGENT_STEPS agotado sin respuesta libre —
-        // avisar en el chat y tomar el último mensaje assistant real (no el
-        // resultado crudo de una tool) como finalReply.
-        if (!produced) {
-            view.webview.postMessage({
-                type: 'streamToken',
-                token: `\n\n🛑 Presupuesto de pasos del agente (${MAX_AGENT_STEPS}) agotado — el modelo siguió pidiendo tools. Escribe un mensaje nuevo para continuar.\n`,
-                model,
-                tabId
-            });
-        }
-        if (!finalReply) {
-            const lastAssistant = [...messages].reverse().find((m) => m.role === 'assistant');
-            finalReply = lastAssistant ? lastAssistant.content : '';
-        }
+        const finalReply = result.finalReply;
 
         // Persist history (user turn + final assistant reply), keep the window fresh
         history = trimHistory(
