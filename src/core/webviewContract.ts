@@ -223,7 +223,7 @@ export interface ToolEditFileResultMessage {
     error?: string;
 }
 
-/** Wave 039: el host publica el modo de historial para las decisión de UI al cambiar de modelo. */
+/** Wave 039/041: publica el modo de historial y el timeout de aprobación al webview. */
 export interface ChatConfigMessage {
     type: 'chatConfig';
     isolateHistoryByModel: boolean;
@@ -477,6 +477,14 @@ export interface ToolEditFileMessage {
     id: number;
 }
 
+/** Wave 044: evento de auditoría del webview (tarjetas, descartes, cortes) → canal persistente del host. */
+export interface DiagEventMessage {
+    type: 'diagEvent';
+    event: 'info' | 'error';
+    detail: string;
+    model?: string;
+}
+
 export interface ToolListDirMessage {
     type: 'toolListDir';
     path: string;
@@ -573,6 +581,7 @@ export type WebviewToHostMessage =
     | ToolReadFileMessage
     | ToolWriteFileMessage
     | ToolEditFileMessage
+    | DiagEventMessage
     | ToolListDirMessage
     | ToolSearchMessage
     | ToolGlobMessage

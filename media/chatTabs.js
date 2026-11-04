@@ -158,6 +158,10 @@ function showModelSwitchCard(newModel, decide) {
         decide('here');
         return;
     }
+    // Wave 044: la decisión de contexto también queda en el log persistente.
+    postDiag(
+        'tarjeta de cambio de modelo mostrada: ' + newModel + ' (aislamiento de historial activo)'
+    );
     const div = document.createElement('div');
     div.className = 'msg bot system-tool-msg giskard-card';
     div.innerHTML =
@@ -176,6 +180,14 @@ function showModelSwitchCard(newModel, decide) {
 
     const finish = function (decision) {
         div.remove();
+        postDiag(
+            decision === 'here'
+                ? 'modelos: cambio confirmado — ventana limpiada (contexto nuevo: ' + newModel + ')'
+                : decision === 'newtab'
+                  ? 'modelos: se abrirá pestaña nueva en vez de cambiar'
+                  : 'modelos: cambio cancelado por el operador',
+            decision === 'cancel' || decision === 'newtab' ? 'info' : 'info'
+        );
         decide(decision);
     };
     const actions = document.createElement('div');
@@ -223,7 +235,13 @@ function showModelSwitchCard(newModel, decide) {
     // timeout; el default (0) espera indefinido.
     if (_toolApprovalTimeout > 0) {
         setTimeout(function () {
-            if (div.parentNode) finish('cancel');
+            if (div.parentNode) {
+                postDiag(
+                    'tarjeta de cambio de modelo auto-cancelada por timeout: ' + newModel,
+                    'error'
+                );
+                finish('cancel');
+            }
         }, _toolApprovalTimeout * 1000);
     }
 }

@@ -12,6 +12,8 @@
 
 import * as vscode from 'vscode';
 import { getPeakInfo } from '../core/providers/deepseekProvider';
+import { recordDiag } from '../core/chatDiagnostics';
+import { appendAppLog } from '../core/appLog';
 import { WebviewToHostMessage } from '../core/webviewContract';
 import { ConnectionStore } from '../core/connectionStore';
 import { ChatMessage } from '../core/contextWindow';
@@ -151,6 +153,17 @@ export function setWebviewMessageListener(webview: vscode.Webview, deps: ChatRou
                             .get<number>('toolApprovalTimeout', 0)
                     });
                     await deps.refreshState();
+                    break;
+                case 'diagEvent':
+                    // Wave 044: auditoría persistente de eventos del webview
+                    // (tarjetas de aprobación mostradas/aprobadas/descartes,
+                    // re-encolados post-corte). Local — el canal es de sesión.
+                    recordDiag({
+                        kind: data.event === 'error' ? 'error' : 'info',
+                        model: data.model,
+                        detail: data.detail
+                    });
+                    appendAppLog(data.detail);
                     break;
                 case 'createNewChatTab':
                     vscode.commands.executeCommand('giskard-assistant.openChatTab');

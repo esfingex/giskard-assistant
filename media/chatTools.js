@@ -11,12 +11,35 @@
  * Tarjeta de aprobacion para operaciones con efecto (exec, write_file).
  * Fail-closed: sin UI disponible NO se ejecuta. Timeout de 60s descarta.
  */
-function showToolApprovalCard(title, detail, onApprove, onDeny) {
+function showToolApprovalCard(title, detail, onApprove, onDeny, auditLabel) {
     const messagesDiv = document.getElementById('messages');
     if (!messagesDiv) {
         if (onDeny) onDeny();
         return;
     }
+    // Wave 044: el ciclo completo de la tarjeta queda en el log persistente.
+    postDiag('tarjeta de aprobación mostrada: ' + (auditLabel || title));
+    let decided = false;
+    let timedOut = false;
+    const finish = (approve) => {
+        if (decided) return;
+        decided = true;
+        _pendingApproval = false;
+        div.remove();
+        postDiag(
+            timedOut
+                ? 'tarjeta auto-descartada por timeout: ' + (auditLabel || title)
+                : approve
+                  ? 'APROBADA: ' + (auditLabel || title)
+                  : 'descartada a mano: ' + (auditLabel || title),
+            timedOut ? 'error' : 'info'
+        );
+        if (approve) {
+            onApprove();
+        } else if (onDeny) {
+            onDeny();
+        }
+    };
     // Wave 043 (decisión del operador): sin límite por defecto — la tarjeta
     // espera hasta que decidas. Si el operador configuró
     // toolApprovalTimeout > 0, ahí sí hay auto-descarte con aviso visible.
@@ -41,18 +64,6 @@ function showToolApprovalCard(title, detail, onApprove, onDeny) {
     const btnDeny = document.createElement('button');
     btnDeny.className = 'giskard-btn giskard-btn-secondary';
     btnDeny.textContent = 'Descartar';
-    let decided = false;
-    const finish = (approve) => {
-        if (decided) return;
-        decided = true;
-        _pendingApproval = false;
-        div.remove();
-        if (approve) {
-            onApprove();
-        } else if (onDeny) {
-            onDeny();
-        }
-    };
     btnApprove.onclick = () => finish(true);
     btnDeny.onclick = () => finish(false);
     const actions = document.createElement('div');
@@ -65,7 +76,10 @@ function showToolApprovalCard(title, detail, onApprove, onDeny) {
     _pendingApproval = true;
     if (timeoutSec > 0) {
         setTimeout(() => {
-            if (!decided) finish(false);
+            if (!decided) {
+                timedOut = true;
+                finish(false);
+            }
         }, timeoutSec * 1000);
     }
 }

@@ -13,8 +13,17 @@ import {
     formatDiagnostics,
     setDiagnosticsEnabled
 } from '../core/chatDiagnostics';
+import { appendAppLog, setAppLogSink } from '../core/appLog';
 
 export function registerDiagnosticsCommands(context: vscode.ExtensionContext): vscode.Disposable[] {
+    // Wave 044: canal de auditoría persistente de la sesión (alto nivel).
+    const audit = vscode.window.createOutputChannel('Giskard Assistant');
+    setAppLogSink((line) => audit.appendLine(line));
+    appendAppLog('sesión iniciada — canal de auditoría listo');
+    context.subscriptions.push(audit, {
+        dispose: () => setAppLogSink(null)
+    });
+
     const channel = vscode.window.createOutputChannel('Giskard Diagnostics');
     context.subscriptions.push(channel);
 

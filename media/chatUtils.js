@@ -67,6 +67,19 @@ function applyTheme(theme) {
 const SOURCE_FILE_EXT_RE =
     /\.(ts|tsx|js|jsx|json|py|rs|md|mdx|html|css|scss|sass|less|c|cpp|cc|h|hpp|go|yaml|yml|toml|sh|bash|zsh|fish|sql|vue|svelte|astro|java|kt|kts|rb|php|env|ini|cfg|conf|xml|svg|txt|lock|gradle|properties|nix|tf|proto|mjs|cjs|mts|cts)$/i;
 
+/** Wave 044: auditoría persistente — el host lo escribe en el canal "Giskard Assistant". */
+function postDiag(detail, event) {
+    try {
+        vscode.postMessage({
+            type: 'diagEvent',
+            event: event === 'error' ? 'error' : 'info',
+            detail: String(detail || '').slice(0, 260)
+        });
+    } catch (err) {
+        /* la auditoría no debe romper el flujo del chat */
+    }
+}
+
 function isLikelyFilePath(candidate) {
     if (!candidate || candidate.length < 4 || candidate.indexOf(' ') !== -1) return false;
     if (/^v?\d+(\.\d+)+$/.test(candidate)) return false; // v1.0.0 / 1.2.3
