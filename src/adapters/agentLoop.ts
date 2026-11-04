@@ -22,6 +22,7 @@ import { isExcludedPath } from '../core/exclusions';
 import { buildChatMessages, trimHistory, ChatMessage } from '../core/contextWindow';
 import { calculateLoopBudget } from '../core/agentBudget';
 import { runAgentLoopCore, toolTargetOf } from '../core/agentLoopCore';
+import { readGiskardEnvelope } from '../core/httpJson';
 import { executeReadOnlyTool } from './toolHandlers';
 import { setAgentActivity, clearAgentActivity } from './statusBar';
 
@@ -313,11 +314,19 @@ export async function autoVerifyAndFix(ctx: AgentLoopContext): Promise<void> {
             {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', 'X-Client-Id': getClientId() },
-                body: JSON.stringify({ command: cmd, args: ['test'] })
+                body: JSON.stringify({
+                    command: cmd,
+                    args: ['test'],
+                    // Wave 034: /exec corre en el cwd del backend — sin cwd
+                    // explícito, npm no encontraba package.json ("Missing
+                    // script: test") y el verificador perseguía fallos
+                    // fantasmas hasta techar el límite (flood 🛑).
+                    cwd: root.fsPath
+                })
             },
             180000
         );
-        const data: GiskardResponse<string> = await res.json();
+        const data = await readGiskardEnvelope(res);
         if (!data || !data.success) {
             view.webview.postMessage({
                 type: 'streamToken',
@@ -327,7 +336,7 @@ export async function autoVerifyAndFix(ctx: AgentLoopContext): Promise<void> {
             });
             return;
         }
-        const out: string = data.data || '';
+        const out: string = typeof data.data === 'string' ? data.data : '';
         if (out.includes('EXIT CODE: 0')) {
             _verifyIterations = 0;
             view.webview.postMessage({ type: 'streamToken', token: `✅ Tests pasaron.\n`, model, tabId });
