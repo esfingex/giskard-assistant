@@ -78,7 +78,9 @@ export async function sendModelsList(ctx: ChatStateContext): Promise<void> {
     // write/exec; auto = confianza sin tarjeta). Default ask.
     ctx.postMessage({
         type: 'toolPermissionMode',
-        mode: config.get<'ask' | 'auto'>('toolPermissions', 'ask')
+        mode: vscode.workspace.isTrusted
+            ? config.get<'ask' | 'auto'>('toolPermissions', 'ask')
+            : 'ask'
     });
 
     // Presupuesto anti-bucle del webview (wave 022/023): el limite real es la

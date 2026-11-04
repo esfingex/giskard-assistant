@@ -37,7 +37,7 @@ export function getHtmlForWebview(extensionUri: vscode.Uri, webview: vscode.Webv
 <html lang="en" style="height: 100%;">
 <head>
     <meta charset="UTF-8">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src ${webview.cspSource}; connect-src *;">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src ${webview.cspSource}; connect-src 'none';">
     <style>
         html, body { height: 100%; margin: 0; padding: 0; box-sizing: border-box; overflow: hidden; font-family: var(--vscode-font-family); color: var(--vscode-editor-foreground); background: transparent; }
         .chat-container { display: flex; flex-direction: column; height: 100%; padding: 8px; box-sizing: border-box; }

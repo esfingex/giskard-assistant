@@ -4,6 +4,7 @@
  */
 
 import * as vscode from 'vscode';
+import * as crypto from 'crypto';
 import { ConnectionStore, ModelSettings } from '../core/connectionStore';
 import { fetchWithTimeout, fetchLlmModelsGrouped } from '../core/api';
 
@@ -61,7 +62,9 @@ export class GiskardModelSettingsWebviewProvider implements vscode.WebviewViewPr
             localResourceRoots: [this.extensionUri]
         };
 
-        webviewView.webview.html = this._getHtmlForWebview();
+        webviewView.webview.html = this._getHtmlForWebview(
+            crypto.randomBytes(16).toString('base64')
+        );
 
         webviewView.webview.onDidReceiveMessage(async (message) => {
             switch (message.command) {
@@ -201,13 +204,14 @@ export class GiskardModelSettingsWebviewProvider implements vscode.WebviewViewPr
         });
     }
 
-    private _getHtmlForWebview(): string {
+    private _getHtmlForWebview(nonce: string): string {
         return /* html */ `
 <!DOCTYPE html>
 <html lang="es">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-${nonce}';">
     <style>
         body {
             font-family: var(--vscode-font-family, -apple-system, sans-serif);
@@ -348,8 +352,16 @@ export class GiskardModelSettingsWebviewProvider implements vscode.WebviewViewPr
         <button class="btn-reset" id="test-opt-btn" style="background:#059669;">⚡ Probar & Config Óptima</button>
     </div>
 
-    <script>
+    <script nonce="${nonce}">
         const vscode = acquireVsCodeApi();
+        const escapeHtml = (value) =>
+            String(value == null ? '' : value).replace(/[&<>"']/g, (ch) => ({
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                '"': '&quot;',
+                "'": '&#39;'
+            }[ch]));
         const modelSelect = document.getElementById('model-select');
 
         const tempSlider = document.getElementById('temp-slider');
@@ -436,7 +448,7 @@ export class GiskardModelSettingsWebviewProvider implements vscode.WebviewViewPr
                     modelSelect.innerHTML = msg.models.map(m => {
                         const val = typeof m === 'object' ? m.id : m;
                         const text = typeof m === 'object' ? (m.label || m.name || m.id) : m;
-                        return '<option value="' + val + '">' + text + '</option>';
+                        return '<option value="' + escapeHtml(val) + '">' + escapeHtml(text) + '</option>';
                     }).join('');
                     const firstVal = typeof msg.models[0] === 'object' ? msg.models[0].id : msg.models[0];
                     modelSelect.value = firstVal;
