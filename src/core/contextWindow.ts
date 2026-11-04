@@ -201,3 +201,27 @@ export function outputTokenBudget(maxCtx: number, requested?: number): number {
 export function promptTokenBudget(maxCtx: number, outputTokens: number): number {
     return Math.max(512, maxCtx - outputTokens - contextSafetyMargin(maxCtx));
 }
+
+// ── Presupuesto de salida para requests de GENERACIÓN (streams) ──────────────
+
+/** Default combinado de ModelSettings (un override igual a este NO es decisión). */
+export const DEFAULT_MODEL_NUM_PREDICT = 4096;
+
+/**
+ * Presupuesto de salida para el request de streaming.
+ *
+ * Wave 032: stream/remote pedía max_tokens con el default COMBINADO de
+ * ModelSettings (numPredict 4096) — los reportes de modelos grandes
+ * (550B+) siempre morían al tope con finish_reason=length y ni siquiera
+ * avisábamos. Ahora el default escala con la ventana (16k en remotos de
+ * 128k+) y el override del operador SOLO manda si pidió MÁS que el default:
+ * bajar el tope sigue siendo posible configurando numPredict bajo.
+ */
+export function streamOutputBudget(maxCtx: number, requested?: number): number {
+    const cap = Math.min(16384, Math.floor(Math.max(1024, maxCtx) * 0.5));
+    const byWindow = maxCtx >= 64000 ? 16384 : maxCtx >= 16384 ? 8192 : 4096;
+    if (requested && requested > DEFAULT_MODEL_NUM_PREDICT) {
+        return Math.max(512, Math.min(requested, cap));
+    }
+    return Math.max(512, Math.min(byWindow, cap));
+}

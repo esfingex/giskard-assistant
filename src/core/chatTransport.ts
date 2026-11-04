@@ -42,6 +42,8 @@ export interface ChatDelta {
     reasoning?: string;
     done?: boolean;
     error?: string;
+    /** finish_reason / stop_reason del proveedor ('length'/'max_tokens' = tope de salida). */
+    finish?: string;
 }
 
 export interface ModelsEndpoint {
@@ -309,6 +311,11 @@ export function parseChatSseData(protocol: ChatProtocol, rawData: string): ChatD
             return { error: json.error?.message || 'Anthropic stream error' };
         }
         if (json.type === 'message_stop') return { done: true };
+        // Wave 032: el stop_reason del cierre ('max_tokens' = tope de salida).
+        if (json.type === 'message_delta') {
+            const stop = json.delta?.stop_reason;
+            return stop ? { finish: String(stop) } : {};
+        }
         if (json.type === 'content_block_delta') {
             const delta = json.delta || {};
             if (delta.type === 'thinking_delta' && delta.thinking) {
@@ -346,10 +353,15 @@ export function parseChatSseData(protocol: ChatProtocol, rawData: string): ChatD
         asText(json.reasoning_content) ||
         asText(json.reasoning);
 
-    return {
+    const out: ChatDelta = {
         content: content || undefined,
         reasoning: reasoning || undefined
     };
+    // Wave 032: finish solo cuando el proveedor lo informa (la key no viaja
+    // siempre: los shape-tests del transporte quedan sin drift).
+    const finishReason = choice?.finish_reason || json.finish_reason;
+    if (finishReason) out.finish = String(finishReason);
+    return out;
 }
 
 /** Parsea una respuesta no-streaming (inline completion / tests). */

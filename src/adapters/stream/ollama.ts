@@ -8,8 +8,8 @@
 import {
     fitPromptPreservingQuestion,
     getModelMaxContextWindow,
-    outputTokenBudget,
-    promptTokenBudget
+    promptTokenBudget,
+    streamOutputBudget
 } from '../../core/contextWindow';
 import { createThinkingEmitter } from './thinking';
 import type { StreamContext } from './types';
@@ -26,7 +26,7 @@ export async function streamFromOllamaLegacy(
     const url = `${ollamaUrl.replace(/\/$/, '')}/api/generate`;
 
     const maxCtx = Math.min(ctx.overrides?.numCtx || getModelMaxContextWindow(targetModel), 32768);
-    const numPredict = outputTokenBudget(maxCtx, ctx.overrides?.numPredict);
+    const numPredict = streamOutputBudget(maxCtx, ctx.overrides?.numPredict);
     const temperature = ctx.overrides?.temperature ?? 0.7;
     const topP = ctx.overrides?.topP;
     const options: Record<string, unknown> = {
@@ -66,6 +66,9 @@ export async function streamFromOllamaLegacy(
     const decoder = new TextDecoder('utf-8');
     const emitter = createThinkingEmitter(view, targetModel, tabId);
     let buffer = '';
+    // Wave 032: Ollama cierra con done_reason='length' cuando num_predict
+    // amputó la respuesta — avisarlo en la burbuja, no dejarlo mudo.
+    let sawLengthCut = false;
 
     try {
         while (true) {
@@ -81,6 +84,7 @@ export async function streamFromOllamaLegacy(
                 if (!trimmed) continue;
                 try {
                     const json = JSON.parse(trimmed);
+                    if (json.done && json.done_reason === 'length') sawLengthCut = true;
                     let token = '';
                     let isReasoning = false;
                     if (json.response !== undefined) {
@@ -101,6 +105,14 @@ export async function streamFromOllamaLegacy(
                 }
             }
         }
+        if (sawLengthCut) {
+            view.webview.postMessage({
+                type: 'streamToken',
+                token: `\n\n⛔ Ollama cortó por num_predict (${numPredict} tokens) — la respuesta quedó incompleta; pedí "continúa".\n`,
+                model: targetModel,
+                tabId
+            });
+        }
     } finally {
         // Wave 015: historial/diff solo con la respuesta visible
         lastBotResponse.text = emitter.finish().answer;
@@ -120,7 +132,7 @@ export async function streamOllamaChat(
     const url = `${ollamaUrl.replace(/\/$/, '')}/api/chat`;
 
     const maxCtx = Math.min(ctx.overrides?.numCtx || getModelMaxContextWindow(model), 32768);
-    const numPredict = outputTokenBudget(maxCtx, ctx.overrides?.numPredict);
+    const numPredict = streamOutputBudget(maxCtx, ctx.overrides?.numPredict);
     const temperature = ctx.overrides?.temperature ?? 0.7;
     const topP = ctx.overrides?.topP;
     const options: Record<string, unknown> = {
@@ -154,6 +166,7 @@ export async function streamOllamaChat(
     const decoder = new TextDecoder('utf-8');
     const emitter = createThinkingEmitter(view, model, tabId);
     let buffer = '';
+    let sawLengthCut = false;
 
     try {
         while (true) {
@@ -169,6 +182,7 @@ export async function streamOllamaChat(
                 if (!trimmed) continue;
                 try {
                     const json = JSON.parse(trimmed);
+                    if (json.done && json.done_reason === 'length') sawLengthCut = true;
                     let token = '';
                     let isReasoning = false;
                     if (json.message && json.message.content) token = json.message.content;
@@ -185,6 +199,14 @@ export async function streamOllamaChat(
                     /* skip */
                 }
             }
+        }
+        if (sawLengthCut) {
+            view.webview.postMessage({
+                type: 'streamToken',
+                token: `\n\n⛔ Ollama cortó por num_predict (${numPredict} tokens) — la respuesta quedó incompleta; pedí "continúa".\n`,
+                model,
+                tabId
+            });
         }
     } finally {
         // Wave 015: el loop del agente recibe SOLO la respuesta visible; el

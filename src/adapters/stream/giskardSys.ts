@@ -10,7 +10,7 @@ import { GiskardResponse, fetchWithTimeout } from '../../core/api';
 import {
     fitPromptPreservingQuestion,
     getModelMaxContextWindow,
-    outputTokenBudget,
+    streamOutputBudget,
     promptTokenBudget
 } from '../../core/contextWindow';
 import { parseChatSseData } from '../../core/chatTransport';
@@ -35,7 +35,8 @@ export async function streamFromGiskardSys(
     // Presupuesto real por tokens: antes solo los remotos recortaban; el
     // backend giskard-sys podía recibir prompts de 100k+ chars y fallar.
     const maxCtx = getModelMaxContextWindow(targetModel);
-    const outputTokens = outputTokenBudget(maxCtx, ctx.overrides?.numPredict);
+    const outputTokens = streamOutputBudget(maxCtx, ctx.overrides?.numPredict);
+    let lastFinish: string | undefined;
     const safePrompt = fitPromptPreservingQuestion(
         fullPrompt,
         userPrompt,
@@ -84,6 +85,10 @@ export async function streamFromGiskardSys(
                 streamDone = true;
                 return;
             }
+            if (delta.finish) {
+                lastFinish = delta.finish;
+                return;
+            }
             if (delta.content || delta.reasoning) {
                 emitter.push(delta.content || delta.reasoning || '', Boolean(delta.reasoning && !delta.content));
                 return;
@@ -116,6 +121,16 @@ export async function streamFromGiskardSys(
         }
 
         if (buffer.trim() && !streamDone) handleLine(buffer);
+
+        // Wave 032: corte por tope de salida — visible, no silencioso.
+        if (lastFinish === 'length' || lastFinish === 'max_tokens') {
+            view.webview.postMessage({
+                type: 'streamToken',
+                token: `\n\n⛔ Corte por tope de salida (finish_reason: ${lastFinish}, presupuesto ${outputTokens} tokens) — pedí "continúa" para seguirla.\n`,
+                model: targetModel,
+                tabId
+            });
+        }
     } finally {
         // También en abort/error: el caller conserva la respuesta parcial.
         lastBotResponse.text = emitter.finish().answer;

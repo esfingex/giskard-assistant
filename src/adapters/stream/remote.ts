@@ -11,8 +11,8 @@ import {
     fitPromptPreservingQuestion,
     getModelMaxContextWindow,
     messagesTokenCost,
-    outputTokenBudget,
     promptTokenBudget,
+    streamOutputBudget,
     trimHistory,
     type ChatMessage
 } from '../../core/contextWindow';
@@ -60,7 +60,10 @@ export async function streamFromRemoteApi(
     // entre historial y pregunta actual. Antes los modelos de 4k fallaban y el
     // truncado por chars cortaba justo la pregunta del usuario.
     const maxCtx = getModelMaxContextWindow(model);
-    const maxResponseTokens = outputTokenBudget(maxCtx, ctx.overrides?.numPredict);
+    // Wave 032: presupuesto de salida escalado por ventana (el default
+    // combinado numPredict=4096 amputaba a media respuesta los reportes de
+    // los modelos 128k; el override solo manda si pidió MÁS).
+    const maxResponseTokens = streamOutputBudget(maxCtx, ctx.overrides?.numPredict);
     const promptBudget = promptTokenBudget(maxCtx, maxResponseTokens);
 
     // Memoria conversacional: el chat remoto reenvía el historial del tab
@@ -132,6 +135,9 @@ export async function streamFromRemoteApi(
     }, timeoutMs);
 
     let emitter: ReturnType<typeof createThinkingEmitter> | null = null;
+    // Wave 032: finish_reason del proveedor ('length'/'max_tokens' = corte
+    // por tope de salida — el texto se truncó de verdad y hay que decirlo).
+    let lastFinish: string | undefined;
 
     try {
         const response = await fetchWithRetry(
@@ -211,6 +217,10 @@ export async function streamFromRemoteApi(
                 streamDone = true;
                 return;
             }
+            if (delta.finish) {
+                lastFinish = delta.finish;
+                return;
+            }
             if (!delta.content && !delta.reasoning) return;
 
             if (!firstTokenSeen) {
@@ -262,6 +272,22 @@ export async function streamFromRemoteApi(
         }
 
         ctx.lastBotResponse.text = answerText;
+
+        // Wave 032: honestidad del corte. Un finish_reason de tope de salida
+        // significa que el modelo NO terminó su respuesta — decirlo en la
+        // burbuja (el token entra antes del streamComplete).
+        if (lastFinish === 'length' || lastFinish === 'max_tokens') {
+            view.webview.postMessage({
+                type: 'streamToken',
+                token:
+                    `\n\n⛔ Corte por tope de salida del proveedor (finish_reason: ${lastFinish}, ` +
+                    `presupuesto ${maxResponseTokens} tokens). La respuesta quedó incompleta — ` +
+                    `pedile "continúa" para seguirla.\n`,
+                model,
+                tabId
+            });
+        }
+
         ctx.saveTabHistory?.(
             tabId,
             historyUserContent(userPrompt || fullPrompt, ctx.autoFollowUp),

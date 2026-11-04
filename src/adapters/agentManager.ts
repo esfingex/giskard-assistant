@@ -25,7 +25,7 @@ import { runAgentLoopCore, toolTargetOf } from '../core/agentLoopCore';
 import { executeReadOnlyTool } from './toolHandlers';
 import { clampToolRounds, DEFAULT_MAX_TOOL_ROUNDS } from '../core/toolBudget';
 import { calculateLoopBudget } from '../core/agentBudget';
-import type { ChatMessage } from '../core/contextWindow';
+import { streamOutputBudget, getModelMaxContextWindow, type ChatMessage } from '../core/contextWindow';
 
 /** Bolsa de estado persistente de runs sobre globalState */
 export function makeAgentRunState(context: vscode.ExtensionContext): AgentRunState {
@@ -181,7 +181,12 @@ export class AgentRunner {
             protocol: endpoint.protocol,
             model: run.model,
             stream: true as const,
-            maxTokens: overrides.numPredict || 4096,
+            // Wave 032: salida escalada por ventana (no amputar reportes del
+            // 550B al default 4096); override solo si pidió más.
+            maxTokens: streamOutputBudget(
+                Math.min(overrides.numCtx || getModelMaxContextWindow(run.model), 32768),
+                overrides.numPredict
+            ),
             temperature: overrides.temperature,
             topP: overrides.topP,
             thinking: overrides.think,
@@ -339,6 +344,8 @@ export class AgentRunner {
             let reasoningAcc = '';
             let inReasoning = false;
             let streamDone = false;
+            // Wave 032: finish_reason del proveedor (corte por tope de salida).
+            let lastFinish: string | undefined;
 
             const handleLine = (line: string): void => {
                 if (!line.startsWith('data:')) return;
@@ -348,6 +355,10 @@ export class AgentRunner {
                 if (delta.error) throw new Error(delta.error);
                 if (delta.done) {
                     streamDone = true;
+                    return;
+                }
+                if (delta.finish) {
+                    lastFinish = delta.finish;
                     return;
                 }
 
@@ -412,6 +423,11 @@ export class AgentRunner {
             // Paridad con la versión pre-bucle: un modelo que solo razona y no
             // emite content no mata el run — la salida es el razonamiento.
             if (!acc.trim() && !reasoningAcc.trim()) return '';
+            if (lastFinish === 'length' || lastFinish === 'max_tokens') {
+                channel.appendLine(
+                    `⛔ El proveedor cortó al tope de salida (finish_reason: ${lastFinish}, presupuesto ${requestOpts.maxTokens} tokens) — el run continuará si usas "chainAgentRun".`
+                );
+            }
             return acc.trim() ? acc : reasoningAcc;
         } catch (err: any) {
             if (timedOut) {
