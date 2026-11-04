@@ -24,7 +24,8 @@ import { buildChatRequestBody, parseChatSseData, resolveChatEndpoint } from '../
 import { runAgentLoopCore, toolTargetOf } from '../core/agentLoopCore';
 import { executeReadOnlyTool } from './toolHandlers';
 import { clampToolRounds, DEFAULT_MAX_TOOL_ROUNDS } from '../core/toolBudget';
-import { getModelMaxContextWindow, type ChatMessage } from '../core/contextWindow';
+import { calculateLoopBudget } from '../core/agentBudget';
+import type { ChatMessage } from '../core/contextWindow';
 
 /** Bolsa de estado persistente de runs sobre globalState */
 export function makeAgentRunState(context: vscode.ExtensionContext): AgentRunState {
@@ -163,13 +164,15 @@ export class AgentRunner {
         const overrides = this.store.getModelOverrides(run.model);
 
         // Fusible de rondas: el mismo setting del chat (wave 022/023). El
-        // presupuesto real del bucle sigue siendo la ventana del modelo.
+        // presupuesto real del bucle sigue siendo la ventana del modelo,
+        // calculada por core/agentBudget.ts (wave 029, defaults manager).
         const config = vscode.workspace.getConfiguration('giskard-assistant');
         const maxSteps = clampToolRounds(config.get<number>('maxToolRounds', DEFAULT_MAX_TOOL_ROUNDS));
-        const numCtx = Math.min(overrides.numCtx || getModelMaxContextWindow(run.model), 32768);
-        const predictBudget = Math.min(overrides.numPredict || 4096, Math.max(512, numCtx - 2048));
-        const margin = Math.min(2000, Math.max(256, Math.floor(numCtx * 0.05)));
-        const loopBudget = Math.max(1024, numCtx - predictBudget - margin);
+        const loopBudget = calculateLoopBudget(
+            run.model,
+            { numCtx: overrides.numCtx, numPredict: overrides.numPredict },
+            4096
+        ).inputBudget;
         channel.appendLine(
             `🧮 Bucle agéntico: ${maxSteps} rondas máx. · presupuesto ${loopBudget} tokens · tools read-only`
         );

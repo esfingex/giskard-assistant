@@ -19,7 +19,8 @@ import {
     getExclusionPatterns
 } from '../core/api';
 import { isExcludedPath } from '../core/exclusions';
-import { buildChatMessages, trimHistory, getModelMaxContextWindow, ChatMessage } from '../core/contextWindow';
+import { buildChatMessages, trimHistory, ChatMessage } from '../core/contextWindow';
+import { calculateLoopBudget } from '../core/agentBudget';
 import { runAgentLoopCore, toolTargetOf } from '../core/agentLoopCore';
 import { executeReadOnlyTool } from './toolHandlers';
 import { setAgentActivity, clearAgentActivity } from './statusBar';
@@ -160,12 +161,13 @@ export async function agentLoopOllama(
     ctx.agentState.lastOllamaUrl = ollamaUrl;
     const key = tabId || '_main';
     let history = ctx.tabHistory.get(key) || [];
-    // Presupuesto dinámico: prompt debe caber en num_ctx - num_predict - margen
+    // Presupuesto dinámico unificado (wave 029): core/agentBudget.ts.
     const overrides = ctx.getOverrides?.(model);
-    const numCtx = Math.min(overrides?.numCtx || getModelMaxContextWindow(model), 32768);
-    const predictBudget = Math.min(overrides?.numPredict || 8192, Math.max(512, numCtx - 2048));
-    const margin = Math.min(2000, Math.max(256, Math.floor(numCtx * 0.05)));
-    const loopBudget = Math.max(1024, numCtx - predictBudget - margin);
+    const loopBudget = calculateLoopBudget(
+        model,
+        { numCtx: overrides?.numCtx, numPredict: overrides?.numPredict },
+        8192
+    ).inputBudget;
 
     try {
         const result = await runAgentLoopCore(
