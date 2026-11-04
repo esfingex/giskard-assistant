@@ -426,7 +426,7 @@ export class ConnectionStore {
         return list.find((c) => (c.tag || '').toLowerCase().trim() === cleanTag) || null;
     }
 
-    /** Robust API key lookup with session RAM cache: tries exact tag match, active connection, then any saved secret in SecretStorage */
+    /** API key fail-closed: tag exacto; solo sin tag cae a la conexión activa. */
     async getAnyRemoteApiKey(
         providerTag?: string
     ): Promise<{ apiKey: string; url?: string } | null> {

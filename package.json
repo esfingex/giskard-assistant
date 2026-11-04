@@ -20,6 +20,19 @@
     "Other"
   ],
   "main": "./out/extension.js",
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": "limited",
+      "description": "En un workspace no confiable se deshabilitan exec/write/edit, el inline completion remoto y las settings de seguridad aportadas por el workspace.",
+      "restrictedConfigurations": [
+        "giskard-assistant.connectorUrl",
+        "giskard-assistant.clientToken",
+        "giskard-assistant.toolPermissions",
+        "giskard-assistant.workspaceSandbox",
+        "giskard-assistant.inlineCompletionAllowRemote"
+      ]
+    }
+  },
   "scripts": {
     "compile": "tsc -p ./",
     "test": "node --test tests/*.test.js",
@@ -299,6 +312,7 @@
       "properties": {
         "giskard-assistant.connectorUrl": {
           "type": "string",
+          "scope": "machine",
           "default": "http://localhost:3500",
           "description": "Backend API URL for Giskard Assistant."
         },
@@ -309,16 +323,19 @@
         },
         "giskard-assistant.clientToken": {
           "type": "string",
+          "scope": "machine",
           "default": "",
           "description": "Token for Giskard-Sys auth_mode=strict. If set, sent as X-Client-Token header in all Giskard-Sys calls (must match client_tokens in ~/.giskard/config.json)."
         },
         "giskard-assistant.workspaceSandbox": {
           "type": "boolean",
+          "scope": "machine",
           "default": true,
           "description": "Sandbox del workspace: las tools del agente (read/write/glob) solo pueden tocar archivos dentro del directorio del workspace. Bloquea rutas absolutas externas y traversal '../'."
         },
         "giskard-assistant.toolPermissions": {
           "type": "string",
+          "scope": "machine",
           "enum": [
             "ask",
             "auto"
@@ -404,6 +421,12 @@
           "type": "string",
           "default": "",
           "description": "Model ID for inline code completions (Ghost Text / FIM). Leave empty to use the default (qwen2.5-coder:1.5b)."
+        },
+        "giskard-assistant.inlineCompletionAllowRemote": {
+          "type": "boolean",
+          "scope": "machine",
+          "default": false,
+          "description": "Permitir que el inline completion envíe fragmentos de código a proveedores remotos. Con false (default) solo usa Ollama local (o giskard-sys local en 127.0.0.1)."
         }
       }
     },

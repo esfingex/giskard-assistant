@@ -6,6 +6,7 @@
 import * as vscode from 'vscode';
 import { ConnectionStore } from '../core/connectionStore';
 import { fetchWithTimeout, getClientToken } from '../core/api';
+import { isSensitivePath } from '../core/security';
 import {
     buildChatRequestBody,
     parseChatCompletionResponse,
@@ -34,6 +35,13 @@ export class GiskardInlineCompletionProvider implements vscode.InlineCompletionI
             new vscode.Range(new vscode.Position(Math.max(0, position.line - 15), 0), position)
         );
         if (!prefix.trim()) return null;
+        // No mandar fragmentos de credenciales a ningún proveedor (local o remoto).
+        if (
+            isSensitivePath(vscode.workspace.asRelativePath(document.uri, false)) ||
+            isSensitivePath(document.uri.fsPath)
+        ) {
+            return null;
+        }
 
         try {
             const config = vscode.workspace.getConfiguration('giskard-assistant');
@@ -52,6 +60,10 @@ export class GiskardInlineCompletionProvider implements vscode.InlineCompletionI
             const isOllama = activeConn.tag === 'ollama' || /:11434(?:\/|$)/.test(baseUrl);
             const isGiskardSys =
                 activeConn.tag === 'giskard-sys' || /:3500(?:\/|$)/.test(baseUrl);
+            const allowRemote = config.get<boolean>('inlineCompletionAllowRemote', false);
+            // Remoto = opt-in explícito; en workspace no confiable, solo local.
+            if (!isOllama && !isGiskardSys && !allowRemote) return null;
+            if (!vscode.workspace.isTrusted && !isOllama) return null;
 
             let text = '';
             if (isOllama) {
