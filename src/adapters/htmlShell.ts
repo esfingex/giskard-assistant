@@ -23,6 +23,12 @@ export function getHtmlForWebview(extensionUri: vscode.Uri, webview: vscode.Webv
     );
     const mcpViewUri = webview.asWebviewUri(vscode.Uri.joinPath(extensionUri, 'media', 'mcpView.js'));
     const chatRouterUri = webview.asWebviewUri(vscode.Uri.joinPath(extensionUri, 'media', 'chatRouter.js'));
+    const chatStreamHandlersUri = webview.asWebviewUri(
+        vscode.Uri.joinPath(extensionUri, 'media', 'chatStreamHandlers.js')
+    );
+    const chatToolResultsUri = webview.asWebviewUri(
+        vscode.Uri.joinPath(extensionUri, 'media', 'chatToolResults.js')
+    );
     const chatViewUri = webview.asWebviewUri(vscode.Uri.joinPath(extensionUri, 'media', 'chatView.js'));
 
     const i18n = loadTranslations(extensionUri);
@@ -403,6 +409,8 @@ export function getHtmlForWebview(extensionUri: vscode.Uri, webview: vscode.Webv
     <script src="${chatMessagesUri}"></script>
     <script src="${connectionsViewUri}"></script>
     <script src="${mcpViewUri}"></script>
+    <script src="${chatStreamHandlersUri}"></script>
+    <script src="${chatToolResultsUri}"></script>
     <script src="${chatRouterUri}"></script>
     <script src="${chatViewUri}"></script>
 </body>

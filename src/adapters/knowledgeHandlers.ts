@@ -87,25 +87,42 @@ export async function runGraphify(ctx: KnowledgeContext): Promise<void> {
     const connectorUrl = getConnectorUrl();
 
     try {
-        // Wave 021: las exclusiones activas (store + files.exclude + search.exclude)
-        // gobiernan también el índice LTM: se envían al pipeline /project/map.
+        // Wave 021/026: las exclusiones activas (store + files.exclude +
+        // search.exclude) gobiernan el índice LTM. giskard-sys matchea por
+        // SEGMENTO literal (map.rs:458): patrones con globs (`*.log`,
+        // `**/x/**`) NO pueden aplicarse en el índice — se separan, no se
+        // envían y se avisa, en lugar de prometer exclusión imposible.
         const patterns = getExclusionPatterns();
+        const globRe = /[*?[\]{}]/;
+        const indexable = patterns.filter((p) => !globRe.test(p));
+        const notIndexable = patterns.filter((p) => globRe.test(p));
 
         view.webview.postMessage({
             type: 'streamToken',
             token: '\n\n🕸️ [Graphify LTM]: Indexando estructura del proyecto y construyendo grafo de conocimiento...'
         });
 
+        if (notIndexable.length > 0) {
+            const shown = notIndexable.slice(0, 5).join(', ') + (notIndexable.length > 5 ? ', …' : '');
+            view.webview.postMessage({
+                type: 'streamToken',
+                token:
+                    `\n⚠️ [Graphify LTM]: ${notIndexable.length} patrón(es) con globs NO aplican al índice del ` +
+                    `backend (matchea por segmento de ruta): ${shown}. Los pedidos con rutas sí respetan ` +
+                    `la lista completa de File Exclusions.\n`
+            });
+        }
+
         // Persistencia por proyecto (best-effort): futuros remaps de cualquier
-        // cliente honran las mismas exclusiones. Sin patrones no se persiste
+        // cliente honran el mismo set indexable. Sin patrones no se persiste
         // (no borra configuración guardada por otras vías).
-        if (projectName && patterns.length > 0) {
+        if (projectName && indexable.length > 0) {
             void fetchWithTimeout(
                 `${connectorUrl}/project/map/exclude`,
                 {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json', 'X-Client-Id': getClientId() },
-                    body: JSON.stringify({ project: projectName, exclude: patterns })
+                    body: JSON.stringify({ project: projectName, exclude: indexable })
                 },
                 10000
             ).catch(() => null);
@@ -116,7 +133,7 @@ export async function runGraphify(ctx: KnowledgeContext): Promise<void> {
             {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', 'X-Client-Id': getClientId() },
-                body: JSON.stringify({ path: targetPath, exclude: patterns })
+                body: JSON.stringify({ path: targetPath, exclude: indexable })
             },
             120000
         ).catch(() => null);

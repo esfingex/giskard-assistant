@@ -95,13 +95,14 @@ test('todo mensaje enviado por el webview está en el contrato WebviewToHost', (
 
 test('wave 1: streamAborted existe en el contrato y el webview lo maneja', () => {
     assert.ok(contractTypes.has('streamAborted'), 'streamAborted debe estar en HostToWebview');
-    const router = fs.readFileSync(path.join(root, 'media', 'chatRouter.js'), 'utf8');
+    // wave 026: el manejo de streaming vive en chatStreamHandlers.js
+    const streamHandler = fs.readFileSync(path.join(root, 'media', 'chatStreamHandlers.js'), 'utf8');
     assert.ok(
-        /case\s*'streamAborted'\s*:/.test(router),
-        'chatRouter.js debe cerrar el spinner al recibir streamAborted'
+        /case\s*'streamAborted'\s*:/.test(streamHandler),
+        'chatStreamHandlers.js debe cerrar el spinner al recibir streamAborted'
     );
     assert.ok(
-        /data-streaming/.test(router) && /persistChatHistory\(\)/.test(router),
+        /data-streaming/.test(streamHandler) && /persistChatHistory\(\)/.test(streamHandler),
         'streamAborted debe limpiar data-streaming y persistir el parcial'
     );
 });

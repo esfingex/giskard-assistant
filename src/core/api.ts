@@ -51,9 +51,20 @@ export function getExclusionPatterns(): string[] {
         try {
             const map = vscode.workspace
                 .getConfiguration(section)
-                .get<Record<string, boolean>>('exclude', {});
+                .get<Record<string, unknown>>('exclude', {});
             return Object.entries(map)
-                .filter(([, enabled]) => enabled === true)
+                .filter(([, enabled]) => {
+                    // Wave 026: los valores objeto de VS Code ({"when": "$(...)"})
+                    // también ocultan al usuario — se honran por su clave. El
+                    // `when` dinámico no se evalúa: la exclusión aplica
+                    // SIEMPRE (fail-safe, dirección hacia el agente).
+                    if (enabled === true) return true;
+                    return (
+                        typeof enabled === 'object' &&
+                        enabled !== null &&
+                        !Array.isArray(enabled)
+                    );
+                })
                 .map(([pattern]) => pattern);
         } catch {
             return [];

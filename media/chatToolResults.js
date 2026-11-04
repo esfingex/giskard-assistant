@@ -1,0 +1,175 @@
+/**
+ * Giskard Assistant VSCode Extension — Module: Resultados de tools del webview
+ * Copyright (C) 2025-2026 Giskard Project
+ *
+ * Wave 026: extraido de chatRouter.js (size gate). Pills + re-inyeccion
+ * de resultados/errores al modelo (queueToolFeedback, wave 016).
+ */
+
+/**
+ * Encola el resultado de una tool (éxito o error) para re-inyectarlo al
+ * modelo. Antes los errores solo pintaban un pill y cortaban el turno: el
+ * modelo nunca se enteraba del fallo y el chat quedaba pegado tras
+ * "Listando...". Ahora el error vuelve al loop para que pueda corregir.
+ */
+function queueToolFeedback(label, content) {
+    recordToolResult(label, content);
+    if (_readFileTimer) clearTimeout(_readFileTimer);
+    _readFileTimer = setTimeout(flushToolBatch, 600);
+}
+
+function handleToolResultMessage(message) {
+    switch (message.type) {
+        case 'toolReadFileResult':
+            if (message.error) {
+                appendActivityPill(
+                    '❌ Error reading <code>' +
+                        escapeHtml(message.path) +
+                        '</code>: ' +
+                        escapeHtml(message.error),
+                    '❌'
+                );
+                queueToolFeedback(
+                    'read_file ' + (message.path || ''),
+                    'ERROR leyendo el archivo: ' + message.error
+                );
+            } else {
+                vscode.postMessage({ type: 'openFile', relativePath: message.path });
+                appendActivityPill(
+                    'Read 1 file ➔ <code>' +
+                        escapeHtml(message.path) +
+                        '</code> (' +
+                        (message.content || '').length +
+                        ' chars)',
+                    '🔍'
+                );
+                recordToolResult(message.path, message.content);
+                if (_readFileTimer) clearTimeout(_readFileTimer);
+                _readFileTimer = setTimeout(flushToolBatch, 600);
+            }
+            break;
+
+        case 'toolListDirResult':
+            if (message.error) {
+                appendActivityPill(
+                    '❌ Error listando <code>' +
+                        escapeHtml(message.path) +
+                        '</code>: ' +
+                        escapeHtml(message.error),
+                    '❌'
+                );
+                queueToolFeedback(
+                    'list_dir ' + (message.path || '.'),
+                    'ERROR listando el directorio: ' + message.error
+                );
+            } else {
+                appendActivityPill(
+                    '📂 <code>' +
+                        escapeHtml(message.path) +
+                        '</code> — ' +
+                        (message.listing ? message.listing.split('\n').length : 0) +
+                        ' entradas',
+                    '📂'
+                );
+                recordToolResult(
+                    message.path + ' (listado)',
+                    message.listing || '(vacío)'
+                );
+                if (_readFileTimer) clearTimeout(_readFileTimer);
+                _readFileTimer = setTimeout(function () {
+                    flushToolBatch();
+                }, 600);
+            }
+            break;
+
+        case 'toolSearchResult':
+            if (message.error) {
+                appendActivityPill('❌ Error buscando: ' + escapeHtml(message.error), '❌');
+                queueToolFeedback(
+                    'search ' + (message.query || ''),
+                    'ERROR buscando: ' + message.error
+                );
+            } else {
+                var sFiles = Array.isArray(message.files) ? message.files : [];
+                appendActivityPill(
+                    '🔍 «' + escapeHtml(message.query) + '» → ' + sFiles.length + ' resultados',
+                    '🔍'
+                );
+                recordToolResult(
+                    'search:' + message.query,
+                    sFiles.length ? sFiles.join('\n') : '(sin resultados)'
+                );
+                if (_readFileTimer) clearTimeout(_readFileTimer);
+                _readFileTimer = setTimeout(function () {
+                    flushToolBatch();
+                }, 600);
+            }
+            break;
+
+        case 'toolGlobResult':
+            if (message.error) {
+                appendActivityPill('❌ Error en glob: ' + escapeHtml(message.error), '❌');
+                queueToolFeedback(
+                    'glob ' + (message.pattern || '**/*'),
+                    'ERROR en glob: ' + message.error
+                );
+            } else {
+                var gFiles = Array.isArray(message.files) ? message.files : [];
+                appendActivityPill(
+                    '🗂️ ' + escapeHtml(message.pattern || '**/*') + ' → ' + gFiles.length + ' archivos',
+                    '🗂️'
+                );
+                recordToolResult(
+                    'glob:' + (message.pattern || '**/*'),
+                    gFiles.length ? gFiles.join('\n') : '(sin resultados)'
+                );
+                if (_readFileTimer) clearTimeout(_readFileTimer);
+                _readFileTimer = setTimeout(function () {
+                    flushToolBatch();
+                }, 600);
+            }
+            break;
+
+        case 'toolWriteFileResult':
+            if (message.error) {
+                appendActivityPill(
+                    '❌ Error aplicando diff a <code>' +
+                        escapeHtml(message.path) +
+                        '</code>: ' +
+                        escapeHtml(message.error),
+                    '❌'
+                );
+                queueToolFeedback(
+                    'write_file ' + (message.path || ''),
+                    'ERROR aplicando cambios: ' + message.error
+                );
+            } else if (message.diffOpened) {
+                appendActivityPill(
+                    'Abierto cambio in-place para <code>' +
+                        escapeHtml(message.path) +
+                        '</code> — Acepta o rechaza en el editor.',
+                    '📝'
+                );
+            } else if (message.success) {
+                appendActivityPill('Cambios aplicados a <code>' + escapeHtml(message.path) + '</code>', '✅');
+            }
+            break;
+
+        case 'toolExecResult':
+            if (message.error) {
+                appendActivityPill('❌ Error ejecutando: ' + escapeHtml(message.error), '❌');
+                queueToolFeedback(
+                    'exec ' + (message.command || ''),
+                    'ERROR ejecutando comando: ' + message.error
+                );
+            } else {
+                appendActivityPill(
+                    'Ejecutó comando en terminal:<br><pre style="font-size:9px;margin:4px 0;max-height:120px;overflow:auto;">' +
+                        escapeHtml(message.output || '(sin salida)') +
+                        '</pre>',
+                    '⚡'
+                );
+            }
+            break;
+    }
+}

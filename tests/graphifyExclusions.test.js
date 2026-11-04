@@ -223,3 +223,31 @@ test('respuesta !ok del backend → aviso honesto', async () => {
     assert.ok(tokens.includes('No se pudo indexar'), 'fallo reportado como tal');
     assert.ok(!tokens.includes('persistente actualizado'), 'sin mensaje falso');
 });
+
+test('wave 026: los patrones con globs no se prometen al índice y se avisa (BCF id 16)', async () => {
+    basePatterns = ['node_modules', '*.log', 'logs/2023'];
+    filesExclude = null;
+    setupFetch();
+    const { view, messages } = makeView();
+
+    await runGraphify({ view });
+    await settle();
+
+    const mapCall = calls.find((c) => c.url.endsWith('/project/map'));
+    assert.ok(mapCall, 'el indexado ocurre');
+    const mapBody = JSON.parse(mapCall.init.body);
+    assert.deepEqual(
+        mapBody.exclude,
+        ['node_modules', 'logs/2023'],
+        'los globs no viajan al índice: el backend no puede honrarlos'
+    );
+
+    const persistCall = calls.find((c) => c.url.endsWith('/project/map/exclude'));
+    assert.ok(persistCall, 'se persiste el set indexable');
+    const persistBody = JSON.parse(persistCall.init.body);
+    assert.deepEqual(persistBody.exclude, ['node_modules', 'logs/2023']);
+
+    const tokens = messages.filter((m) => m.type === 'streamToken').map((m) => m.token).join('');
+    assert.ok(tokens.includes('*.log') && tokens.includes('NO aplican'), 'aviso honesto del patrón no aplicable');
+    assert.ok(tokens.includes('mapeado: 8 símbolos'), 'el indexado sigue OK');
+});

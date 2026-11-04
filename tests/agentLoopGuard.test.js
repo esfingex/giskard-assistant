@@ -173,16 +173,19 @@ test('resetTurnToolContext: un turno real arranca sin resultados acumulados', ()
 
 // ── Test 2: el dispatch tras streamComplete respeta hostManaged y el cap ────
 
-test('chatRouter: guard anti double-dispatch con hostManaged y presupuesto configurable', () => {
-    const routerSrc = fs.readFileSync(path.join(root, 'media', 'chatRouter.js'), 'utf8');
+test('chatRouter/chatStreamHandlers: guard anti double-dispatch con hostManaged y presupuesto configurable', () => {
+    // wave 026: el streamComplete (y su guard) vive en chatStreamHandlers.js
+    const streamSrc = fs.readFileSync(path.join(root, 'media', 'chatStreamHandlers.js'), 'utf8');
     assert.ok(
-        routerSrc.includes('!message.hostManaged'),
+        streamSrc.includes('!message.hostManaged'),
         'streamComplete debe ignorar tool calls ya ejecutadas por el host'
     );
     assert.ok(
-        routerSrc.includes('_toolCallDepth < _maxToolRounds'),
+        streamSrc.includes('_toolCallDepth < _maxToolRounds'),
         'dispatch webview-side debe respetar el presupuesto anti-loop por turno'
     );
+
+    const routerSrc = fs.readFileSync(path.join(root, 'media', 'chatRouter.js'), 'utf8');
     assert.ok(
         routerSrc.includes("case 'toolLoopLimits'"),
         'el webview debe aceptar toolLoopLimits del host'
