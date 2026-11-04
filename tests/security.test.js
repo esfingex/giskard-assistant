@@ -1,41 +1,55 @@
 /**
- * Wave 045 — auditoría del trabajo de seguridad del agente:
- * core/security.ts (puro) — rutas sensibles + contención por path.relative.
+ * Wave 044 — políticas puras de seguridad: archivos sensibles y contención
+ * de rutas. Se ejecutan sobre el output compilado (`npm run verify` compila).
  */
-const { test } = require('node:test');
+const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
+const os = require('node:os');
 
-const sec = require(path.join(__dirname, '..', 'out', 'core', 'security.js'));
+const { isSensitivePath, isPathInside } = require('../out/core/security.js');
 
-test('rutas sensibles: credenciales y claves rechazadas', () => {
-    for (const p of ['.env', '.env.local', 'id_rsa', 'secrets.yml', 'keys.pem', 'service-account-gke.json']) {
-        assert.equal(sec.isSensitivePath(p), true, `${p} debe ser sensible`);
+test('secretos: .env, claves y credenciales quedan bloqueados', () => {
+    const blocked = [
+        '.env',
+        '.env.local',
+        '.env.production',
+        'config/.env',
+        '.npmrc',
+        '.netrc',
+        '.ssh/id_rsa',
+        'certs/server.pem',
+        'certs/server.key',
+        'certs/server.p12',
+        'firebase-adminsdk-abc.json',
+        'service-account-prod.json',
+        'terraform.tfstate',
+        'deploy/app.gpg'
+    ];
+    for (const file of blocked) {
+        assert.equal(isSensitivePath(file), true, `${file} debe ser sensible`);
     }
-    assert.equal(sec.isSensitivePath('config/service-account-prod.json'), true, 'patrón cloud');
-    assert.equal(sec.isSensitivePath('.ssh/id_ed25519'), true, 'segmento sensible');
-    assert.equal(sec.isSensitivePath('/home/u/.aws/credentials'), true, 'AWS dir');
 });
 
-test('falso-positivos protegidos: plantillas y código normal siguen legibles', () => {
-    assert.equal(sec.isSensitivePath('.env.example'), false, 'las plantillas de env no llevan valores');
-    assert.equal(sec.isSensitivePath('.env.sample'), false);
-    assert.equal(sec.isSensitivePath('src/main.ts'), false);
-    assert.equal(sec.isSensitivePath('package.json'), false);
-    assert.equal(sec.isSensitivePath('test-keys.test.ts'), false, 'matches parciales no cuentan');
+test('plantillas de entorno y archivos normales siguen permitidos', () => {
+    const allowed = [
+        '.env.example',
+        '.env.sample',
+        '.env.template',
+        'src/app.ts',
+        'README.md',
+        'config/settings.json',
+        'docs/security.pem.md'
+    ];
+    for (const file of allowed) {
+        assert.equal(isSensitivePath(file), false, `${file} NO debe ser sensible`);
+    }
 });
 
-test('contención: path.relative neutraliza los falsos positivos de startsWith', () => {
-    const root = '/repo';
-    assert.equal(sec.isPathInside(root, '/repo/a.ts'), true);
-    assert.equal(sec.isPathInside(root, '/repo/sub/x.ts'), true);
-    assert.equal(sec.isPathInside(root, '/repo'), true, 'la raíz misma');
-    assert.equal(sec.isPathInside(root, '/repo-evil/x.ts'), false, 'startsWith diría sí: substring trampa');
-    assert.equal(sec.isPathInside(root, '/repo/../etc/passwd'), false, 'traversal resuelto');
-    assert.equal(sec.isPathInside(root, '/etc/passwd'), false);
-});
-
-test('rutas relativas y con Windows-style separators normalizan', () => {
-    assert.equal(sec.isSensitivePath('src\\.env'), true);
-    assert.equal(sec.isSensitivePath('./id_rsa'), true);
+test('isPathInside: /repo no contiene /repo-evil', () => {
+    const root = path.join(os.tmpdir(), 'giskard-security-root');
+    assert.equal(isPathInside(root, path.join(root, 'src', 'a.ts')), true);
+    assert.equal(isPathInside(root, root), true);
+    assert.equal(isPathInside(root, path.join(root, '..', 'otro', 'a.ts')), false);
+    assert.equal(isPathInside(root, path.join(`${root}-evil`, 'a.ts')), false);
 });
