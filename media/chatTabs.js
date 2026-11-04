@@ -101,25 +101,122 @@ function renderPopoverLists() {
             e.stopPropagation();
             const selected = el.getAttribute('data-model');
             if (selected) {
-                currentActiveModel = selected;
-                const curTab = _subTabs.find((t) => t.id === _activeTabId);
-                if (curTab) {
-                    curTab.model = selected;
+                // Wave 039: con historial aislado por modelo, cambiar de IA en
+                // una pestaña con conversación = contexto nuevo. Se avisa con
+                // opciones: cambiar aquí (limpia), pestaña nueva o cancelar.
+                const curTabCheck = _subTabs.find((t) => t.id === _activeTabId);
+                const tabHasThread =
+                    curTabCheck &&
+                    ((curTabCheck.rawText && curTabCheck.rawText.trim()) ||
+                        (curTabCheck.messagesHtml && curTabCheck.messagesHtml.trim()));
+                if (_isolateHistory && selected !== currentActiveModel && tabHasThread) {
+                    showModelSwitchCard(selected, function (decision) {
+                        if (decision === 'here') {
+                            applyModelSwitch(selected);
+                        } else if (decision === 'newtab') {
+                            vscode.postMessage({ type: 'createNewChatTab' });
+                            renderPopoverLists(); // snap back del picker
+                        } else {
+                            renderPopoverLists(); // cancelado: el picker vuelve
+                        }
+                    });
+                    if (modelPopoverCard) {
+                        modelPopoverCard.classList.remove('open');
+                    }
+                    return;
                 }
-                refreshModelProviderBadge(); // badge = proveedor del modelo elegido
-                if (activeModelName) {
-                    activeModelName.textContent = '🤖 ' + selected;
-                }
-                vscode.postMessage({ type: 'modelChanged', model: selected });
-                if (modelPopoverCard) {
-                    modelPopoverCard.classList.remove('open');
-                }
-                renderSubTabs();
-                renderPopoverLists();
-                updateTokenCounter();
+                applyModelSwitch(selected);
             }
         });
     });
+}
+
+/** Wave 039: aplica el cambio de modelo (antes inline en el click del picker). */
+function applyModelSwitch(selected) {
+    currentActiveModel = selected;
+    const curTab = _subTabs.find((t) => t.id === _activeTabId);
+    if (curTab) {
+        curTab.model = selected;
+    }
+    refreshModelProviderBadge(); // badge = proveedor del modelo elegido
+    if (activeModelName) {
+        activeModelName.textContent = '🤖 ' + selected;
+    }
+    vscode.postMessage({ type: 'modelChanged', model: selected });
+    if (modelPopoverCard) {
+        modelPopoverCard.classList.remove('open');
+    }
+    renderSubTabs();
+    renderPopoverLists();
+    updateTokenCounter();
+}
+
+/** Wave 039: tarjeta de decisión al cambiar de modelo con historial aislado. */
+function showModelSwitchCard(newModel, decide) {
+    const messagesDiv = document.getElementById('messages');
+    if (!messagesDiv) {
+        decide('here');
+        return;
+    }
+    const div = document.createElement('div');
+    div.className = 'msg bot system-tool-msg giskard-card';
+    div.innerHTML =
+        '<div class="giskard-card-title">Cambiar a <b>' +
+        escapeHtml(newModel) +
+        '</b></div>' +
+        '<div class="giskard-card-body">El historial está <b>aislado por modelo</b>: acá arranca un ' +
+        'contexto nuevo y la ventana se limpia. Si querés seguir la conversación con el modelo ' +
+        'anterior, mejor abrí una pestaña nueva.' +
+        '<div style="opacity:0.75;margin-top:4px;">⏱ La petición se descarta en 60 segundos si no respondes.</div></div>';
+
+    const finish = function (decision) {
+        div.remove();
+        decide(decision);
+    };
+    const actions = document.createElement('div');
+    actions.className = 'giskard-btn-row';
+    const btnHere = document.createElement('button');
+    btnHere.className = 'giskard-btn giskard-btn-primary';
+    btnHere.textContent = 'Cambiar aquí';
+    btnHere.onclick = function () {
+        // Limpiar la ventana visible: el hilo nuevo empieza vacío.
+        const curTab = _subTabs.find((t) => t.id === _activeTabId);
+        if (curTab) {
+            curTab.messagesHtml = '';
+            curTab.rawText = '';
+            curTab.isGenerating = false;
+        }
+        if (messagesDiv) messagesDiv.innerHTML = '';
+        currentBotMsgDiv = null;
+        currentBotRawText = '';
+        persistChatHistory();
+        appendSystemMessage(
+            '🧹 Contexto nuevo para <code>' + escapeHtml(newModel) + '</code> (historial aislado por modelo).',
+            '🧹'
+        );
+        finish('here');
+    };
+    const btnNewTab = document.createElement('button');
+    btnNewTab.className = 'giskard-btn giskard-btn-secondary';
+    btnNewTab.textContent = 'Pestaña nueva';
+    btnNewTab.onclick = function () {
+        finish('newtab');
+    };
+    const btnCancel = document.createElement('button');
+    btnCancel.className = 'giskard-btn giskard-btn-quiet';
+    btnCancel.textContent = 'Cancelar';
+    btnCancel.onclick = function () {
+        finish('cancel');
+    };
+    actions.appendChild(btnHere);
+    actions.appendChild(btnNewTab);
+    actions.appendChild(btnCancel);
+    div.appendChild(actions);
+    messagesDiv.appendChild(div);
+    messagesDiv.scrollTop = messagesDiv.scrollHeight;
+    setTimeout(function () {
+        if (div.parentNode) finish('cancel');
+    }, 60000);
 }
 
 function renderSubTabs() {

@@ -139,6 +139,14 @@ export function setWebviewMessageListener(webview: vscode.Webview, deps: ChatRou
                     await handleTestConnectionUrl(deps.adapterCtx(), data.url);
                     break;
                 case 'webviewReady':
+                    // Wave 039: el webview necesita saber el modo de historial
+                    // para avisar al cambiar de modelo (aislamiento wave 038).
+                    deps.getView()?.webview.postMessage({
+                        type: 'chatConfig',
+                        isolateHistoryByModel: vscode.workspace
+                            .getConfiguration('giskard-assistant')
+                            .get<boolean>('isolateHistoryByModel', false)
+                    });
                     await deps.refreshState();
                     break;
                 case 'createNewChatTab':

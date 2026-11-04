@@ -175,6 +175,12 @@ window.addEventListener('message', (event) => {
             _toolPermissionMode = message.mode === 'auto' ? 'auto' : 'ask';
             break;
 
+        case 'chatConfig':
+            // Wave 039: modo de historial — al cambiar de modelo con aislamiento
+            // activo se avisa que arranca un contexto nuevo (o pestaña nueva).
+            _isolateHistory = Boolean(message.isolateHistoryByModel);
+            break;
+
         case 'toolLoopLimits':
             // Presupuesto anti-bucle configurable (wave 022/023). El host lo
             // acota a [1, 50] rondas y fija los tokens según el modelo real.

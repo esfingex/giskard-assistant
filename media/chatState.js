@@ -32,6 +32,7 @@ let _enabledModelsCache = [];
 let _allModelsCache = [];
 let _modelProviderMap = {}; // modelo → tag de proveedor (badge del picker)
 let _toolPermissionMode = 'ask'; // permisos de tools: 'ask' (tarjeta) | 'auto'
+let _isolateHistory = false; // wave 038: historial aislado por (modelo, proveedor)
 
 function cleanModelName(m) {
     if (!m) return '';

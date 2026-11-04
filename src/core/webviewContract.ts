@@ -223,6 +223,12 @@ export interface ToolEditFileResultMessage {
     error?: string;
 }
 
+/** Wave 039: el host publica el modo de historial para las decisión de UI al cambiar de modelo. */
+export interface ChatConfigMessage {
+    type: 'chatConfig';
+    isolateHistoryByModel: boolean;
+}
+
 export interface ToolExecResultMessage {
     type: 'toolExecResult';
     id: number;
@@ -273,6 +279,7 @@ export type HostToWebviewMessage =
     | ClearMessagesMessage
     | SelectThemeMessage
     | ChatHistoryRestoredMessage
+    | ChatConfigMessage
     | ContextClearedMessage
     | ToolReadFileResultMessage
     | ToolListDirResultMessage

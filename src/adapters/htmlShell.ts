@@ -89,8 +89,10 @@ export function getHtmlForWebview(extensionUri: vscode.Uri, webview: vscode.Webv
         .code-lang-shell { color: var(--vscode-textLink-foreground); }
         .giskard-code-btn { font-size: 9px; padding: 2px 7px; }
         .giskard-path-input { font-size: 10px; padding: 2px 6px; width: 150px; background: var(--vscode-input-background); color: var(--vscode-input-foreground); border: 1px solid var(--vscode-input-border); border-radius: 2px; }
-        .apply-last-code-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--vscode-input-border); }
-        .apply-last-code-hint { font-size: 10px; font-family: var(--vscode-editor-font-family, monospace); padding: 1px 7px; border-radius: 3px; background: var(--vscode-badge-background, rgba(255,255,255,0.12)); color: var(--vscode-badge-foreground, inherit); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 280px; }
+        .apply-last-code-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--vscode-input-border); }        .apply-last-code-hint { font-size: 10px; font-family: var(--vscode-editor-font-family, monospace); padding: 1px 7px; border-radius: 3px; background: var(--vscode-badge-background, rgba(255,255,255,0.12)); color: var(--vscode-badge-foreground, inherit); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 280px; }
+        /* Wave 039: jump-to-bottom — flota sobre el composer, aparece al scrollear arriba. */
+        .jump-to-bottom { display: none; position: fixed; right: 18px; bottom: 120px; z-index: 30; width: 30px; height: 30px; border-radius: 15px; font-size: 14px; line-height: 1; padding: 0; justify-content: center; background: var(--vscode-button-background); color: var(--vscode-button-foreground); border: 1px solid var(--vscode-button-border, transparent); box-shadow: 0 2px 8px rgba(0,0,0,0.35); }
+        .jump-to-bottom.visible { display: inline-flex; align-items: center; }
         /* Wave 027: la capa de ACCIONES dentro de un mensaje del bot ancla su
            superficie a editor-background — nunca comparte variable con el
            fondo del mensaje (inactiveSelection ≈ secondaryBackground en
@@ -369,6 +371,9 @@ export function getHtmlForWebview(extensionUri: vscode.Uri, webview: vscode.Webv
         </div>
 
         <div class="messages" id="messages"></div>
+
+        <!-- Wave 039: jump-to-bottom (opencode-style) — visible al scrollear arriba -->
+        <button id="jump-to-bottom" class="jump-to-bottom" title="Ir al final de la conversación" type="button">↓</button>
 
         <div class="input-box">
             <div class="menu-dropdown" id="context-menu">

@@ -23,3 +23,11 @@ test('clear-ctx-btn existe en el HTML y está cableado al mensaje clearContext',
     assert.match(chatView, /clearCtxBtn\.addEventListener\('click'/);
     assert.match(chatView, /type:\s*'clearContext'/);
 });
+
+test('wave 039: jump-to-bottom existe y chatView.js lo cablea al scroll', () => {
+    assert.match(htmlShell, /id="jump-to-bottom"/, 'el botón flotante existe en el HTML');
+    assert.match(htmlShell, /\.jump-to-bottom\.visible/, 'estilo visible para el estado scrolleado');
+    assert.match(chatView, /getElementById\('jump-to-bottom'\)/, 'chatView lo busca');
+    assert.match(chatView, /addEventListener\('scroll'/, 'escucha el scroll de #messages');
+    assert.match(chatView, /top:\s*messagesEl\.scrollHeight/, 'el clic lleva al final');
+});

@@ -137,6 +137,21 @@ test('attachCodeBlockActions: bloque con ruta declara un único aplicar', () => 
     assert.doesNotMatch(btn.textContent, /🚀|último/i);
 });
 
+test('wave 039: prosa previa que menciona un archivo NO hace aplicable el bloque', () => {
+    // Era la causa del "Aplicar bloque — package.json" bajo un análisis puro:
+    // la heurística del elemento previo (previousElementSibling) regalaba la ruta.
+    const container = answerWith([
+        codeBlock('{\n  "name": "giskard-assistant",\n  "version": "4.8.0"\n}', 'language-json')
+    ]);
+    const proseBefore = makeNode('p');
+    proseBefore.innerText = 'El script vive en package.json y el bundling pesa ~12 MB.';
+    proseBefore.previousElementSibling = null;
+    container.children.unshift(proseBefore);
+
+    sandbox.attachCodeBlockActions(container);
+    assert.equal(hasApplyBar(container), false, 'sin ruta declarada en el bloque = sin aplicar');
+});
+
 test('attachCodeBlockActions: un comando shell no se propone como cambio de archivo', () => {
     const container = answerWith([
         codeBlock('npm test\nnpm run verify\ngit status', 'language-bash')

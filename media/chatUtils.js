@@ -73,18 +73,17 @@ function isLikelyFilePath(candidate) {
     return SOURCE_FILE_EXT_RE.test(candidate);
 }
 
-function extractFilePathFromCode(codeText, pre) {
+function extractFilePathFromCode(codeText) {
     if (!codeText) return null;
+    // Wave 039: SOLO una declaración explícita dentro del bloque (comentario
+    // de ruta en las primeras líneas). La heurística de "texto previo que
+    // menciona un archivo" hacía aplicables bloques de puros análisis
+    // (el botón 'Aplicar bloque' aparecía bajo un informe sin cambios).
     const lines = codeText.split('\n').slice(0, 4);
     for (const line of lines) {
         const match = line.match(
             /(?:\/\/|#|\/\*|<!--)\s*(?:file\s*:\s*|filepath\s*:\s*)?([a-zA-Z0-9_\-\.\/]+)/
         );
-        if (match && match[1] && isLikelyFilePath(match[1])) return match[1];
-    }
-    if (pre && pre.previousElementSibling) {
-        const text = pre.previousElementSibling.innerText || '';
-        const match = text.match(/([a-zA-Z0-9_\-\.\/]+\.[a-zA-Z0-9]+)/);
         if (match && match[1] && isLikelyFilePath(match[1])) return match[1];
     }
     return null;
@@ -170,7 +169,7 @@ function attachCodeBlockActions(container) {
         }
         pre.style.display = 'block';
 
-        const detectedPath = extractFilePathFromCode(codeText, pre);
+        const detectedPath = extractFilePathFromCode(codeText);
         const langClass = (codeEl ? codeEl.className : '').toLowerCase();
         const isShellCommand =
             /language-(bash|sh|zsh|shell|console|powershell|cmd)\b/.test(langClass) ||

@@ -271,3 +271,24 @@ window.addEventListener('keydown', function (e) {
         }
     }
 });
+
+// ── Wave 039: jump-to-bottom (opencode-style) ───────────────────────────────
+// Al scrollear lejos del final aparece el flotante "↓"; un clic te lleva al
+// último mensaje. Se oculta solo cuando estás al final.
+(function () {
+    const jumpBtn = document.getElementById('jump-to-bottom');
+    const messagesEl = document.getElementById('messages');
+    if (!jumpBtn || !messagesEl) return;
+
+    const refresh = function () {
+        const farFromBottom =
+            messagesEl.scrollHeight - messagesEl.scrollTop - messagesEl.clientHeight > 240;
+        jumpBtn.classList.toggle('visible', farFromBottom);
+    };
+    messagesEl.addEventListener('scroll', refresh, { passive: true });
+    jumpBtn.addEventListener('click', function () {
+        messagesEl.scrollTo({ top: messagesEl.scrollHeight, behavior: 'smooth' });
+        jumpBtn.classList.remove('visible');
+    });
+    refresh();
+})();
