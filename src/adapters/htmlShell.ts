@@ -60,6 +60,32 @@ export function getHtmlForWebview(extensionUri: vscode.Uri, webview: vscode.Webv
         .code-actions { display: flex; gap: 4px; position: absolute; top: 6px; right: 6px; opacity: 0; transition: opacity 0.15s; }
         .code-block-wrapper:hover .code-actions { opacity: 1; }
         .code-action-btn { font-size: 9px; padding: 2px 6px; background: var(--vscode-button-secondaryBackground, rgba(255,255,255,0.1)); color: var(--vscode-button-secondaryForeground, #fff); border: 1px solid var(--vscode-input-border); border-radius: 3px; cursor: pointer; font-weight: bold; }
+        /* Acciones del agente: botones sobrios, alineados con el tema de VS Code. */
+        .giskard-btn { display: inline-flex; align-items: center; justify-content: center; gap: 4px; font-family: var(--vscode-font-family); font-size: 11px; line-height: 1.4; padding: 4px 10px; border-radius: 2px; border: 1px solid transparent; cursor: pointer; white-space: nowrap; }
+        .giskard-btn:hover:not(:disabled) { background: var(--vscode-button-hoverBackground); }
+        .giskard-btn:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: 2px; }
+        .giskard-btn:disabled { opacity: 0.55; cursor: default; }
+        .giskard-btn-primary { background: var(--vscode-button-background); color: var(--vscode-button-foreground); border-color: var(--vscode-button-border, transparent); }
+        .giskard-btn-primary:hover:not(:disabled) { background: var(--vscode-button-hoverBackground); }
+        .giskard-btn-secondary { background: var(--vscode-button-secondaryBackground, transparent); color: var(--vscode-button-secondaryForeground, var(--vscode-foreground)); border-color: var(--vscode-input-border); }
+        .giskard-btn-secondary:hover:not(:disabled) { background: var(--vscode-button-secondaryHoverBackground, rgba(255,255,255,0.06)); }
+        .giskard-btn-quiet { background: transparent; color: var(--vscode-foreground); border-color: transparent; }
+        .giskard-btn-quiet:hover:not(:disabled) { background: var(--vscode-toolbar-hoverBackground, rgba(255,255,255,0.06)); }
+        .giskard-btn-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+        .giskard-card { border: 1px solid var(--vscode-input-border); border-left: 2px solid var(--vscode-focusBorder); background: var(--vscode-editor-inactiveSelectionBackground); border-radius: 3px; padding: 8px 10px; font-size: 11px; margin: 6px 0; }
+        .giskard-card-title { font-weight: 600; font-size: 11px; margin-bottom: 4px; color: var(--vscode-foreground); }
+        .giskard-card-body { opacity: 0.92; line-height: 1.5; }
+        .giskard-card pre { background: var(--vscode-editor-background); border: 1px solid var(--vscode-input-border); border-radius: 3px; padding: 6px 8px; margin: 6px 0; max-height: 200px; overflow: auto; white-space: pre-wrap; font-family: var(--vscode-editor-font-family, monospace); font-size: 10px; }
+        details.code-box { border: 1px solid var(--vscode-input-border); border-radius: 4px; margin: 8px 0; overflow: hidden; }
+        .code-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 8px; background: var(--vscode-editor-inactiveSelectionBackground); padding: 4px 8px; border-bottom: 1px solid var(--vscode-input-border); font-size: 10px; cursor: pointer; user-select: none; }
+        .code-toolbar-actions { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; }
+        .code-lang { color: var(--vscode-descriptionForeground); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .code-lang-shell { color: var(--vscode-textLink-foreground); }
+        .giskard-code-btn { font-size: 9px; padding: 2px 7px; }
+        .giskard-path-input { font-size: 10px; padding: 2px 6px; width: 150px; background: var(--vscode-input-background); color: var(--vscode-input-foreground); border: 1px solid var(--vscode-input-border); border-radius: 2px; }
+        .apply-last-code-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--vscode-input-border); }
+        .apply-last-code-hint { font-size: 10px; opacity: 0.6; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .msg-copy-btn { margin-top: 6px; font-size: 10px; }
         .file-link { color: #38bdf8; cursor: pointer; text-decoration: underline; font-family: monospace; font-size: 10px; }
         :root { --user-font-color: #f8fafc; --user-header-color: #ffffff; --user-header-border: rgba(255,255,255,0.15); --user-msg-bg: var(--vscode-button-background); --bot-msg-bg: var(--vscode-editor-inactiveSelectionBackground); --think-box-bg: rgba(0,0,0,0.25); }
         .answer-content { font-size: 11px; line-height: 1.6; word-break: break-word; margin-top: 4px; color: var(--user-font-color); }

@@ -192,15 +192,11 @@ function addMessageCopyButton(div, text) {
     if (!div || !text || !text.trim()) return;
     if (div.querySelector('.msg-copy-btn')) return;
     const btn = document.createElement('button');
-    btn.className = 'msg-copy-btn';
-    btn.textContent = '📋 Copiar';
+    btn.className = 'msg-copy-btn giskard-btn giskard-btn-quiet';
+    btn.textContent = 'Copiar';
     // El texto se guarda como atributo para que el botón siga funcionando
     // después de restaurar el historial (innerHTML no conserva `onclick`).
     btn.setAttribute('data-copy-text', text);
-    btn.style.cssText =
-        'display:inline-block;margin-top:6px;padding:3px 10px;font-size:10px;cursor:pointer;' +
-        'background:rgba(255,255,255,0.06);color:var(--vscode-descriptionForeground,#9ca3af);' +
-        'border:1px solid var(--vscode-input-border,#374151);border-radius:4px;user-select:none;';
     div.appendChild(btn);
 }
 
@@ -213,7 +209,7 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
         if (!payload) {
             const msg = btn.closest('.msg');
             const answer = msg ? msg.querySelector('.answer-content') : null;
-            payload = answer ? answer.innerText : msg ? msg.innerText.replace('📋 Copiar', '').trim() : '';
+            payload = answer ? answer.innerText : msg ? msg.innerText.replace('Copiar', '').trim() : '';
         }
         if (!payload) return;
         try {
@@ -235,32 +231,49 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
 function showPlanCard(planText, modelName, tabId) {
     if (!messagesDiv) return;
     const card = document.createElement('div');
-    card.className = 'msg bot system-tool-msg';
-    card.style.cssText = 'border-left:3px solid #a78bfa;padding:8px 10px;font-size:11px;margin:6px 0;';
+    card.className = 'msg bot system-tool-msg giskard-card';
     card.innerHTML =
-        '<div style="font-weight:bold;color:#a78bfa;">📋 Plan propuesto por la IA' +
-        (modelName ? ' (' + escapeHtml(modelName) + ')' : '') +
+        '<div class="giskard-card-title">Plan propuesto' +
+        (modelName ? ' · ' + escapeHtml(modelName) : '') +
         '</div>' +
-        '<pre style="white-space:pre-wrap;font-size:10px;max-height:200px;overflow:auto;margin:6px 0;">' +
+        '<pre>' +
         escapeHtml(planText) +
         '</pre>' +
-        '<div style="display:flex;gap:6px;margin-top:4px;">' +
-        '<button id="plan-approve-btn" style="background:#16a34a;color:#fff;border:none;padding:5px 12px;border-radius:4px;font-size:10px;cursor:pointer;font-weight:bold;">✅ Aprobar y ejecutar</button>' +
-        '<button id="plan-discard-btn" style="background:transparent;color:#f87171;border:1px solid #f87171;padding:5px 12px;border-radius:4px;font-size:10px;cursor:pointer;">❌ Descartar</button>' +
+        '<div class="giskard-btn-row">' +
+        '<button id="plan-approve-btn" class="giskard-btn giskard-btn-primary">Aprobar y ejecutar</button>' +
+        '<button id="plan-discard-btn" class="giskard-btn giskard-btn-secondary">Descartar</button>' +
         '</div>';
     messagesDiv.appendChild(card);
     messagesDiv.scrollTop = messagesDiv.scrollHeight;
 
     const approveBtn = card.querySelector('#plan-approve-btn');
     const discardBtn = card.querySelector('#plan-discard-btn');
+    let decided = false;
     if (approveBtn) {
         approveBtn.addEventListener('click', function () {
-            vscode.postMessage({ type: 'approvePlan', plan: planText, model: modelName, tabId: tabId });
+            if (decided) return;
+            decided = true;
+            approveBtn.disabled = true;
+            if (discardBtn) discardBtn.disabled = true;
+            approveBtn.textContent = 'Ejecutando…';
+            // Feedback inmediato + burbuja propia: el host inicia un stream
+            // nuevo y no debe reutilizar la respuesta que contenía el plan.
+            if (typeof beginPlanExecution === 'function') {
+                beginPlanExecution(modelName, tabId);
+            }
+            vscode.postMessage({
+                type: 'approvePlan',
+                plan: planText,
+                model: modelName,
+                tabId: tabId
+            });
             card.remove();
         });
     }
     if (discardBtn) {
         discardBtn.addEventListener('click', function () {
+            if (decided) return;
+            decided = true;
             card.remove();
         });
     }

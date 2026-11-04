@@ -133,13 +133,31 @@ function applySyntaxHighlighting(container) {
 
 function attachCodeBlockActions(container) {
     if (!container) return;
+    // El contenedor global no debe llevar la barra de "aplicar": cada
+    // respuesta del bot gestiona su propio bloque aplicable.
+    if (container.id === 'messages') {
+        container.querySelectorAll('.apply-last-code-bar').forEach(function (bar) {
+            bar.remove();
+        });
+        applySyntaxHighlighting(container);
+        container.querySelectorAll('.msg.bot').forEach(function (msg) {
+            attachCodeBlockActions(msg);
+        });
+        return;
+    }
     applySyntaxHighlighting(container);
+    const existingBar = container.querySelector('.apply-last-code-bar');
+    if (existingBar) existingBar.remove();
     const pres = container.querySelectorAll('pre');
-    let codeBlockCount = 0;
-    let lastCodeText = '';
-    let lastDetectedPath = null;
+    let lastApplicable = null;
 
     pres.forEach((pre) => {
+        // El razonamiento (<think>) suele incluir ejemplos de código: no son
+        // propuestas aplicables ni deben ofrecer "aplicar".
+        if (pre.closest && pre.closest('.think-content')) {
+            pre.style.display = 'block';
+            return;
+        }
         if (pre.parentNode && pre.parentNode.classList && pre.parentNode.classList.contains('code-box'))
             return;
 
@@ -153,23 +171,6 @@ function attachCodeBlockActions(container) {
         pre.style.display = 'block';
 
         const detectedPath = extractFilePathFromCode(codeText, pre);
-        const lineCount = codeText.trim().split('\n').length;
-
-        if (lineCount >= 3) {
-            codeBlockCount++;
-            lastCodeText = codeText;
-            lastDetectedPath = detectedPath;
-        }
-
-        const details = document.createElement('details');
-        details.className = 'code-box';
-        details.open = true;
-
-        const summary = document.createElement('summary');
-        summary.className = 'code-toolbar';
-        summary.style.cssText =
-            'display: flex; justify-content: space-between; align-items: center; background: rgba(0,0,0,0.35); padding: 4px 8px; border: 1px solid var(--vscode-input-border); border-bottom: none; border-top-left-radius: 6px; border-top-right-radius: 6px; font-size: 10px; cursor: pointer; user-select: none; opacity: 0.95;';
-
         const langClass = (codeEl ? codeEl.className : '').toLowerCase();
         const isShellCommand =
             /language-(bash|sh|zsh|shell|console|powershell|cmd)\b/.test(langClass) ||
@@ -178,25 +179,34 @@ function attachCodeBlockActions(container) {
                     codeText.trim()
                 ));
 
+        // Solo un bloque con ruta declarada es aplicable de forma directa:
+        // un análisis sin destino concreto no debe ofrecer "aplicar".
+        if (detectedPath && !isShellCommand) {
+            lastApplicable = { text: codeText, path: detectedPath };
+        }
+
+        const details = document.createElement('details');
+        details.className = 'code-box';
+        details.open = true;
+
+        const summary = document.createElement('summary');
+        summary.className = 'code-toolbar';
+
         const langLabel = document.createElement('span');
-        langLabel.style.color = isShellCommand ? '#f59e0b' : '#38bdf8';
-        langLabel.style.fontWeight = 'bold';
+        langLabel.className = isShellCommand ? 'code-lang code-lang-shell' : 'code-lang';
         langLabel.textContent = detectedPath
-            ? `▶ 📄 ${detectedPath}`
+            ? `▶ ${detectedPath}`
             : isShellCommand
-              ? '▶ ⚡ Shell Command'
-              : '▶ 💻 Code';
+              ? '▶ Shell'
+              : '▶ Código';
 
         const btnGroup = document.createElement('div');
-        btnGroup.style.display = 'flex';
-        btnGroup.style.gap = '6px';
-        btnGroup.style.alignItems = 'center';
+        btnGroup.className = 'code-toolbar-actions';
 
         const copyBtn = document.createElement('button');
-        copyBtn.textContent = '📋';
-        copyBtn.title = 'Copy code';
-        copyBtn.style.cssText =
-            'background: transparent; border: 1px solid var(--vscode-input-border); padding: 2px 5px; border-radius: 3px; font-size: 9px; cursor: pointer;';
+        copyBtn.className = 'giskard-btn giskard-btn-secondary giskard-code-btn';
+        copyBtn.textContent = 'Copiar';
+        copyBtn.title = 'Copiar código';
         copyBtn.onclick = (e) => {
             e.preventDefault();
             e.stopPropagation();
@@ -206,19 +216,18 @@ function attachCodeBlockActions(container) {
                 }
             } catch (err) {}
             vscode.postMessage({ type: 'copyToClipboard', text: codeText });
-            copyBtn.textContent = '✓ Copied';
+            copyBtn.textContent = 'Copiado';
             setTimeout(() => {
-                copyBtn.textContent = '📋';
+                copyBtn.textContent = 'Copiar';
             }, 1500);
         };
         btnGroup.appendChild(copyBtn);
 
         if (isShellCommand) {
             const runBtn = document.createElement('button');
-            runBtn.textContent = '⚡ Shell';
-            runBtn.title = 'Run in terminal';
-            runBtn.style.cssText =
-                'background: rgba(245,158,11,0.2); color: #f59e0b; border: 1px solid #f59e0b; padding: 2px 5px; border-radius: 3px; font-size: 9px; cursor: pointer; font-weight: bold;';
+            runBtn.className = 'giskard-btn giskard-btn-secondary giskard-code-btn';
+            runBtn.textContent = 'Ejecutar';
+            runBtn.title = 'Ejecutar en la terminal';
             runBtn.onclick = (e) => {
                 e.preventDefault();
                 e.stopPropagation();
@@ -233,12 +242,11 @@ function attachCodeBlockActions(container) {
             btnGroup.appendChild(runBtn);
         } else {
             const diffBtn = document.createElement('button');
-            diffBtn.textContent = '📝 Apply Change';
+            diffBtn.className = 'giskard-btn giskard-btn-primary giskard-code-btn';
+            diffBtn.textContent = 'Aplicar';
             diffBtn.title = detectedPath
-                ? `Open and apply changes to ${detectedPath}`
-                : 'Select file and apply changes';
-            diffBtn.style.cssText =
-                'background: #16a34a; color: #fff; border: none; padding: 3px 8px; border-radius: 3px; font-size: 9px; cursor: pointer; font-weight: bold; box-shadow: 0 0 6px rgba(22,163,74,0.5);';
+                ? `Abrir y aplicar cambios en ${detectedPath}`
+                : 'Elegir archivo y aplicar cambios';
             diffBtn.onclick = (e) => {
                 e.preventDefault();
                 e.stopPropagation();
@@ -248,12 +256,10 @@ function attachCodeBlockActions(container) {
                     const inp = document.createElement('input');
                     inp.type = 'text';
                     inp.placeholder = 'ruta/al/archivo.ts';
-                    inp.style.cssText =
-                        'font-size:9px;padding:2px 4px;border-radius:3px;border:1px solid #16a34a;background:#0f172a;color:#f8fafc;width:140px;';
+                    inp.className = 'giskard-path-input';
                     const okBtn = document.createElement('button');
-                    okBtn.textContent = '→';
-                    okBtn.style.cssText =
-                        'background:#16a34a;color:#fff;border:none;padding:2px 5px;border-radius:3px;font-size:9px;cursor:pointer;margin-left:3px;';
+                    okBtn.className = 'giskard-btn giskard-btn-primary giskard-code-btn';
+                    okBtn.textContent = 'Aplicar';
                     okBtn.onclick = (ev) => {
                         ev.preventDefault();
                         ev.stopPropagation();
@@ -279,10 +285,9 @@ function attachCodeBlockActions(container) {
 
         if (detectedPath) {
             const openBtn = document.createElement('button');
-            openBtn.textContent = '📄';
+            openBtn.className = 'giskard-btn giskard-btn-quiet giskard-code-btn';
+            openBtn.textContent = 'Abrir';
             openBtn.title = `Abrir ${detectedPath}`;
-            openBtn.style.cssText =
-                'background: transparent; border: 1px solid #38bdf8; color: #38bdf8; padding: 2px 5px; border-radius: 3px; font-size: 9px; cursor: pointer;';
             openBtn.onclick = (e) => {
                 e.preventDefault();
                 e.stopPropagation();
@@ -306,25 +311,25 @@ function attachCodeBlockActions(container) {
         details.appendChild(pre);
     });
 
-    if (codeBlockCount > 0) {
+    if (lastApplicable) {
         const applyBar = document.createElement('div');
-        applyBar.style.cssText = 'margin-top:6px;display:flex;gap:6px;align-items:center;flex-wrap:wrap;';
+        applyBar.className = 'apply-last-code-bar';
 
         const applyBtn = document.createElement('button');
-        applyBtn.textContent = '🚀 Aplicar último bloque de código';
-        applyBtn.style.cssText =
-            'background:#16a34a;color:#fff;border:none;padding:5px 12px;border-radius:4px;font-size:10px;cursor:pointer;font-weight:bold;box-shadow:0 0 8px rgba(22,163,74,0.6);flex-shrink:0;';
+        applyBtn.className = 'giskard-btn giskard-btn-secondary';
+        applyBtn.textContent = 'Aplicar bloque';
+        applyBtn.title = `Aplicar el último bloque de ${lastApplicable.path}`;
         applyBtn.onclick = () => {
             vscode.postMessage({
                 type: 'openDiff',
-                code: lastCodeText,
-                filePath: lastDetectedPath || undefined
+                code: lastApplicable.text,
+                filePath: lastApplicable.path
             });
         };
 
         const hint = document.createElement('span');
-        hint.style.cssText = 'opacity:0.5;font-size:9px;';
-        hint.textContent = lastDetectedPath ? `→ ${lastDetectedPath}` : '(selecciona archivo en el picker)';
+        hint.className = 'apply-last-code-hint';
+        hint.textContent = lastApplicable.path;
 
         applyBar.appendChild(applyBtn);
         applyBar.appendChild(hint);

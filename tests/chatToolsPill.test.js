@@ -61,3 +61,51 @@ test('dispatchToolCalls: list_dir no lanza y envía toolListDir al host', () => 
     assert.equal(posted[0].path, absolutePath);
     assert.equal(messagesDiv.children.length, 1, 'debe dejar la pill de actividad');
 });
+
+// ── Regresión: "Acción desconocida" al revisar el proyecto ──────────────────
+// El JSON dentro de [TOOL_CALL] lo veían el parser de tags y el de JSON suelto:
+// se despachaba dos veces, la primera sin `action` y caía en el default.
+
+test('parseToolCalls: forma tool/args dentro de tag se normaliza una sola vez', () => {
+    const text =
+        'Revisando [TOOL_CALL] {"tool":"list_dir","args":{"path":"src"}} [/END_TOOL] ahora.';
+    const { cleanText, toolCalls } = sandbox.parseToolCalls(text);
+    assert.equal(toolCalls.length, 1, 'no debe duplicarse el mismo tool call');
+    assert.equal(toolCalls[0].action, 'list_dir');
+    assert.equal(toolCalls[0].path, 'src');
+    assert.ok(!cleanText.includes('[TOOL_CALL]'));
+    assert.ok(cleanText.includes('Revisando'));
+});
+
+test('parseToolCalls: deduplica aunque el tag y el JSON suelto usen forma distinta', () => {
+    const text =
+        '[TOOL_CALL] {"tool":"read_file","args":{"path":"src/a.ts"}} [/END_TOOL]\n' +
+        '{"action":"read_file","path":"src/a.ts"}';
+    const { toolCalls } = sandbox.parseToolCalls(text);
+    assert.equal(toolCalls.length, 1);
+    assert.equal(toolCalls[0].action, 'read_file');
+    assert.equal(toolCalls[0].path, 'src/a.ts');
+});
+
+test('dispatchToolCalls: acepta alias ls y forma tool/args', () => {
+    messagesDiv.children.length = 0;
+    posted.length = 0;
+    const absolutePath = path.join(path.sep, 'repo', 'demo');
+    assert.doesNotThrow(() => {
+        sandbox.dispatchToolCalls([{ tool: 'ls', args: { path: absolutePath } }]);
+    });
+    assert.equal(posted.length, 1);
+    assert.equal(posted[0].type, 'toolListDir');
+    assert.equal(posted[0].path, absolutePath);
+});
+
+test('dispatchToolCalls: read_file con args anidado llega al host con la ruta', () => {
+    messagesDiv.children.length = 0;
+    posted.length = 0;
+    assert.doesNotThrow(() => {
+        sandbox.dispatchToolCalls([{ action: 'read_file', args: { path: 'src/a.ts' } }]);
+    });
+    assert.equal(posted.length, 1);
+    assert.equal(posted[0].type, 'toolReadFile');
+    assert.equal(posted[0].path, 'src/a.ts');
+});

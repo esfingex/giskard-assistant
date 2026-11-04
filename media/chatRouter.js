@@ -52,7 +52,13 @@ window.addEventListener('message', (event) => {
                     : `<span style="opacity:0.65;font-size:11px;font-style:italic;">${_icon2} Conexión establecida — Generando respuesta…</span>`;
 
             if (targetTabId === _activeTabId) {
-                const targetDiv = getActiveBotMsgDiv(targetTabId);
+                let targetDiv =
+                    typeof getStreamingBotMsgDiv === 'function'
+                        ? getStreamingBotMsgDiv(targetTabId)
+                        : getActiveBotMsgDiv(targetTabId);
+                if (!targetDiv && typeof ensureStreamingBotMsgDiv === 'function') {
+                    targetDiv = ensureStreamingBotMsgDiv(statusHtml, targetTabId);
+                }
                 if (targetDiv) targetDiv.innerHTML = statusHtml;
             } else {
                 const targetTab = _subTabs.find((t) => t.id === targetTabId);
@@ -107,7 +113,13 @@ window.addEventListener('message', (event) => {
             }
 
             if (targetTabId === _activeTabId) {
-                const targetTokenDiv = getActiveBotMsgDiv(targetTabId);
+                let targetTokenDiv =
+                    typeof getStreamingBotMsgDiv === 'function'
+                        ? getStreamingBotMsgDiv(targetTabId)
+                        : getActiveBotMsgDiv(targetTabId);
+                if (!targetTokenDiv && typeof ensureStreamingBotMsgDiv === 'function') {
+                    targetTokenDiv = ensureStreamingBotMsgDiv('Pensando…', targetTabId);
+                }
                 const isNearBottom = messagesDiv
                     ? messagesDiv.scrollHeight - messagesDiv.scrollTop - messagesDiv.clientHeight < 60
                     : false;

@@ -18,22 +18,20 @@ function showToolApprovalCard(title, detail, onApprove, onDeny) {
         return;
     }
     const div = document.createElement('div');
-    div.className = 'msg bot system-tool-msg';
-    div.style.cssText = 'opacity:0.95;border-left:3px solid #fbbf24;padding-left:8px;font-size:10px;';
+    div.className = 'msg bot system-tool-msg giskard-card';
     div.innerHTML =
-        '<span style="color:#fbbf24;font-weight:bold;">🛡️ Aprobacion requerida</span><br><b>' +
+        '<div class="giskard-card-title">Aprobación requerida</div>' +
+        '<div class="giskard-card-body"><b>' +
         title +
         '</b><br>' +
         detail +
-        '<br>';
+        '</div>';
     const btnApprove = document.createElement('button');
+    btnApprove.className = 'giskard-btn giskard-btn-primary';
     btnApprove.textContent = 'Aprobar';
-    btnApprove.style.cssText =
-        'margin:6px 6px 0 0;padding:4px 10px;cursor:pointer;background:#34d399;color:#111;border:none;border-radius:3px;font-weight:bold;';
     const btnDeny = document.createElement('button');
+    btnDeny.className = 'giskard-btn giskard-btn-secondary';
     btnDeny.textContent = 'Descartar';
-    btnDeny.style.cssText =
-        'margin:6px 0 0 0;padding:4px 10px;cursor:pointer;background:#f87171;color:#111;border:none;border-radius:3px;font-weight:bold;';
     let decided = false;
     const finish = (approve) => {
         if (decided) return;
@@ -48,14 +46,93 @@ function showToolApprovalCard(title, detail, onApprove, onDeny) {
     };
     btnApprove.onclick = () => finish(true);
     btnDeny.onclick = () => finish(false);
-    div.appendChild(btnApprove);
-    div.appendChild(btnDeny);
+    const actions = document.createElement('div');
+    actions.className = 'giskard-btn-row';
+    actions.appendChild(btnApprove);
+    actions.appendChild(btnDeny);
+    div.appendChild(actions);
     messagesDiv.appendChild(div);
     messagesDiv.scrollTop = messagesDiv.scrollHeight;
     _pendingApproval = true;
     setTimeout(() => {
         if (!decided) finish(false);
     }, 60000);
+}
+
+/**
+ * Normaliza las dos formas que emiten los modelos y que el parser acepta:
+ *   { "action": "read_file", "path": "src/a.ts" }
+ *   { "tool": "read_file", "args": { "path": "src/a.ts" } }
+ * Tambien tolera args como string (path) y args-array en exec.
+ */
+function normalizeToolCall(call) {
+    if (!call || typeof call !== 'object') return { action: '' };
+    var rawArgs = call.args;
+    var args =
+        rawArgs && typeof rawArgs === 'object' && !Array.isArray(rawArgs) ? rawArgs : call;
+    var action = call.action || call.tool || args.action || args.tool || '';
+    return {
+        action: String(action).trim(),
+        path:
+            call.path ||
+            args.path ||
+            (typeof rawArgs === 'string' ? rawArgs : undefined),
+        query: call.query || args.query,
+        pattern: call.pattern || args.pattern,
+        command: call.command || args.command,
+        args: Array.isArray(rawArgs)
+            ? rawArgs
+            : Array.isArray(args.args)
+              ? args.args
+              : undefined,
+        content: call.content || args.content
+    };
+}
+
+/** Clave de dedupe entre el parser de tags y el de JSON suelto. */
+function toolCallKey(call) {
+    return [
+        call.action || '',
+        call.path || '',
+        call.query || '',
+        call.pattern || '',
+        call.command || '',
+        Array.isArray(call.args) ? call.args.join(' ') : '',
+        call.content || ''
+    ].join('\u0000');
+}
+
+/** Alias conservadores: solo lectura y exec (que sigue pasando por aprobacion). */
+var TOOL_ACTION_ALIASES = {
+    read: 'read_file',
+    readfile: 'read_file',
+    read_file: 'read_file',
+    cat: 'read_file',
+    list: 'list_dir',
+    ls: 'list_dir',
+    listdir: 'list_dir',
+    list_dir: 'list_dir',
+    list_files: 'list_dir',
+    list_directory: 'list_dir',
+    search: 'search',
+    grep: 'search',
+    search_files: 'search',
+    glob: 'glob',
+    find_files: 'glob',
+    exec: 'exec',
+    execute: 'exec',
+    run: 'exec',
+    run_command: 'exec',
+    shell: 'exec',
+    bash: 'exec',
+    write_file: 'write_file'
+};
+
+function canonicalToolAction(action) {
+    var key = String(action || '')
+        .trim()
+        .toLowerCase();
+    return TOOL_ACTION_ALIASES[key] || key;
 }
 
 function parseToolCalls(text) {
@@ -72,8 +149,8 @@ function parseToolCalls(text) {
         while ((match = re.exec(text)) !== null) {
             removedRanges.push([match.index, match.index + match[0].length]);
             try {
-                const call = JSON.parse(match[1].trim());
-                toolCalls.push(call);
+                const call = normalizeToolCall(JSON.parse(match[1].trim()));
+                if (call.action) toolCalls.push(call);
             } catch (e) {}
         }
     }
@@ -101,31 +178,12 @@ function parseToolCalls(text) {
             try {
                 const obj = JSON.parse(candidateStr);
                 if (obj && typeof obj === 'object' && (obj.tool || obj.action)) {
-                    const action = obj.tool || obj.action;
-                    const args = obj.args || obj;
-                    const pathStr = args.path || obj.path;
-                    const queryStr = args.query || obj.query;
-                    const patternStr = args.pattern || obj.pattern;
-                    const cmdStr = args.command || obj.command;
-                    const content = args.content || obj.content;
+                    const call = normalizeToolCall(obj);
                     if (
-                        action &&
-                        (pathStr || queryStr || patternStr || cmdStr) &&
-                        !toolCalls.some(
-                            (t) =>
-                                t.action === action &&
-                                (t.path === pathStr || t.query === queryStr || t.pattern === patternStr)
-                        )
+                        call.action &&
+                        (call.path || call.query || call.pattern || call.command)
                     ) {
-                        toolCalls.push({
-                            action: action,
-                            path: pathStr,
-                            query: queryStr,
-                            pattern: patternStr,
-                            command: cmdStr,
-                            args: Array.isArray(args.args) ? args.args : undefined,
-                            content: content
-                        });
+                        toolCalls.push(call);
                         removedRanges.push([idx, endIdx + 1]);
                     }
                 }
@@ -155,7 +213,19 @@ function parseToolCalls(text) {
         .replace(/[ \t]+\n/g, '\n')
         .replace(/\n{3,}/g, '\n\n')
         .trim();
-    return { cleanText, toolCalls };
+    // Dedupe final: el JSON dentro de un tag lo ven ambos parsers; sin esto la
+    // misma tool se despachaba dos veces (la primera como "accion desconocida").
+    const seen = {};
+    const uniqueCalls = [];
+    for (const call of toolCalls) {
+        const normalized = normalizeToolCall(call);
+        if (!normalized.action) continue;
+        const key = toolCallKey(normalized);
+        if (seen[key]) continue;
+        seen[key] = true;
+        uniqueCalls.push(normalized);
+    }
+    return { cleanText, toolCalls: uniqueCalls };
 }
 
 function appendSystemMessage(html, icon) {
@@ -191,9 +261,11 @@ function appendActivityPill(html, icon) {
 }
 
 function dispatchToolCalls(toolCalls) {
-    for (const call of toolCalls) {
+    for (const rawCall of toolCalls) {
+        const call = normalizeToolCall(rawCall);
+        const action = canonicalToolAction(call.action);
         const args = call.args || call;
-        switch (call.action) {
+        switch (action) {
             case 'read_file':
                 appendActivityPill('Leyendo <code>' + escapeHtml(call.path) + '</code>...', '📖');
                 vscode.postMessage({ type: 'toolReadFile', path: call.path, id: Date.now() });
@@ -308,7 +380,9 @@ function dispatchToolCalls(toolCalls) {
             }
             default:
                 appendSystemMessage(
-                    '⚠️ Acción desconocida: <code>' + escapeHtml(call.action) + '</code>',
+                    '⚠️ Acción de tool no soportada: <code>' +
+                        escapeHtml(action || 'sin acción') +
+                        '</code>',
                     '⚠️'
                 );
         }

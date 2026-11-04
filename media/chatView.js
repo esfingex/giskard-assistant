@@ -96,6 +96,65 @@ function setGenerationState(isGenerating) {
     if (stopBtn) stopBtn.style.display = isGenerating ? 'inline-block' : 'none';
 }
 
+/** Crea la burbuja del bot que recibirá un stream nuevo. */
+function createBotBubble(text, tabId) {
+    const bMsg = document.createElement('div');
+    bMsg.className = 'msg bot';
+    bMsg.setAttribute('data-streaming', 'true');
+    if (tabId) bMsg.setAttribute('data-tab-id', tabId);
+    bMsg.textContent = text || 'Pensando…';
+    messagesDiv.appendChild(bMsg);
+    currentBotMsgDiv = bMsg;
+    currentBotRawText = '';
+    if (messagesDiv) messagesDiv.scrollTop = messagesDiv.scrollHeight;
+    return bMsg;
+}
+
+/** Solo la burbuja que está recibiendo tokens, nunca la última respuesta vieja. */
+function getStreamingBotMsgDiv(tabId) {
+    const targetTabId = tabId || _activeTabId;
+    if (targetTabId !== _activeTabId) return null;
+    if (
+        currentBotMsgDiv &&
+        document.body.contains(currentBotMsgDiv) &&
+        currentBotMsgDiv.getAttribute('data-streaming') === 'true'
+    ) {
+        return currentBotMsgDiv;
+    }
+    return messagesDiv ? messagesDiv.querySelector('.msg.bot[data-streaming="true"]') : null;
+}
+
+/** Stream iniciado por el host (p. ej. aprobar un plan) sin burbuja previa. */
+function ensureStreamingBotMsgDiv(placeholder, tabId) {
+    const existing = getStreamingBotMsgDiv(tabId);
+    if (existing) return existing;
+    const targetTabId = tabId || _activeTabId;
+    const targetTab = _subTabs.find((t) => t.id === targetTabId);
+    if (targetTab) targetTab.isGenerating = true;
+    if (targetTabId !== _activeTabId || !messagesDiv) return null;
+    const bubble = createBotBubble(placeholder || 'Pensando…', targetTabId);
+    setGenerationState(true);
+    return bubble;
+}
+
+/**
+ * El usuario aprobó un plan: la ejecución es una generación nueva. Sin esto
+ * el host reutilizaba la respuesta anterior (que contenía el plan) y el
+ * webview parecía no reaccionar al botón.
+ */
+function beginPlanExecution(modelName, tabId) {
+    const targetTabId = tabId || _activeTabId;
+    const targetTab = _subTabs.find((t) => t.id === targetTabId);
+    if (targetTab) {
+        targetTab.isGenerating = true;
+        targetTab.rawText = '';
+        if (modelName) targetTab.model = modelName;
+    }
+    if (targetTabId !== _activeTabId || !messagesDiv) return;
+    createBotBubble('Ejecutando plan…', targetTabId);
+    setGenerationState(true);
+}
+
 if (stopBtn) {
     stopBtn.addEventListener('click', () => {
         vscode.postMessage({ type: 'stopGeneration' });
@@ -163,18 +222,10 @@ function send(isAutoFollowUp) {
         curTab.rawText = '';
     }
 
-    const bMsg = document.createElement('div');
-    bMsg.className = 'msg bot';
-    bMsg.setAttribute('data-streaming', 'true');
-    bMsg.setAttribute('data-tab-id', activeTabId);
-    bMsg.textContent = 'Pensando...';
-    messagesDiv.appendChild(bMsg);
-    currentBotMsgDiv = bMsg;
-    currentBotRawText = '';
+    createBotBubble('Pensando...', activeTabId);
     currentActiveModel = currentActiveModel || _enabledModelsCache[0] || '';
     refreshModelProviderBadge(); // wave 014: badge = proveedor del modelo que envía
 
-    if (messagesDiv) messagesDiv.scrollTop = messagesDiv.scrollHeight;
     updateTokenCounter();
 
     vscode.postMessage({
