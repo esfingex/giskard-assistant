@@ -82,7 +82,9 @@ export async function loadProjectRules(): Promise<string> {
     const folders = vscode.workspace.workspaceFolders;
     if (!folders || folders.length === 0) return '';
     const root = folders[0].uri;
-    const names = ['AGENTS.md', 'CLAUDE.md', '.cursorrules', 'README.md'];
+    // Wave 040: .giskard/instructions.md = instrucciones PERSONALIZADAS del
+    // operador (conducta/formato a medida) — se inyectan junto a las reglas.
+    const names = ['AGENTS.md', 'CLAUDE.md', '.cursorrules', 'README.md', '.giskard/instructions.md'];
     const patterns = getExclusionPatterns();
     const parts: string[] = [];
     for (const n of names) {

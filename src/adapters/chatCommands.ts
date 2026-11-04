@@ -22,6 +22,41 @@ export function registerChatCommands(ctx: ChatCommandsContext): vscode.Disposabl
     const { context, store, provider } = ctx;
 
     return [
+        // Wave 040:(instrucciones personalizadas del asistente) — el archivo
+        // .giskard/instructions.md es la "ventana" de configuración de
+        // conducta/formato; se crea con plantilla si no existe y se abre.
+        vscode.commands.registerCommand('giskard-assistant.editAssistantInstructions', async () => {
+            const folders = vscode.workspace.workspaceFolders;
+            if (!folders || folders.length === 0) {
+                vscode.window.showWarningMessage('Abre un workspace para editar las instrucciones del asistente.');
+                return;
+            }
+            const fileUri = vscode.Uri.joinPath(folders[0].uri, '.giskard', 'instructions.md');
+            try {
+                await vscode.workspace.fs.stat(fileUri);
+            } catch {
+                const TEMPLATE = [
+                    '# Instrucciones personalizadas del asistente',
+                    '',
+                    '> Wave 040 — este archivo se inyecta en el prompt de entrada del chat',
+                    '> (junto a AGENTS.md/reglas del proyecto). Escribí aquí CÓMO querés',
+                    '> que se comporte la IA: idioma, tono, formato, lengajes, qué evitar,',
+                    '> reglas fijas del proyecto, etc.',
+                    '',
+                    '## Conducta',
+                    '- Respondé en español rioplatense, técnico y conciso.',
+                    '- Para análisis largos: tablas y secciones cortas, máximo 200 líneas.',
+                    '',
+                    '## Proyecto',
+                    '- No modifiques archivos fuera de src/ y media/ sin pedirme.',
+                    '- Antes de proponer un cambio, leé el archivo destino.'
+                ].join('\n\n');
+                await vscode.workspace.fs.createDirectory(vscode.Uri.joinPath(folders[0].uri, '.giskard'));
+                await vscode.workspace.fs.writeFile(fileUri, Buffer.from(TEMPLATE, 'utf8'));
+            }
+            const doc = await vscode.workspace.openTextDocument(fileUri);
+            await vscode.window.showTextDocument(doc, { preview: false });
+        }),
         // Fase 3c: Revert last AI edit (one-click undo of applied changes)
         vscode.commands.registerCommand('giskard-assistant.revertLastAiChange', () => {
             if (!revertLastAiEdit()) {

@@ -101,6 +101,11 @@
         "category": "Giskard"
       },
       {
+        "command": "giskard-assistant.editAssistantInstructions",
+        "title": "Giskard: Instrucciones del asistente (abrir/editar .giskard/instructions.md)",
+        "category": "Giskard"
+      },
+      {
         "command": "giskard-assistant.toggleConnectionActive",
         "title": "Enable / Disable AI Connection",
         "icon": "$(sync)"

@@ -47,3 +47,12 @@ test('el header conserva el contrato de herramientas (incluye edit_file, wave 03
     }
     assert.match(header, /BYTE-FOR-BYTE/, 'semántica byte-exacto de edit_file documentada');
 });
+
+test('wave 040: .giskard/instructions.md se inyecta con las reglas del proyecto', () => {
+    const fsSync = require('node:fs');
+    const loopSrc = fsSync.readFileSync(
+        path.join(__dirname, '..', 'src', 'adapters', 'agentLoop.ts'),
+        'utf8'
+    );
+    assert.match(loopSrc, /\.giskard\/instructions\.md/, 'la ventana de instrucciones entra por loadProjectRules');
+});
