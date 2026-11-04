@@ -159,6 +159,11 @@ function flushToolBatch() {
         }
         _toolReinjectCount++;
         var built = buildToolFollowUp();
+        // Wave 042: snapshot del batch ANTES de descartarlo — si el proveedor
+        // tira la conexión sobre este auto-follow-up, el resultado de la tool
+        // (p. ej. la edición aprobada) no se pierde y se re-encola.
+        _pendingFollowUpBatch = _readFilesBatch.slice();
+        _followUpRetried = false;
         _readFilesBatch = [];
         if ((built.omitted > 0 || built.truncated > 0) && !_toolBudgetNoticed) {
             _toolBudgetNoticed = true;

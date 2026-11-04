@@ -92,6 +92,10 @@ function handleStreamControlMessage(message) {
             const targetTabId = message.tabId || _activeTabId;
             const targetTab = _subTabs.find((t) => t.id === targetTabId);
             if (targetTab) targetTab.isGenerating = false;
+            // Wave 042: el follow-up salió bien — no queda nada pendiente y
+            // los labels fallidos se rehabilitan (el proveedor respondió).
+            _pendingFollowUpBatch = null;
+            _failedFollowUpLabels = new Set();
 
             var rawFull = targetTab ? targetTab.rawText || '' : currentBotRawText;
             // Wave 015: dispatch e historial se deciden SOLO por la respuesta
@@ -182,6 +186,19 @@ function handleStreamControlMessage(message) {
             const targetTab = _subTabs.find((t) => t.id === targetTabId);
             if (targetTab) targetTab.isGenerating = false;
 
+            // Wave 042: abortar es decisión del usuario — el resultado
+            // pendiente de la tool vuelve a la cola SIN reintento automático.
+            if (_pendingFollowUpBatch && _pendingFollowUpBatch.length > 0) {
+                for (const item of _pendingFollowUpBatch) {
+                    recordToolResult(item.path || item.label, item.content);
+                }
+                _pendingFollowUpBatch = null;
+                appendSystemMessage(
+                    '🛑 Generación detenida: el resultado de la tool quedó en cola — enviá un mensaje para informarlo al modelo.',
+                    '🛑'
+                );
+            }
+
             var rawPartial = targetTab ? targetTab.rawText || '' : currentBotRawText;
             var partialText = rawPartial.trim()
                 ? rawPartial
@@ -269,6 +286,43 @@ function handleStreamControlMessage(message) {
                     botDiv.removeAttribute('data-streaming');
                     updateBotMessageDisplay(botDiv, formattedErr, message.model || targetTab.model, false, false);
                     targetTab.messagesHtml = tempContainer.innerHTML;
+                }
+            }
+
+            // Wave 042: si este error mató el auto-follow-up que iba a
+            // informar el resultado de una tool aprobada, el resultado NO se
+            // pierde: se re-encola y se re-intenta UNA sola vez por label
+            // (el flag por-flush se resetea en cada envío: sin él el ciclo
+            // aprobar→error→retry→error sería infinito — el loop del operador).
+            if (_pendingFollowUpBatch && _pendingFollowUpBatch.length > 0) {
+                for (const item of _pendingFollowUpBatch) {
+                    recordToolResult(item.path || item.label, item.content);
+                }
+                const labels = _pendingFollowUpBatch.map((i) => i.path || i.label || '');
+                const novel = labels.filter((l) => !_failedFollowUpLabels.has(l));
+                const pendingCount = _pendingFollowUpBatch.length;
+                _pendingFollowUpBatch = null;
+                if (!_followUpRetried && novel.length > 0) {
+                    _followUpRetried = true;
+                    novel.forEach((l) => _failedFollowUpLabels.add(l));
+                    appendSystemMessage(
+                        '⚠️ El proveedor cortó la conexión antes de que el modelo pudiera leer el resultado de la tool (' +
+                            pendingCount +
+                            ' pendiente(s)). Reintento automático en 2.5s (1 intento).',
+                        '🔌'
+                    );
+                    setTimeout(function () {
+                        // Sin flag inventada: el reintento solo corre si aún
+                        // hay resultado en cola (el usuario no lo consumió).
+                        if (_readFilesBatch.length > 0) flushToolBatch();
+                    }, 2500);
+                } else {
+                    appendSystemMessage(
+                        '⚠️ Proveedor inestable tras la aprobación: el resultado de la tool (' +
+                            pendingCount +
+                            ') queda en cola para tu próximo envío (sin más reintentos automáticos).',
+                        '🔌'
+                    );
                 }
             }
             break;

@@ -128,6 +128,14 @@ let currentActiveModel = '';
 let selectedContextType = 'none';
 let _readFilesBatch = [];
 let _readFileTimer = null;
+// Wave 042: resiliencia del follow-up post-aprobación — si el proveedor
+// corta la conexión sobre el auto-envío que debería informar el resultado
+// de la tool, el resultado NO se pierde: se re-encola y se re-intenta UNA
+// vez (a partir de ahí queda pendiente para el próximo envío manual).
+let _pendingFollowUpBatch = null;
+let _followUpRetried = false;
+/** Wave 042: labels de tools cuyo follow-up ya falló una vez — NO se re-autointentan (anti-loop real). */
+let _failedFollowUpLabels = new Set();
 let _toolReinjectCount = 0; // anti-loop (wave 013): rondas automáticas consumidas en el turno del usuario
 let _maxToolRounds = 24; // fusible anti-bucle (wave 023): configurable vía giskard-assistant.maxToolRounds
 let _toolContextTokens = 16000; // presupuesto real por tokens (wave 023): lo fija el host según el modelo
