@@ -56,14 +56,17 @@ export async function isUriInsideWorkspace(uri: vscode.Uri): Promise<boolean> {
 
 /** ¿La URI puede leerse/escribirse según el sandbox del workspace? */
 export async function isUriAllowed(uri: vscode.Uri): Promise<boolean> {
+    if (await isSensitiveUri(uri)) return false;
     if (!workspaceSandboxEnabled()) return true;
     return await isUriInsideWorkspace(uri);
 }
 
-/** Un path sensible (por ruta relativa o por nombre real) no se expone al agente. */
-function isSensitiveUri(uri: vscode.Uri): boolean {
+/** Un path sensible (por ruta relativa, nombre real o destino de symlink) no se expone. */
+async function isSensitiveUri(uri: vscode.Uri): Promise<boolean> {
     return (
-        isSensitivePath(vscode.workspace.asRelativePath(uri, false)) || isSensitivePath(uri.fsPath)
+        isSensitivePath(vscode.workspace.asRelativePath(uri, false)) ||
+        isSensitivePath(uri.fsPath) ||
+        isSensitivePath(await realPathForCandidate(uri.fsPath))
     );
 }
 
@@ -75,7 +78,7 @@ function isSensitiveUri(uri: vscode.Uri): boolean {
 export async function canWriteWorkspacePath(targetPath: string): Promise<vscode.Uri | null> {
     if (isSensitivePath(targetPath)) return null;
     const uri = resolveWorkspaceUri(targetPath);
-    if (!uri || isSensitiveUri(uri)) return null;
+    if (!uri || (await isSensitiveUri(uri))) return null;
     const rel = vscode.workspace.asRelativePath(uri, false);
     if (isExcludedPath(rel, [...getExclusionPatterns(), ...DEFAULT_EXCLUDE_DIRS])) return null;
     if (!(await isUriAllowed(uri))) return null;
@@ -123,7 +126,7 @@ export async function resolveWorkspaceFile(targetPath: string): Promise<vscode.T
     }
 
     const openAllowed = async (uri: vscode.Uri): Promise<vscode.TextDocument | null> => {
-        if (isSensitiveUri(uri) || isExcludedUri(uri)) return null;
+        if ((await isSensitiveUri(uri)) || isExcludedUri(uri)) return null;
         if (sandbox && !(await isUriInsideWorkspace(uri))) return null;
         try {
             return await vscode.workspace.openTextDocument(uri);
@@ -468,6 +471,7 @@ export async function handleToolSearch(view: vscode.WebviewView | undefined, que
         );
         const results: string[] = [];
         for (const uri of candidates.slice(0, 200)) {
+            if (!(await isUriAllowed(uri))) continue;
             try {
                 const doc = await vscode.workspace.openTextDocument(uri);
                 const text = doc.getText();
@@ -498,7 +502,12 @@ export async function handleToolGlob(view: vscode.WebviewView | undefined, patte
                 !isExcludedUri(uri) &&
                 !isSensitivePath(vscode.workspace.asRelativePath(uri, false))
         );
-        const files = matches.map((u) => vscode.workspace.asRelativePath(u)).slice(0, 100);
+        const files: string[] = [];
+        for (const uri of matches) {
+            if (!(await isUriAllowed(uri))) continue;
+            files.push(vscode.workspace.asRelativePath(uri));
+            if (files.length >= 100) break;
+        }
         view.webview.postMessage({ type: 'toolGlobResult', id, pattern: pattern || '**/*', files });
     } catch (err: any) {
         view.webview.postMessage({ type: 'toolGlobResult', id, error: err.message, pattern });
@@ -589,6 +598,7 @@ export async function executeReadOnlyTool(call: HostToolCall): Promise<{ ok: boo
             );
             const results: string[] = [];
             for (const uri of candidates.slice(0, 200)) {
+                if (!(await isUriAllowed(uri))) continue;
                 try {
                     const doc = await vscode.workspace.openTextDocument(uri);
                     const text = doc.getText();
@@ -616,7 +626,12 @@ export async function executeReadOnlyTool(call: HostToolCall): Promise<{ ok: boo
                     !isExcludedUri(uri) &&
                     !isSensitivePath(vscode.workspace.asRelativePath(uri, false))
             );
-            const files = matches.map((u) => vscode.workspace.asRelativePath(u)).slice(0, 100);
+            const files: string[] = [];
+            for (const uri of matches) {
+                if (!(await isUriAllowed(uri))) continue;
+                files.push(vscode.workspace.asRelativePath(uri));
+                if (files.length >= 100) break;
+            }
             return { ok: true, output: `Glob "${call.pattern}":\n${files.join('\n') || '(sin resultados)'}` };
         }
         return { ok: false, output: `Herramienta no soportada en el bucle agente: ${action}` };

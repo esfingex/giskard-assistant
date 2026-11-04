@@ -17,14 +17,18 @@ function makeVscodeMock() {
         'src/generated/api.ts': 'generated();',
         'node_modules/pkg/index.js': 'module.exports = 1;',
         'debug.log': 'debug line',
-        'README.md': '# demo'
+        'README.md': '# demo',
+        '.env': 'API_KEY=super-secret',
+        '.ssh/id_rsa': 'PRIVATE KEY',
+        'server.pem': 'CERTIFICATE'
     };
     const dirs = {
-        '': ['src', 'node_modules', 'debug.log', 'README.md'],
+        '': ['src', 'node_modules', 'debug.log', 'README.md', '.env', '.ssh', 'server.pem'],
         src: ['app.ts', 'generated'],
         'src/generated': ['api.ts'],
         node_modules: ['pkg'],
-        'node_modules/pkg': ['index.js']
+        'node_modules/pkg': ['index.js'],
+        '.ssh': ['id_rsa']
     };
     const rel = (value) =>
         path.relative(ROOT, typeof value === 'string' ? value : value.fsPath).split(path.sep).join('/');
@@ -160,4 +164,30 @@ test('executeReadOnlyTool aplica el mismo alcance en el loop host', async () => 
     const glob = await handlers.executeReadOnlyTool({ action: 'glob', pattern: '**/*.log' });
     assert.equal(glob.ok, true);
     assert.match(glob.output, /sin resultados/);
+});
+
+test('wave 044: secretos fuera de read/list/search/glob (webview y loop host)', async () => {
+    const { view, posted } = makeView();
+
+    await handlers.handleToolReadFile(view, '.env', 1);
+    assert.match(posted.pop().error, /sensible/i);
+
+    await handlers.handleToolListDir(view, '', 2);
+    const listing = posted.pop().listing;
+    assert.doesNotMatch(listing, /\.env|\.ssh|server\.pem/);
+
+    await handlers.handleToolListDir(view, '.ssh', 3);
+    assert.match(posted.pop().error, /sensible/i);
+
+    const read = await handlers.executeReadOnlyTool({ action: 'read_file', path: '.env' });
+    assert.equal(read.ok, false);
+    assert.match(read.output, /sensible/i);
+
+    const search = await handlers.executeReadOnlyTool({ action: 'search', query: 'API_KEY' });
+    assert.equal(search.ok, true);
+    assert.match(search.output, /sin resultados/);
+
+    const glob = await handlers.executeReadOnlyTool({ action: 'glob', pattern: '**/*' });
+    assert.equal(glob.ok, true);
+    assert.doesNotMatch(glob.output, /\.env|id_rsa|server\.pem/);
 });

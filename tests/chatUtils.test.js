@@ -192,3 +192,12 @@ test('escapeHtml: escapa entidades', () => {
     assert.equal(escapeHtml('<b>&</b>'), '&lt;b&gt;&amp;&lt;/b&gt;');
     assert.equal(escapeHtml(''), '');
 });
+
+test('escapeHtml: escapa comillas para atributos HTML (wave 044)', () => {
+    assert.equal(escapeHtml('a"b'), 'a&quot;b');
+    assert.equal(escapeHtml("a'b"), 'a&#39;b');
+    assert.equal(
+        escapeHtml('" onmouseover="alert(1)'),
+        '&quot; onmouseover=&quot;alert(1)'
+    );
+});
