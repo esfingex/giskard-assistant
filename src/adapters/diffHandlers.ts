@@ -12,7 +12,8 @@
 import * as vscode from 'vscode';
 import * as os from 'os';
 import * as path from 'path';
-import { resolveWorkspaceFile } from './toolHandlers';
+import { resolveWorkspaceFile, canWriteWorkspacePath } from './toolHandlers';
+import { isSensitivePath } from '../core/security';
 import { extractCodeBlocks, applyCodeToDocument } from './toolApply';
 
 /** Snapshot of a pre-edit document state, for one-click revert. */
@@ -99,24 +100,45 @@ export async function maybeAutoTriggerDiff(
 }
 
 export async function openDiff(ctx: DiffContext, code: string, filePath?: string): Promise<void> {
+    // Escritura de código propuesto = efecto. En un workspace no confiable no
+    // se aplica nada (Workspace Trust), ni siquiera si el webview lo pidió.
+    if (!vscode.workspace.isTrusted) {
+        vscode.window.showWarningMessage(
+            'Giskard: el workspace no es confiable; no se aplicó el cambio. Confía en la carpeta para habilitar escrituras.'
+        );
+        return;
+    }
+
+    if (filePath && isSensitivePath(filePath)) {
+        vscode.window.showWarningMessage(
+            `Giskard: '${filePath}' es un archivo sensible y no puede modificarse desde el chat.`
+        );
+        return;
+    }
+
     let doc: vscode.TextDocument | null = null;
     if (filePath) doc = await resolveWorkspaceFile(filePath);
-    if (!doc) {
+    // Solo caer al editor activo cuando NO se pidió una ruta concreta: aplicar
+    // el código de una ruta inválida al archivo abierto era un efecto lateral
+    // silencioso (y en el caso de '../', un bypass del sandbox).
+    if (!doc && !filePath) {
         const editor = vscode.window.activeTextEditor;
         if (editor && editor.document.uri.scheme === 'file') doc = editor.document;
     }
 
     if (!doc && filePath) {
-        const folders = vscode.workspace.workspaceFolders;
-        if (folders && folders.length > 0) {
-            const cleanRel = filePath.replace(/^\.\//, '').replace(/^\//, '');
-            const newUri = vscode.Uri.joinPath(folders[0].uri, cleanRel);
-            try {
-                await vscode.workspace.fs.writeFile(newUri, new Uint8Array());
-                doc = await vscode.workspace.openTextDocument(newUri);
-            } catch {
-                /* creación falla → fallback a documento sin título */
-            }
+        const newUri = await canWriteWorkspacePath(filePath);
+        if (!newUri) {
+            vscode.window.showWarningMessage(
+                `Giskard: ruta fuera del workspace, excluida o no permitida: ${filePath}`
+            );
+            return;
+        }
+        try {
+            await vscode.workspace.fs.writeFile(newUri, new Uint8Array());
+            doc = await vscode.workspace.openTextDocument(newUri);
+        } catch {
+            /* creación falla → fallback a documento sin título */
         }
     }
 

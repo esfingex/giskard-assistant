@@ -5,8 +5,10 @@
 
 import * as vscode from 'vscode';
 import * as path from 'path';
+import * as fs from 'fs';
 import { getConnectorUrl, getClientId, fetchWithTimeout, getExclusionPatterns } from '../core/api';
 import { buildExcludeGlob, isExcludedPath } from '../core/exclusions';
+import { isPathInside, isSensitivePath } from '../core/security';
 import { readGiskardEnvelope } from '../core/httpJson';
 import { applyTextReplacement } from '../core/textEdits';
 import { DEFAULT_EXCLUDE_DIRS } from '../core/constants';
@@ -21,6 +23,63 @@ function toolExcludeGlob(): string {
 /** ¿La URI cae en una exclusión activa? Se evalúa contra la ruta relativa al workspace. */
 function isExcludedUri(uri: vscode.Uri): boolean {
     return isExcludedPath(vscode.workspace.asRelativePath(uri, false), getExclusionPatterns());
+}
+
+/** Sandbox activo (default ON). Es la única fuente para las tools del agente. */
+function workspaceSandboxEnabled(): boolean {
+    return vscode.workspace.getConfiguration('giskard-assistant').get<boolean>('workspaceSandbox', true);
+}
+
+/** realpath tolerante: para archivos nuevos resuelve el directorio padre. */
+async function realPathForCandidate(candidate: string): Promise<string> {
+    try {
+        return await fs.promises.realpath(candidate);
+    } catch {
+        const parent = await fs.promises
+            .realpath(path.dirname(candidate))
+            .catch(() => path.resolve(path.dirname(candidate)));
+        return path.join(parent, path.basename(candidate));
+    }
+}
+
+/**
+ * ¿La URI real (siguiendo symlinks) sigue dentro del workspace? El chequeo
+ * léxico anterior (`startsWith(root + '/')`) dejaba escaparse un symlink.
+ */
+export async function isUriInsideWorkspace(uri: vscode.Uri): Promise<boolean> {
+    const folders = vscode.workspace.workspaceFolders;
+    if (!folders || folders.length === 0) return false;
+    const root = await fs.promises.realpath(folders[0].uri.fsPath).catch(() => folders[0].uri.fsPath);
+    const candidate = await realPathForCandidate(uri.fsPath);
+    return isPathInside(root, candidate);
+}
+
+/** ¿La URI puede leerse/escribirse según el sandbox del workspace? */
+export async function isUriAllowed(uri: vscode.Uri): Promise<boolean> {
+    if (!workspaceSandboxEnabled()) return true;
+    return await isUriInsideWorkspace(uri);
+}
+
+/** Un path sensible (por ruta relativa o por nombre real) no se expone al agente. */
+function isSensitiveUri(uri: vscode.Uri): boolean {
+    return (
+        isSensitivePath(vscode.workspace.asRelativePath(uri, false)) || isSensitivePath(uri.fsPath)
+    );
+}
+
+/**
+ * Resuelve una ruta de ESCRITURA aplicando todas las políticas: sensible,
+ * exclusiones (incluidos defaults), sandbox y realpath. Devuelve null si no
+ * se puede tocar; el caller decide cómo reportarlo.
+ */
+export async function canWriteWorkspacePath(targetPath: string): Promise<vscode.Uri | null> {
+    if (isSensitivePath(targetPath)) return null;
+    const uri = resolveWorkspaceUri(targetPath);
+    if (!uri || isSensitiveUri(uri)) return null;
+    const rel = vscode.workspace.asRelativePath(uri, false);
+    if (isExcludedPath(rel, [...getExclusionPatterns(), ...DEFAULT_EXCLUDE_DIRS])) return null;
+    if (!(await isUriAllowed(uri))) return null;
+    return uri;
 }
 
 /** Real source/editor file extensions — used to avoid treating version strings or package names as file paths */
@@ -40,11 +99,12 @@ export async function resolveWorkspaceFile(targetPath: string): Promise<vscode.T
 
     // Sandbox del workspace (default ON): las tools del agente solo tocan
     // archivos dentro del directorio del workspace — ni rutas absolutas
-    // externas ni traversal con '../'. Se desactiva con la setting
-    // giskard-assistant.workspaceSandbox = false.
-    const sandbox = vscode.workspace
-        .getConfiguration('giskard-assistant')
-        .get<boolean>('workspaceSandbox', true);
+    // externas, traversal con '../' ni symlinks que apunten afuera. Se
+    // desactiva con la setting giskard-assistant.workspaceSandbox = false.
+    const sandbox = workspaceSandboxEnabled();
+
+    // Un secreto no se lee ni se resuelve, aunque exista dentro del workspace.
+    if (isSensitivePath(cleanPath)) return null;
 
     // Ignore requests to read build output / node_modules / git directories
     const lower = cleanPath.toLowerCase();
@@ -62,22 +122,20 @@ export async function resolveWorkspaceFile(targetPath: string): Promise<vscode.T
         return null; // traversal fuera del workspace bloqueado
     }
 
-    const insideWorkspace = (absPath: string): boolean => {
-        const folders = vscode.workspace.workspaceFolders;
-        if (!folders || folders.length === 0) return false;
-        const root = folders[0].uri.fsPath.replace(/[\\/]$/, '');
-        return absPath === root || absPath.startsWith(root + '/');
+    const openAllowed = async (uri: vscode.Uri): Promise<vscode.TextDocument | null> => {
+        if (isSensitiveUri(uri) || isExcludedUri(uri)) return null;
+        if (sandbox && !(await isUriInsideWorkspace(uri))) return null;
+        try {
+            return await vscode.workspace.openTextDocument(uri);
+        } catch {
+            return null;
+        }
     };
 
     // 1. Absolute path check
-    if (cleanPath.startsWith('/')) {
-        if (sandbox && !insideWorkspace(vscode.Uri.file(cleanPath).fsPath)) {
-            return null; // ruta absoluta fuera del workspace bloqueada
-        }
-        try {
-            const uri = vscode.Uri.file(cleanPath);
-            return await vscode.workspace.openTextDocument(uri);
-        } catch {}
+    if (path.isAbsolute(cleanPath)) {
+        const opened = await openAllowed(vscode.Uri.file(cleanPath));
+        if (opened) return opened;
     }
 
     cleanPath = cleanPath.replace(/^\.\//, '').replace(/^\//, '');
@@ -86,18 +144,17 @@ export async function resolveWorkspaceFile(targetPath: string): Promise<vscode.T
     if (!folders || folders.length === 0) return null;
 
     // 2. Direct joinPath relative to workspace root
-    try {
-        const uri = vscode.Uri.joinPath(folders[0].uri, cleanPath);
-        return await vscode.workspace.openTextDocument(uri);
-    } catch {}
+    const direct = await openAllowed(vscode.Uri.joinPath(folders[0].uri, cleanPath));
+    if (direct) return direct;
 
     // 3. Fallback search via findFiles excluding build/dependency dirs
     try {
         const fileName = cleanPath.split('/').pop() || cleanPath;
         const matches = await vscode.workspace.findFiles(`**/${fileName}`, toolExcludeGlob(), 5);
-        const allowed = matches.filter((uri) => !isExcludedUri(uri));
-        if (allowed.length > 0) {
-            return await vscode.workspace.openTextDocument(allowed[0]);
+        for (const uri of matches) {
+            if (isExcludedUri(uri)) continue;
+            const opened = await openAllowed(uri);
+            if (opened) return opened;
         }
     } catch {}
 
@@ -115,9 +172,8 @@ export function resolveWorkspaceUri(targetPath: string): vscode.Uri | null {
     if (!folders || folders.length === 0) return null;
 
     const raw = (targetPath || '').trim();
-    const sandbox = vscode.workspace
-        .getConfiguration('giskard-assistant')
-        .get<boolean>('workspaceSandbox', true);
+    if (isSensitivePath(raw)) return null;
+    const sandbox = workspaceSandboxEnabled();
 
     if (sandbox && raw.split(/[\\/]/).includes('..')) return null;
 
@@ -152,6 +208,9 @@ export async function handleToolReadFile(
 ) {
     if (!view) return;
     try {
+        if (isSensitivePath(targetPath)) {
+            throw new Error(`Archivo sensible protegido por la política de seguridad: ${targetPath}`);
+        }
         const targetUri = resolveWorkspaceUri(targetPath);
         if (
             targetUri &&
@@ -184,7 +243,19 @@ export async function handleToolWriteFile(
     id: number
 ) {
     if (!view) return;
+    if (!vscode.workspace.isTrusted) {
+        view.webview.postMessage({
+            type: 'toolWriteFileResult',
+            id,
+            error: 'Workspace no confiable: las escrituras están deshabilitadas hasta que confíes en la carpeta (Workspace Trust).',
+            path: targetPath
+        });
+        return;
+    }
     try {
+        if (isSensitivePath(targetPath)) {
+            throw new Error(`Archivo sensible protegido por la política de seguridad: ${targetPath}`);
+        }
         const doc = await resolveWorkspaceFile(targetPath);
         if (doc) {
             // Smart-apply: partial edits with anchors; never silently destroy the file
@@ -216,8 +287,10 @@ export async function handleToolWriteFile(
                 });
             }
         } else {
-            const newUri = resolveWorkspaceUri(targetPath);
-            if (!newUri) throw new Error(`Ruta fuera del workspace o no válida: ${targetPath}`);
+            const newUri = await canWriteWorkspacePath(targetPath);
+            if (!newUri) {
+                throw new Error(`Ruta fuera del workspace, excluida o no permitida: ${targetPath}`);
+            }
             const enc = new TextEncoder();
             await vscode.workspace.fs.writeFile(newUri, enc.encode(content));
             const newDoc = await vscode.workspace.openTextDocument(newUri);
@@ -252,7 +325,19 @@ export async function handleToolEditFile(
     id: number
 ) {
     if (!view) return;
+    if (!vscode.workspace.isTrusted) {
+        view.webview.postMessage({
+            type: 'toolEditFileResult',
+            id,
+            path: targetPath,
+            error: 'Workspace no confiable: las ediciones están deshabilitadas hasta que confíes en la carpeta (Workspace Trust).'
+        });
+        return;
+    }
     try {
+        if (isSensitivePath(targetPath)) {
+            throw new Error(`Archivo sensible protegido por la política de seguridad: ${targetPath}`);
+        }
         const targetUri = resolveWorkspaceUri(targetPath);
         if (
             targetUri &&
@@ -309,6 +394,14 @@ export async function handleToolExec(
     id: number
 ) {
     if (!view) return;
+    if (!vscode.workspace.isTrusted) {
+        view.webview.postMessage({
+            type: 'toolExecResult',
+            id,
+            error: 'Workspace no confiable: la ejecución de comandos está deshabilitada hasta que confíes en la carpeta (Workspace Trust).'
+        });
+        return;
+    }
     try {
         // Wave 028: res.json() crudo convertía cualquier cuerpo no-JSON del
         // backend (proxy, error, HTML) en un SyntaxError crudo dentro de la
@@ -334,8 +427,13 @@ export async function handleToolListDir(
 ) {
     if (!view) return;
     try {
+        if (isSensitivePath(targetPath)) {
+            throw new Error(`Directorio sensible protegido por la política de seguridad: ${targetPath}`);
+        }
         const dirUri = resolveWorkspaceUri(targetPath);
-        if (!dirUri) throw new Error(`Ruta fuera del workspace o no válida: ${targetPath || '.'}`);
+        if (!dirUri || !(await isUriAllowed(dirUri))) {
+            throw new Error(`Ruta fuera del workspace o no válida: ${targetPath || '.'}`);
+        }
         const relDir = vscode.workspace.asRelativePath(dirUri, false);
         const patterns = getExclusionPatterns();
         if (relDir && isExcludedPath(relDir, patterns)) {
@@ -343,7 +441,11 @@ export async function handleToolListDir(
         }
         const entries = await vscode.workspace.fs.readDirectory(dirUri);
         const sorted = entries
-            .filter(([name]) => !isExcludedPath(relDir ? `${relDir}/${name}` : name, patterns))
+            .filter(
+                ([name]) =>
+                    !isExcludedPath(relDir ? `${relDir}/${name}` : name, patterns) &&
+                    !isSensitivePath(relDir ? `${relDir}/${name}` : name)
+            )
             .map(([name, type]) => (type === vscode.FileType.Directory ? '📁 ' : '📄 ') + name)
             .sort();
         const listing = sorted.slice(0, 200).join('\n');
@@ -360,7 +462,9 @@ export async function handleToolSearch(view: vscode.WebviewView | undefined, que
         if (!query || !query.trim()) throw new Error('Query de búsqueda vacía');
         const q = query.trim().toLowerCase();
         const candidates = (await vscode.workspace.findFiles('**/*', toolExcludeGlob(), 400)).filter(
-            (uri) => !isExcludedUri(uri)
+            (uri) =>
+                !isExcludedUri(uri) &&
+                !isSensitivePath(vscode.workspace.asRelativePath(uri, false))
         );
         const results: string[] = [];
         for (const uri of candidates.slice(0, 200)) {
@@ -390,7 +494,9 @@ export async function handleToolGlob(view: vscode.WebviewView | undefined, patte
     if (!view) return;
     try {
         const matches = (await vscode.workspace.findFiles(pattern || '**/*', toolExcludeGlob(), 100)).filter(
-            (uri) => !isExcludedUri(uri)
+            (uri) =>
+                !isExcludedUri(uri) &&
+                !isSensitivePath(vscode.workspace.asRelativePath(uri, false))
         );
         const files = matches.map((u) => vscode.workspace.asRelativePath(u)).slice(0, 100);
         view.webview.postMessage({ type: 'toolGlobResult', id, pattern: pattern || '**/*', files });
@@ -410,6 +516,12 @@ export async function executeReadOnlyTool(call: HostToolCall): Promise<{ ok: boo
     try {
         const action = (call.action || '').toLowerCase();
         if (action === 'read_file') {
+            if (isSensitivePath(call.path || '')) {
+                return {
+                    ok: false,
+                    output: `Archivo sensible protegido por la política de seguridad: ${call.path}`
+                };
+            }
             const targetUri = resolveWorkspaceUri(call.path || '');
             if (
                 targetUri &&
@@ -435,8 +547,14 @@ export async function executeReadOnlyTool(call: HostToolCall): Promise<{ ok: boo
             return { ok: true, output: `File \`${call.path}\`:\n\`\`\`\n${content}\n\`\`\`` };
         }
         if (action === 'list_dir') {
+            if (isSensitivePath(call.path || '')) {
+                return {
+                    ok: false,
+                    output: `Directorio sensible protegido por la política de seguridad: ${call.path}`
+                };
+            }
             const dirUri = resolveWorkspaceUri(call.path || '');
-            if (!dirUri)
+            if (!dirUri || !(await isUriAllowed(dirUri)))
                 return {
                     ok: false,
                     output: `Ruta fuera del workspace o no válida: ${call.path || '.'}`
@@ -451,7 +569,11 @@ export async function executeReadOnlyTool(call: HostToolCall): Promise<{ ok: boo
                 };
             }
             const listing = entries
-                .filter(([name]) => !isExcludedPath(relDir ? `${relDir}/${name}` : name, patterns))
+                .filter(
+                    ([name]) =>
+                        !isExcludedPath(relDir ? `${relDir}/${name}` : name, patterns) &&
+                        !isSensitivePath(relDir ? `${relDir}/${name}` : name)
+                )
                 .map(([name, type]) => (type === vscode.FileType.Directory ? '📁 ' : '📄 ') + name)
                 .sort()
                 .slice(0, 200)
@@ -461,7 +583,9 @@ export async function executeReadOnlyTool(call: HostToolCall): Promise<{ ok: boo
         if (action === 'search') {
             const q = (call.query || '').toLowerCase();
             const candidates = (await vscode.workspace.findFiles('**/*', toolExcludeGlob(), 400)).filter(
-                (uri) => !isExcludedUri(uri)
+                (uri) =>
+                    !isExcludedUri(uri) &&
+                    !isSensitivePath(vscode.workspace.asRelativePath(uri, false))
             );
             const results: string[] = [];
             for (const uri of candidates.slice(0, 200)) {
@@ -487,7 +611,11 @@ export async function executeReadOnlyTool(call: HostToolCall): Promise<{ ok: boo
         if (action === 'glob') {
             const matches = (
                 await vscode.workspace.findFiles(call.pattern || '**/*', toolExcludeGlob(), 100)
-            ).filter((uri) => !isExcludedUri(uri));
+            ).filter(
+                (uri) =>
+                    !isExcludedUri(uri) &&
+                    !isSensitivePath(vscode.workspace.asRelativePath(uri, false))
+            );
             const files = matches.map((u) => vscode.workspace.asRelativePath(u)).slice(0, 100);
             return { ok: true, output: `Glob "${call.pattern}":\n${files.join('\n') || '(sin resultados)'}` };
         }
