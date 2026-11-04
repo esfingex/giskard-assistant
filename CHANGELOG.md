@@ -7,6 +7,7 @@
 - **Exclusiones de VS Code honradas aunque traigan `when` (wave 026):** `files.exclude`/`search.exclude` con valores objeto se aplanan por su clave — lo que el editor oculta ya no se filtra al agente ni al índice (el `when` dinámico no se evalúa; dirección fail-safe).
 
 ### Fixed
+- **Botones de acción legibles en cualquier tema (wave 027):** `secondaryBackground` ≈ `inactiveSelectionBackground` en varios temas disolvía "Aplicar bloque"/"Copiar" dentro del mensaje; los `giskard-btn-*` dentro de `.msg.bot` anclan su superficie a `--vscode-editor-background`, "Aplicar bloque" pasa a peso primario y la ruta va como chip de badge.
 - **`/project/map` sin promesas falsas (wave 026):** los patrones con globs (`*.log`) son inoperables en el índice del backend (matchea por segmento); se separan del envío, no se persisten y el webview avisa "N patrón(es) con globs NO aplican al índice".
 - **Router del webview bajo el size gate (wave 026):** `chatRouter.js` 675 → 270 líneas; el ciclo del stream vive en `chatStreamHandlers.js` y los resultados de tools en `chatToolResults.js` (extracción byte-exacta, cero cambio de comportamiento).
 - El Guard anti double-dispatch y el drift guard de `streamAborted` quedan realineados a los archivos tras la extracción.

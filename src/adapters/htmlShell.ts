@@ -90,7 +90,13 @@ export function getHtmlForWebview(extensionUri: vscode.Uri, webview: vscode.Webv
         .giskard-code-btn { font-size: 9px; padding: 2px 7px; }
         .giskard-path-input { font-size: 10px; padding: 2px 6px; width: 150px; background: var(--vscode-input-background); color: var(--vscode-input-foreground); border: 1px solid var(--vscode-input-border); border-radius: 2px; }
         .apply-last-code-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--vscode-input-border); }
-        .apply-last-code-hint { font-size: 10px; opacity: 0.6; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .apply-last-code-hint { font-size: 10px; font-family: var(--vscode-editor-font-family, monospace); padding: 1px 7px; border-radius: 3px; background: var(--vscode-badge-background, rgba(255,255,255,0.12)); color: var(--vscode-badge-foreground, inherit); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 280px; }
+        /* Wave 027: la capa de ACCIONES dentro de un mensaje del bot ancla su
+           superficie a editor-background — nunca comparte variable con el
+           fondo del mensaje (inactiveSelection ≈ secondaryBackground en
+           múltiples temas disolvía los botones). Scope: solo .msg.bot. */
+        .msg.bot .giskard-btn-secondary { background: var(--vscode-editor-background); }
+        .msg.bot .giskard-btn-quiet { background: var(--vscode-editor-background); border-color: transparent; }
         .msg-copy-btn { margin-top: 6px; font-size: 10px; }
         .file-link { color: #38bdf8; cursor: pointer; text-decoration: underline; font-family: monospace; font-size: 10px; }
         :root { --user-font-color: #f8fafc; --user-header-color: #ffffff; --user-header-border: rgba(255,255,255,0.15); --user-msg-bg: var(--vscode-button-background); --bot-msg-bg: var(--vscode-editor-inactiveSelectionBackground); --think-box-bg: rgba(0,0,0,0.25); }

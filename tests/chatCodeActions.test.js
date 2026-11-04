@@ -131,7 +131,9 @@ test('attachCodeBlockActions: bloque con ruta declara un único aplicar', () => 
     assert.equal(bars.length, 1);
     const [btn, hint] = bars[0].children;
     assert.equal(btn.textContent, 'Aplicar bloque');
+    assert.equal(btn.className, 'giskard-btn giskard-btn-primary', 'acción única de la barra = peso primario');
     assert.equal(hint.textContent, 'src/foo.ts');
+    assert.equal(hint.className, 'apply-last-code-hint', 'path como chip legible (badge)');
     assert.doesNotMatch(btn.textContent, /🚀|último/i);
 });
 

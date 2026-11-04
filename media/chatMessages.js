@@ -222,7 +222,7 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
         vscode.postMessage({ type: 'copyToClipboard', text: payload });
         btn.textContent = '✓ Copiado';
         setTimeout(function () {
-            btn.textContent = '📋 Copiar';
+            btn.textContent = 'Copiar';
         }, 1500);
     });
 }

@@ -316,7 +316,7 @@ function attachCodeBlockActions(container) {
         applyBar.className = 'apply-last-code-bar';
 
         const applyBtn = document.createElement('button');
-        applyBtn.className = 'giskard-btn giskard-btn-secondary';
+        applyBtn.className = 'giskard-btn giskard-btn-primary';
         applyBtn.textContent = 'Aplicar bloque';
         applyBtn.title = `Aplicar el último bloque de ${lastApplicable.path}`;
         applyBtn.onclick = () => {
