@@ -98,17 +98,23 @@ export async function fetchModelsForProvider(
         return await fetchOllamaModels(url);
     }
 
-    // 10. Remote connections sin tag conocido: probar el contrato OpenAI
-    // genérico primero (una sola request en vez de 5 en cascada).
+    // 10. Remote connections sin tag conocido: probar proveedores en paralelo
+    // y devolver el PRIMER listado no-vacío según el orden de prioridad original.
     if (connType === 'remote') {
-        const customModels = await fetchCustomModels(url, apiKey);
-        if (customModels.length > 0) return customModels;
-        let models = await fetchNvidiaModels(url, apiKey);
-        if (models.length === 0) models = await fetchDeepseekModels(url, apiKey);
-        if (models.length === 0) models = await fetchKimiModels(url, apiKey);
-        if (models.length === 0) models = await fetchQwenModels(url, apiKey);
-        if (models.length === 0) models = await fetchOpenRouterModels(url, apiKey);
-        return models;
+        const results = await Promise.allSettled([
+            fetchCustomModels(url, apiKey),
+            fetchNvidiaModels(url, apiKey),
+            fetchDeepseekModels(url, apiKey),
+            fetchKimiModels(url, apiKey),
+            fetchQwenModels(url, apiKey),
+            fetchOpenRouterModels(url, apiKey)
+        ]);
+        for (const r of results) {
+            if (r.status === 'fulfilled' && r.value.length > 0) {
+                return r.value;
+            }
+        }
+        return [];
     }
 
     // 11. Legacy fallback (no connType — backward compatible heuristics)
