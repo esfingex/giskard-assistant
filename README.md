@@ -162,16 +162,24 @@ Puedes personalizar la extensión mediante los ajustes de VS Code (`settings.jso
   "giskard-assistant.ollamaBaseUrl": "http://localhost:11434",
   "giskard-assistant.defaultModel": "auto",
   "giskard-assistant.clientId": "vscode-assistant",
-  "giskard-assistant.maxToolRounds": 6,
+  "giskard-assistant.maxToolRounds": 24,
+  "giskard-assistant.maxToolContextTokens": 0,
   "giskard-assistant.autoSync": true,
   "giskard-assistant.language": "es"
 }
 ```
 
-`giskard-assistant.maxToolRounds` controla cuántas rondas automáticas de tools
-(leer archivo, listar, buscar, glob) puede encadenar el modelo por mensaje del
-usuario en el chat remoto; el valor por defecto es 6 y el rango válido 1-20.
-Subirlo permite explorar más archivos; bajarlo corta antes los bucles.
+`giskard-assistant.maxToolContextTokens` es el límite real del bucle de tools:
+los tokens que puede ocupar el contexto acumulado (archivos leídos, listados,
+búsquedas) en cada ronda. `0` = automático según la ventana del modelo: 35% del
+prompt disponible en proveedores remotos y 75% en giskard-sys, que no conserva
+historial. Si el contexto no cabe, se conservan los resultados más recientes y
+se listan las rutas omitidas para que el modelo pueda volver a pedirlas.
+
+`giskard-assistant.maxToolRounds` es solo un fusible anti-bucle: cuántas rondas
+automáticas puede encadenar el modelo por mensaje del usuario. El valor por
+defecto es 24 y el rango válido 1-50. No recorta el contexto; solo detiene un
+bucle patológico que nunca termina de pedir tools.
 
 ---
 

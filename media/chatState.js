@@ -128,7 +128,10 @@ let selectedContextType = 'none';
 let _readFilesBatch = [];
 let _readFileTimer = null;
 let _toolReinjectCount = 0; // anti-loop (wave 013): rondas automáticas consumidas en el turno del usuario
-let _maxToolRounds = 6; // presupuesto anti-loop (wave 022): configurable vía giskard-assistant.maxToolRounds
+let _maxToolRounds = 24; // fusible anti-bucle (wave 023): configurable vía giskard-assistant.maxToolRounds
+let _toolContextTokens = 16000; // presupuesto real por tokens (wave 023): lo fija el host según el modelo
+let _turnToolResults = []; // resultados acumulados del turno: [{path, content}] (dedupe por path)
+let _toolBudgetNoticed = false; // aviso de omisión por presupuesto: solo una vez por turno
 
 var _connBadgeState = { mode: '', tag: '' }; // último connectionMode/connectionTag recibido en modelsList
 

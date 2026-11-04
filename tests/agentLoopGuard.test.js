@@ -36,19 +36,36 @@ vm.runInContext(
 const sendCalls = () => vm.runInContext('_sendCalls', sandbox);
 const systemMsgs = () => vm.runInContext('_systemMsgs', sandbox);
 
-// ── Test 1: flushToolBatch respeta el presupuesto de rondas por turno ────────
+/** Estado limpio por test: defaults de wave 023 (24 rondas, 16k tokens). */
+function resetTurn({ rounds = 24, tokens = 16000 } = {}) {
+    vm.runInContext(
+        `
+        _lastUserPrompt = "analiza el proyecto";
+        _toolReinjectCount = 0;
+        _toolCallDepth = 0;
+        _maxToolRounds = ${rounds};
+        _toolContextTokens = ${tokens};
+        _turnToolResults = [];
+        _readFilesBatch = [];
+        _toolBudgetNoticed = false;
+        _sendCalls.length = 0;
+        _systemMsgs.length = 0;
+        document.getElementById('prompt').value = '';
+        `,
+        sandbox
+    );
+}
 
-test('flushToolBatch: 6 re-inyecciones por defecto, la 7.ª se descarta con aviso', () => {
-    vm.runInContext('_lastUserPrompt = "analiza el proyecto"; _toolReinjectCount = 0;', sandbox);
+// ── Test 1: flushToolBatch respeta las rondas (fusible) y el presupuesto de tokens ──
+
+test('flushToolBatch: 24 rondas por defecto, la 25.ª se descarta con aviso', () => {
+    resetTurn();
 
     const refill = () =>
-        vm.runInContext(
-            '_readFilesBatch.push({ path: "a.ts", content: "x".repeat(7000) });',
-            sandbox
-        );
+        vm.runInContext('recordToolResult("a.ts", "x".repeat(7000));', sandbox);
 
-    // Ciclos 1..6: re-inyectan (flujo agéntico legítimo de lectura multi-paso)
-    for (let i = 0; i < 6; i++) {
+    // Ciclos 1..24: re-inyectan (exploración legítima multi-paso)
+    for (let i = 0; i < 24; i++) {
         refill();
         vm.runInContext('flushToolBatch()', sandbox);
         assert.equal(sendCalls().length, i + 1);
@@ -56,25 +73,23 @@ test('flushToolBatch: 6 re-inyecciones por defecto, la 7.ª se descarta con avis
         assert.ok(promptStub.value.includes('File `a.ts`'), 'el followUp debe contener el archivo');
     }
 
-    // Ciclo 7: presupuesto agotado — descarta el batch, avisa y NO re-envía
+    // Ciclo 25: fusible agotado — descarta el batch, avisa y NO re-envía
     refill();
     vm.runInContext('flushToolBatch()', sandbox);
-    assert.equal(sendCalls().length, 6, 'la 7.ª re-inyección no debe ejecutar send()');
-    assert.equal(systemMsgs().length, 1, 'debe mostrar aviso de límite');
+    assert.equal(sendCalls().length, 24, 'la 25.ª re-inyección no debe ejecutar send()');
+    assert.equal(systemMsgs().length, 1, 'debe mostrar aviso del fusible');
     assert.ok(
-        String(systemMsgs()[0].html).includes('6'),
-        'el aviso debe reportar el presupuesto configurado'
+        String(systemMsgs()[0].html).includes('24'),
+        'el aviso debe reportar el fusible configurado'
     );
     assert.equal(vm.runInContext('_readFilesBatch.length', sandbox), 0, 'el batch se limpia igual');
 });
 
-test('flushToolBatch: el presupuesto baja si maxToolRounds=2 (compatibilidad wave 013)', () => {
-    vm.runInContext('_lastUserPrompt = "x"; _toolReinjectCount = 0; _maxToolRounds = 2;', sandbox);
-    sendCalls().length = 0;
-    systemMsgs().length = 0;
+test('flushToolBatch: el fusible baja si maxToolRounds=2', () => {
+    resetTurn({ rounds: 2 });
 
     const refill = () =>
-        vm.runInContext('_readFilesBatch.push({ path: "a.ts", content: "x" });', sandbox);
+        vm.runInContext('recordToolResult("a.ts", "x");', sandbox);
 
     refill();
     vm.runInContext('flushToolBatch()', sandbox);
@@ -85,9 +100,75 @@ test('flushToolBatch: el presupuesto baja si maxToolRounds=2 (compatibilidad wav
     refill();
     vm.runInContext('flushToolBatch()', sandbox);
     assert.equal(sendCalls().length, 2, 'la 3.ª re-inyección no debe ejecutar send()');
-    assert.equal(systemMsgs().length, 1, 'debe mostrar aviso de límite');
+    assert.equal(systemMsgs().length, 1, 'debe mostrar aviso del fusible');
+});
 
-    vm.runInContext('_maxToolRounds = 6;', sandbox);
+// ── Test 1b: presupuesto real por tokens (wave 023) ──────────────────────────
+
+test('buildToolFollowUp: envía el archivo completo si entra en el presupuesto', () => {
+    resetTurn({ tokens: 16000 });
+    const content = 'x'.repeat(7000); // ~2.2k tokens: antes moría en el cap de 6k chars
+    vm.runInContext(
+        `recordToolResult("src/mediano.ts", ${JSON.stringify(content)}); var _built = buildToolFollowUp();`,
+        sandbox
+    );
+    const built = vm.runInContext('_built', sandbox);
+    assert.equal(built.truncated, 0);
+    assert.equal(built.omitted, 0);
+    assert.ok(built.text.includes(content), 'el contenido de 7k chars debe viajar completo');
+    assert.ok(built.used <= 16000);
+});
+
+test('buildToolFollowUp: recorta el archivo más nuevo y reporta el marcador', () => {
+    resetTurn({ tokens: 1200 });
+    vm.runInContext(
+        `recordToolResult("src/grande.ts", "x".repeat(20000)); var _built = buildToolFollowUp();`,
+        sandbox
+    );
+    const built = vm.runInContext('_built', sandbox);
+    assert.equal(built.truncated, 1);
+    assert.equal(built.omitted, 0);
+    assert.ok(built.text.includes('recortado por presupuesto de tokens'));
+    assert.ok(built.used <= 1200, `el follow-up debe caber en 1200 tokens (usó ${built.used})`);
+});
+
+test('buildToolFollowUp: conserva lo más reciente y lista las rutas omitidas', () => {
+    resetTurn({ tokens: 700 });
+    vm.runInContext(
+        `
+        recordToolResult("src/viejo1.ts", "a".repeat(4000));
+        recordToolResult("src/viejo2.ts", "b".repeat(4000));
+        recordToolResult("src/nuevo.ts", "c".repeat(4000));
+        var _built = buildToolFollowUp();
+        `,
+        sandbox
+    );
+    const built = vm.runInContext('_built', sandbox);
+    assert.ok(built.omitted >= 2, 'los archivos viejos deben quedar fuera');
+    assert.ok(built.text.includes('File `src/nuevo.ts`'), 'lo más reciente se conserva');
+    assert.ok(built.text.includes('omitido(s) por presupuesto de tokens'));
+    assert.ok(built.text.includes('src/viejo1.ts'));
+});
+
+test('recordToolResult: deduplica por ruta y conserva la última lectura', () => {
+    resetTurn({ tokens: 16000 });
+    vm.runInContext(
+        `
+        recordToolResult("src/a.ts", "version vieja");
+        recordToolResult("src/a.ts", "version nueva");
+        `,
+        sandbox
+    );
+    assert.equal(vm.runInContext('_turnToolResults.length', sandbox), 1);
+    assert.equal(vm.runInContext('_turnToolResults[0].content', sandbox), 'version nueva');
+    assert.equal(vm.runInContext('_readFilesBatch.length', sandbox), 2, 'el batch inmediato no se deduplica');
+});
+
+test('resetTurnToolContext: un turno real arranca sin resultados acumulados', () => {
+    resetTurn();
+    vm.runInContext('recordToolResult("src/a.ts", "x"); resetTurnToolContext();', sandbox);
+    assert.equal(vm.runInContext('_turnToolResults.length', sandbox), 0);
+    assert.equal(vm.runInContext('_toolBudgetNoticed', sandbox), false);
 });
 
 // ── Test 2: el dispatch tras streamComplete respeta hostManaged y el cap ────
@@ -108,11 +189,35 @@ test('chatRouter: guard anti double-dispatch con hostManaged y presupuesto confi
     );
 });
 
-test('chatStateHandlers: publica maxToolRounds acotado a [1, 20]', () => {
-    const src = fs.readFileSync(path.join(root, 'src', 'adapters', 'chatStateHandlers.ts'), 'utf8');
-    assert.ok(src.includes("config.get<number>('maxToolRounds', 6)"), 'default 6');
-    assert.ok(src.includes("type: 'toolLoopLimits'"), 'debe publicar toolLoopLimits');
-    assert.ok(src.includes('Math.min(20, Math.max(1'), 'debe acotar el rango');
+test('chatStateHandlers/promptHandlers: publican rondas y presupuesto de tokens', () => {
+    const stateSrc = fs.readFileSync(
+        path.join(root, 'src', 'adapters', 'chatStateHandlers.ts'),
+        'utf8'
+    );
+    assert.ok(
+        stateSrc.includes("config.get<number>('maxToolRounds', DEFAULT_MAX_TOOL_ROUNDS)"),
+        'default desde toolBudget'
+    );
+    assert.ok(stateSrc.includes("type: 'toolLoopLimits'"), 'debe publicar toolLoopLimits');
+    assert.ok(stateSrc.includes('clampToolRounds'), 'debe acotar las rondas');
+    assert.ok(stateSrc.includes('contextTokens'), 'debe publicar el presupuesto de tokens');
+
+    const promptSrc = fs.readFileSync(
+        path.join(root, 'src', 'adapters', 'promptHandlers.ts'),
+        'utf8'
+    );
+    assert.ok(
+        promptSrc.includes('resolveToolContextTokens('),
+        'el presupuesto debe calcularse según la ventana del modelo'
+    );
+    assert.ok(
+        promptSrc.includes('toolContextShare(isRemoteConnection)'),
+        'el reparto cambia entre remoto y giskard-sys'
+    );
+    assert.ok(
+        promptSrc.includes("config.get<number>('maxToolContextTokens', 0)"),
+        'el override absoluto debe respetarse'
+    );
 });
 
 test('send: solo el envío real del usuario resetea los caps anti-loop', () => {
@@ -124,6 +229,14 @@ test('send: solo el envío real del usuario resetea los caps anti-loop', () => {
     assert.ok(
         viewSrc.includes('if (!isAutoFollowUp)'),
         'el reset de caps debe ser condicional al envío del usuario'
+    );
+    assert.ok(
+        viewSrc.includes('autoFollowUp: !!isAutoFollowUp'),
+        'el host debe saber si el envío es automático para no duplicar contexto en el historial'
+    );
+    assert.ok(
+        viewSrc.includes('if (!isAutoFollowUp) _lastUserPrompt = prompt;'),
+        'el follow-up automático no debe reemplazar la pregunta original del turno'
     );
 });
 

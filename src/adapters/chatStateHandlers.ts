@@ -12,6 +12,11 @@ import { fetchLlmModelsGrouped, execCliCommand, getConnectorUrl } from '../core/
 import { fetchOllamaModels } from '../core/providers';
 import { ConnectionModelsGroup } from '../core/api';
 import { HostToWebviewMessage } from '../core/webviewContract';
+import {
+    DEFAULT_MAX_TOOL_ROUNDS,
+    DEFAULT_TOOL_CONTEXT_TOKENS,
+    clampToolRounds
+} from '../core/toolBudget';
 
 export interface ChatStateContext {
     view?: vscode.WebviewView;
@@ -76,11 +81,15 @@ export async function sendModelsList(ctx: ChatStateContext): Promise<void> {
         mode: config.get<'ask' | 'auto'>('toolPermissions', 'ask')
     });
 
-    // Presupuesto anti-bucle del webview (wave 022): antes eran 2 rondas fijas
-    // y un turno legítimo de exploración (leer 3-4 archivos) moría a la tercera.
-    const configuredRounds = config.get<number>('maxToolRounds', 6);
-    const maxToolRounds = Math.min(20, Math.max(1, Math.floor(configuredRounds) || 6));
-    ctx.postMessage({ type: 'toolLoopLimits', maxRounds: maxToolRounds });
+    // Presupuesto anti-bucle del webview (wave 022/023): el limite real es la
+    // ventana de tokens del modelo; las rondas quedan como fusible. Aqui se
+    // publica un default seguro hasta que handlePrompt conozca el modelo activo.
+    const configuredRounds = config.get<number>('maxToolRounds', DEFAULT_MAX_TOOL_ROUNDS);
+    ctx.postMessage({
+        type: 'toolLoopLimits',
+        maxRounds: clampToolRounds(configuredRounds),
+        contextTokens: DEFAULT_TOOL_CONTEXT_TOKENS
+    });
 
     const isGiskardSysEnabled = config.get<boolean>('giskardSys.enabled', false);
     // Wave 014: el badge del chat refleja la conexión ACTIVA de verdad — no un

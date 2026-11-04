@@ -165,13 +165,14 @@ export class GiskardChatWebviewProvider implements vscode.WebviewViewProvider {
             tabHistory: this._tabHistory,
             resetSession: () => resetSession(),
             refreshState: () => this.refreshState(),
-            handlePrompt: (prompt, model, includeActiveFile, contextType, tabId) =>
+            handlePrompt: (prompt, model, includeActiveFile, contextType, tabId, autoFollowUp) =>
                 this._handlePrompt(
                     prompt,
                     model || '',
                     Boolean(includeActiveFile),
                     contextType || 'none',
-                    tabId
+                    tabId,
+                    autoFollowUp
                 ),
             store: this._store,
             adapterCtx: () => this._adapterCtx(),
@@ -244,9 +245,18 @@ export class GiskardChatWebviewProvider implements vscode.WebviewViewProvider {
         model: string,
         includeActiveFile: boolean,
         contextType: string,
-        tabId?: string
+        tabId?: string,
+        autoFollowUp?: boolean
     ) {
-        await handlePrompt(this._promptHost(), prompt, model, includeActiveFile, contextType, tabId);
+        await handlePrompt(
+            this._promptHost(),
+            prompt,
+            model,
+            includeActiveFile,
+            contextType,
+            tabId,
+            autoFollowUp
+        );
     }
 
     /** Host para el adapter del orquestador de prompts (wave 9) */
@@ -275,7 +285,8 @@ export class GiskardChatWebviewProvider implements vscode.WebviewViewProvider {
                 extractedPath,
                 includeActiveFile,
                 tabId,
-                connectionTag
+                connectionTag,
+                autoFollowUp
             ) =>
                 this._streamFromRemoteApi(
                     baseUrl,
@@ -286,7 +297,8 @@ export class GiskardChatWebviewProvider implements vscode.WebviewViewProvider {
                     extractedPath,
                     includeActiveFile,
                     tabId,
-                    connectionTag
+                    connectionTag,
+                    autoFollowUp
                 ),
             streamOllamaFallback: (
                 fullPrompt,
@@ -321,7 +333,8 @@ export class GiskardChatWebviewProvider implements vscode.WebviewViewProvider {
         extractedPath?: string,
         includeActiveFile?: boolean,
         tabId?: string,
-        connectionTag?: string
+        connectionTag?: string,
+        autoFollowUp?: boolean
     ) {
         if (!this._view) return;
         this._activeAbortController = new AbortController();
@@ -330,6 +343,7 @@ export class GiskardChatWebviewProvider implements vscode.WebviewViewProvider {
             abortController: this._activeAbortController,
             lastBotResponse: { text: '' },
             connectionTag,
+            autoFollowUp,
             overrides: this._store.getModelOverrides(model),
             maybeAutoTriggerDiff: (u, r, p, f) => maybeAutoTriggerDiff(this._diffCtx(), u, r, p, f),
             clearAbort: () => {

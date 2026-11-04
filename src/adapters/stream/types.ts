@@ -41,6 +41,8 @@ export interface RemoteStreamContext {
     clearAbort(): void;
     /** Tag de la conexión (anthropic, gemini, openai, openrouter…) para elegir el contrato. */
     connectionTag?: string;
+    /** true = re-prompt automático del bucle de tools: el historial guarda un marcador compacto, no el contexto acumulado. */
+    autoFollowUp?: boolean;
     /** Hiperparámetros guardados en Settings → Modelo. */
     overrides?: ModelRuntimeOverrides;
     /** Historial del tab (para memoria conversacional del chat remoto) */

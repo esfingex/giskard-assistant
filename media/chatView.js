@@ -125,18 +125,28 @@ function send(isAutoFollowUp) {
     const prompt = promptInput.value.trim();
     if (!prompt) return;
 
-    _lastUserPrompt = prompt;
-    // Anti-loop (wave 013): los caps se resetean SOLO en envíos reales del
-    // usuario; el re-prompt automático de flushToolBatch (true) los conserva.
+    // El follow-up automatico no debe reemplazar la pregunta original del
+    // turno: buildToolFollowUp la usa como footer en cada ronda.
+    if (!isAutoFollowUp) _lastUserPrompt = prompt;
+    // Anti-loop (wave 013/023): los caps y el contexto de tools se resetean
+    // SOLO en envíos reales del usuario; el re-prompt automático de
+    // flushToolBatch (true) los conserva durante todo el turno.
     if (!isAutoFollowUp) {
         _toolCallDepth = 0;
         _toolReinjectCount = 0;
+        if (typeof resetTurnToolContext === 'function') resetTurnToolContext();
+        else _turnToolResults = [];
     }
 
-    const uMsg = document.createElement('div');
-    uMsg.className = 'msg user';
-    uMsg.textContent = prompt;
-    messagesDiv.appendChild(uMsg);
+    // El follow-up automatico lleva decenas de miles de tokens de contexto de
+    // tools: no se pinta como burbuja de usuario (seria texto gigante y
+    // engañoso, el usuario no lo escribio).
+    if (!isAutoFollowUp) {
+        const uMsg = document.createElement('div');
+        uMsg.className = 'msg user';
+        uMsg.textContent = prompt;
+        messagesDiv.appendChild(uMsg);
+    }
 
     promptInput.value = '';
 
@@ -173,7 +183,8 @@ function send(isAutoFollowUp) {
         model: currentActiveModel,
         tabId: activeTabId,
         includeActiveFile: incFileCheckbox ? incFileCheckbox.checked : false,
-        contextType: selectedContextType
+        contextType: selectedContextType,
+        autoFollowUp: !!isAutoFollowUp
     });
 
     selectedContextType = 'none';

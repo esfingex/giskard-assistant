@@ -70,7 +70,8 @@ export interface ChatRouterDeps {
         model?: string,
         includeActiveFile?: boolean,
         contextType?: string,
-        tabId?: string
+        tabId?: string,
+        autoFollowUp?: boolean
     ): Promise<void>;
     store: ConnectionStore;
     adapterCtx(): ConnectionsContext;
@@ -107,7 +108,8 @@ export function setWebviewMessageListener(webview: vscode.Webview, deps: ChatRou
                         data.model,
                         data.includeActiveFile,
                         data.contextType,
-                        data.tabId
+                        data.tabId,
+                        data.autoFollowUp
                     );
                     break;
                 }

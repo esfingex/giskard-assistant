@@ -8,50 +8,173 @@
  * mcpView -> chatRouter -> chatView.
  */
 
+/**
+ * Wave 023: presupuesto de tools por TOKENS, no por caracteres.
+ *
+ * El recurso real es la ventana de contexto del modelo: se acumulan todos los
+ * resultados del turno, se deduplican por ruta y se envian en cada follow-up
+ * los que entran en `_toolContextTokens`. Los que no entran se listan como
+ * omitidos para que el modelo pueda volver a pedirlos por ruta.
+ */
+function recordToolResult(path, content) {
+    var key = path || '(sin ruta)';
+    for (var i = 0; i < _turnToolResults.length; i++) {
+        if (_turnToolResults[i].path === key) {
+            _turnToolResults.splice(i, 1);
+            break;
+        }
+    }
+    _turnToolResults.push({ path: key, content: content || '' });
+    _readFilesBatch.push({ path: key, content: content || '' });
+}
+
+/** Nuevo turno real del usuario: el contexto de tools arranca vacio. */
+function resetTurnToolContext() {
+    _turnToolResults = [];
+    _toolBudgetNoticed = false;
+}
+
+/** Arma el follow-up con todo el contexto del turno que entra en el presupuesto. */
+function buildToolFollowUp() {
+    var budget = Math.max(512, _toolContextTokens || 16000);
+    var header = '[Contexto de tools del turno: archivos y resultados leidos del workspace]\n\n';
+    var footer =
+        '\n\nCon base en este contexto, responde a la solicitud original del usuario:\n' +
+        _lastUserPrompt;
+    var truncMarker = '\n... [recortado por presupuesto de tokens]';
+    var kept = [];
+    var omitted = [];
+    var truncated = 0;
+    // Reserva el peor caso de la nota de omisiones para que nunca empuje fuera
+    // al bloque mas reciente (la pregunta vive en el footer y no se recorta).
+    var allPaths = _turnToolResults.map(function (entry) {
+        return entry.path;
+    });
+    var maxPreview = allPaths.slice(0, 10).join(', ') + (allPaths.length > 10 ? ', ...' : '');
+    var maxNote =
+        '\n\n[' +
+        allPaths.length +
+        ' resultado(s) omitido(s) por presupuesto de tokens: ' +
+        maxPreview +
+        '. Si los necesitas, vuelve a pedirlos por ruta.]';
+    var remaining =
+        budget - estimateTokens(header) - estimateTokens(footer) - estimateTokens(maxNote);
+
+    /** Ensambla header + bloques + nota de omisiones + pregunta original. */
+    function assemble(blocks, omittedPaths) {
+        var note = '';
+        if (omittedPaths.length > 0) {
+            var preview =
+                omittedPaths.slice(0, 10).join(', ') + (omittedPaths.length > 10 ? ', ...' : '');
+            note =
+                '\n\n[' +
+                omittedPaths.length +
+                ' resultado(s) omitido(s) por presupuesto de tokens: ' +
+                preview +
+                '. Si los necesitas, vuelve a pedirlos por ruta.]';
+        }
+        var body = blocks
+            .map(function (entry) {
+                return entry.block;
+            })
+            .join('\n\n');
+        return { text: header + body + note + footer, note: note };
+    }
+
+    // Mas reciente primero: si no entra todo, se conserva lo ultimo leido
+    // (normalmente lo mas relevante) y se reportan las rutas omitidas.
+    for (var i = _turnToolResults.length - 1; i >= 0; i--) {
+        var item = _turnToolResults[i];
+        var prefix = 'File `' + item.path + '`:\n```\n';
+        var suffix = '\n```';
+        var block = prefix + item.content + suffix;
+        var cost = estimateTokens(block) + 2;
+        if (cost <= remaining) {
+            kept.unshift({ path: item.path, block: block });
+            remaining -= cost;
+            continue;
+        }
+        var overhead = estimateTokens(prefix) + estimateTokens(suffix) + estimateTokens(truncMarker) + 2;
+        var available = remaining - overhead;
+        if (available > 64) {
+            var partial = prefix + sliceTextByTokens(item.content, available) + truncMarker + suffix;
+            kept.unshift({ path: item.path, block: partial });
+            remaining -= estimateTokens(partial) + 2;
+            truncated++;
+        } else {
+            omitted.unshift(item.path);
+        }
+    }
+
+    var built = assemble(kept, omitted);
+    // La reserva de la nota es un peor caso; si aun asi el ensamblado se pasa
+    // (rutas gigantes), se sueltan los bloques mas viejos antes que la pregunta
+    // (que vive en el footer y nunca debe recortarse).
+    while (estimateTokens(built.text) > budget && kept.length > 1) {
+        omitted.unshift(kept.shift().path);
+        built = assemble(kept, omitted);
+    }
+    if (estimateTokens(built.text) > budget) {
+        // Ultimo recurso (nota/pregunta gigantes): recorta el contexto y
+        // conserva la pregunta del usuario al final.
+        var footerTokens = estimateTokens(footer);
+        var contextBudget = Math.max(64, budget - footerTokens);
+        var context =
+            header +
+            kept
+                .map(function (entry) {
+                    return entry.block;
+                })
+                .join('\n\n') +
+            built.note;
+        built = { text: sliceTextByTokens(context, contextBudget) + footer, note: built.note };
+    }
+    return {
+        text: built.text,
+        used: Math.max(0, estimateTokens(built.text) - estimateTokens(footer)),
+        budget: budget,
+        omitted: omitted.length,
+        truncated: truncated
+    };
+}
+
 /** Flush accumulated tool results (files read, dirs listed, searches) back to the model */
 function flushToolBatch() {
     if (_readFilesBatch.length > 0 && _lastUserPrompt) {
-        // Anti-loop (wave 013): cap de re-inyecciones automáticas por turno.
-        // Sin esto, el ciclo leer-archivos → re-prompt → volver a leer agota la
-        // ventana de contexto y el modelo muere en silencio.
+        // Fusible anti-bucle (wave 013/023): el limite real es el presupuesto
+        // de tokens de buildToolFollowUp; las rondas solo evitan un bucle
+        // patologico que nunca termina de pedir tools.
         if (_toolReinjectCount >= _maxToolRounds) {
             _readFilesBatch = [];
             appendSystemMessage(
-                '⛔ Límite de rondas de tools alcanzado (' +
+                '⛔ Tope de seguridad de rondas de tools alcanzado (' +
                     _maxToolRounds +
-                    ' por turno). El bucle «leer → re-preguntar» se detuvo para no agotar el contexto. ' +
-                    'Envía un mensaje nuevo para continuar o sube <code>giskard-assistant.maxToolRounds</code> en Settings.',
+                    '). El límite real es el presupuesto de tokens (' +
+                    (_toolContextTokens || 0) +
+                    ' por ronda); este fusible corta bucles patológicos. ' +
+                    'Envía un mensaje nuevo o ajusta <code>giskard-assistant.maxToolRounds</code> en Settings.',
                 '🛡️'
             );
             return;
         }
         _toolReinjectCount++;
-        var combinedContent = _readFilesBatch
-            .map(function (item) {
-                var content = item.content || '';
-                if (content.length > 6000) {
-                    content =
-                        content.substring(0, 6000) +
-                        '\n... [Contenido truncado a 6000 caracteres para seguridad de contexto]';
-                }
-                return 'File `' + item.path + '`:\n```\n' + content + '\n```';
-            })
-            .join('\n\n');
-        var followUp =
-            '[Contenido de los archivos leídos del workspace]:\n\n' +
-            combinedContent +
-            '\n\nCon base en la información de estos archivos del proyecto, responde a la solicitud del usuario:\n' +
-            _lastUserPrompt;
-        // Hard cap on re-injected content: keep it inside the local model context window
-        // (32K tokens ≈ 24K chars of code) so the follow-up generation never overflows.
-        if (followUp.length > 24000) {
-            followUp =
-                followUp.substring(0, 24000) +
-                '\n\n... [Contenido combinado truncado para no desbordar la ventana de contexto del modelo local]';
-        }
+        var built = buildToolFollowUp();
         _readFilesBatch = [];
+        if ((built.omitted > 0 || built.truncated > 0) && !_toolBudgetNoticed) {
+            _toolBudgetNoticed = true;
+            appendActivityPill(
+                'Presupuesto de tools: ' +
+                    built.used +
+                    '/' +
+                    built.budget +
+                    ' tokens' +
+                    (built.omitted ? ' · ' + built.omitted + ' omitidos' : '') +
+                    (built.truncated ? ' · ' + built.truncated + ' recortados' : ''),
+                '📦'
+            );
+        }
         if (promptInput) {
-            promptInput.value = followUp;
+            promptInput.value = built.text;
             setTimeout(function () {
                 send(true); // isAutoFollowUp=true: no resetea los caps anti-loop
             }, 300);

@@ -26,6 +26,19 @@ import { fetchWithRetry } from './http';
 import { createThinkingEmitter } from './thinking';
 import type { RemoteStreamContext } from './types';
 
+/**
+ * Wave 023: en un auto-follow-up el prompt contiene todo el contexto acumulado
+ * de tools (puede ocupar decenas de miles de tokens). Guardarlo completo en el
+ * historial duplicaría ese contexto en cada turno remoto, así que el historial
+ * conserva solo un marcador compacto y la respuesta del modelo.
+ */
+const AUTO_FOLLOWUP_HISTORY_MARKER =
+    '[Continuación automática del turno: contexto de tools omitido del historial]';
+
+function historyUserContent(userPrompt: string, autoFollowUp?: boolean): string {
+    return autoFollowUp ? AUTO_FOLLOWUP_HISTORY_MARKER : userPrompt;
+}
+
 export async function streamFromRemoteApi(
     ctx: RemoteStreamContext,
     baseUrl: string,
@@ -249,7 +262,11 @@ export async function streamFromRemoteApi(
         }
 
         ctx.lastBotResponse.text = answerText;
-        ctx.saveTabHistory?.(tabId, userPrompt || fullPrompt, answerText);
+        ctx.saveTabHistory?.(
+            tabId,
+            historyUserContent(userPrompt || fullPrompt, ctx.autoFollowUp),
+            answerText
+        );
         clearAgentActivity();
         view.webview.postMessage({ type: 'streamComplete', model, tabId });
         await ctx
@@ -278,7 +295,11 @@ export async function streamFromRemoteApi(
             // Cancelación del usuario: NO es un error. Se conserva la respuesta
             // parcial (si la hubo) y se avisa al webview para cerrar el spinner.
             if (partial.trim()) {
-                ctx.saveTabHistory?.(tabId, userPrompt || fullPrompt, partial);
+                ctx.saveTabHistory?.(
+                    tabId,
+                    historyUserContent(userPrompt || fullPrompt, ctx.autoFollowUp),
+                    partial
+                );
             }
             clearAgentActivity();
             view.webview.postMessage({

@@ -15,7 +15,7 @@
  * "Listando...". Ahora el error vuelve al loop para que pueda corregir.
  */
 function queueToolFeedback(label, content) {
-    _readFilesBatch.push({ path: label, content: content });
+    recordToolResult(label, content);
     if (_readFileTimer) clearTimeout(_readFileTimer);
     _readFileTimer = setTimeout(flushToolBatch, 600);
 }
@@ -191,8 +191,8 @@ window.addEventListener('message', (event) => {
             // re-dispatcharlos (re-leía los mismos archivos y re-inyectaba el
             // prompt duplicado hasta agotar el contexto = muerte silenciosa).
             // Para flujos webview-side (remoto, giskard-sys /llm/stream), el
-            // presupuesto anti-loop es configurable (wave 022): N rondas por
-            // turno del usuario, default 6 (antes 2 fijas mataban la exploración).
+            // límite real es el presupuesto de tokens (wave 023); las rondas
+            // solo son un fusible anti-bucle configurable.
             var _canDispatch =
                 hadTools &&
                 targetTabId === _activeTabId &&
@@ -207,10 +207,12 @@ window.addEventListener('message', (event) => {
                 }, 80);
             } else if (hadTools && targetTabId === _activeTabId && !message.hostManaged) {
                 appendSystemMessage(
-                    '⛔ Límite de rondas de tools alcanzado (' +
+                    '⛔ Tope de seguridad de rondas de tools alcanzado (' +
                         _maxToolRounds +
-                        ' por turno). El bucle se detuvo para no agotar el contexto. ' +
-                        'Envía un mensaje nuevo para continuar o sube <code>giskard-assistant.maxToolRounds</code> en Settings.',
+                        '). El límite real es el presupuesto de tokens (' +
+                        (_toolContextTokens || 0) +
+                        ' por ronda); el fusible evita un bucle patológico. ' +
+                        'Envía un mensaje nuevo o ajusta <code>giskard-assistant.maxToolRounds</code> en Settings.',
                     '🛡️'
                 );
             }
@@ -333,9 +335,13 @@ window.addEventListener('message', (event) => {
             break;
 
         case 'toolLoopLimits':
-            // Presupuesto anti-loop configurable (wave 022). El host lo acota
-            // a [1, 20]; aquí solo se defensa el rango por si llega corrupto.
-            _maxToolRounds = Math.min(20, Math.max(1, parseInt(message.maxRounds, 10) || 6));
+            // Presupuesto anti-bucle configurable (wave 022/023). El host lo
+            // acota a [1, 50] rondas y fija los tokens según el modelo real.
+            _maxToolRounds = Math.min(50, Math.max(1, parseInt(message.maxRounds, 10) || 24));
+            if (message.contextTokens !== undefined) {
+                var ctxTokens = Math.floor(Number(message.contextTokens));
+                if (isFinite(ctxTokens) && ctxTokens > 0) _toolContextTokens = ctxTokens;
+            }
             break;
 
         case 'modelsList':
@@ -423,7 +429,7 @@ window.addEventListener('message', (event) => {
                         ' chars)',
                     '🔍'
                 );
-                _readFilesBatch.push(message);
+                recordToolResult(message.path, message.content);
                 if (_readFileTimer) clearTimeout(_readFileTimer);
                 _readFileTimer = setTimeout(flushToolBatch, 600);
             }
@@ -451,10 +457,10 @@ window.addEventListener('message', (event) => {
                         ' entradas',
                     '📂'
                 );
-                _readFilesBatch.push({
-                    path: message.path + ' (listado)',
-                    content: message.listing || '(vacío)'
-                });
+                recordToolResult(
+                    message.path + ' (listado)',
+                    message.listing || '(vacío)'
+                );
                 if (_readFileTimer) clearTimeout(_readFileTimer);
                 _readFileTimer = setTimeout(function () {
                     flushToolBatch();
@@ -475,10 +481,10 @@ window.addEventListener('message', (event) => {
                     '🔍 «' + escapeHtml(message.query) + '» → ' + sFiles.length + ' resultados',
                     '🔍'
                 );
-                _readFilesBatch.push({
-                    path: 'search:' + message.query,
-                    content: sFiles.length ? sFiles.join('\n') : '(sin resultados)'
-                });
+                recordToolResult(
+                    'search:' + message.query,
+                    sFiles.length ? sFiles.join('\n') : '(sin resultados)'
+                );
                 if (_readFileTimer) clearTimeout(_readFileTimer);
                 _readFileTimer = setTimeout(function () {
                     flushToolBatch();
@@ -499,10 +505,10 @@ window.addEventListener('message', (event) => {
                     '🗂️ ' + escapeHtml(message.pattern || '**/*') + ' → ' + gFiles.length + ' archivos',
                     '🗂️'
                 );
-                _readFilesBatch.push({
-                    path: 'glob:' + (message.pattern || '**/*'),
-                    content: gFiles.length ? gFiles.join('\n') : '(sin resultados)'
-                });
+                recordToolResult(
+                    'glob:' + (message.pattern || '**/*'),
+                    gFiles.length ? gFiles.join('\n') : '(sin resultados)'
+                );
                 if (_readFileTimer) clearTimeout(_readFileTimer);
                 _readFileTimer = setTimeout(function () {
                     flushToolBatch();

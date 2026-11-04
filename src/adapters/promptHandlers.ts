@@ -12,6 +12,12 @@ import { ConnectionStore } from '../core/connectionStore';
 import { getModelMaxContextWindow } from '../core/contextWindow';
 import { AgentState, AgentLoopContext, loadProjectRules, agentLoopOllama } from './agentLoop';
 import { DiffContext, maybeAutoTriggerDiff } from './diffHandlers';
+import {
+    DEFAULT_MAX_TOOL_ROUNDS,
+    clampToolRounds,
+    resolveToolContextTokens,
+    toolContextShare
+} from '../core/toolBudget';
 import { handleOpenFile } from './toolHandlers';
 import { clearAgentActivity } from './statusBar';
 import { streamFromGiskardSys, StreamContext } from './streamManager';
@@ -48,7 +54,8 @@ export interface PromptHost {
         extractedPath?: string,
         includeActiveFile?: boolean,
         tabId?: string,
-        connectionTag?: string
+        connectionTag?: string,
+        autoFollowUp?: boolean
     ): Promise<void>;
     streamOllamaFallback(
         fullPrompt: string,
@@ -68,19 +75,25 @@ export async function handlePrompt(
     model: string,
     includeActiveFile: boolean,
     contextType: string,
-    tabId?: string
+    tabId?: string,
+    autoFollowUp?: boolean
 ): Promise<void> {
     const view = host.getView();
     if (!view) return;
 
-    // Auto-open file if prompt explicitly requests opening a file
-    const targetPathMatch = extractOpenFileTarget(prompt);
-    if (targetPathMatch) {
-        await handleOpenFile(targetPathMatch);
-    }
+    // Auto-open file if prompt explicitly requests opening a file. En un
+    // auto-follow-up el "prompt" es contexto de archivos, no una orden del
+    // usuario: no se deben disparar efectos laterales (abrir editor / apply).
+    let targetPathMatch: string | undefined;
+    if (!autoFollowUp) {
+        targetPathMatch = extractOpenFileTarget(prompt);
+        if (targetPathMatch) {
+            await handleOpenFile(targetPathMatch);
+        }
 
-    // Conversational apply flow ("aplícala", "hazlo", "sí"...) — promptBuilder
-    if (await maybeApplyLastResponse(host, prompt, model, tabId, targetPathMatch)) return;
+        // Conversational apply flow ("aplícala", "hazlo", "sí"...) — promptBuilder
+        if (await maybeApplyLastResponse(host, prompt, model, tabId, targetPathMatch)) return;
+    }
 
     let fullPrompt = prompt;
 
@@ -155,6 +168,22 @@ export async function handlePrompt(
     const resolvedRemoteUrl = target.resolvedRemoteUrl;
     const apiKey = target.apiKey;
     const targetTag = target.targetTag;
+
+    // Wave 023: el presupuesto real es la ventana de tokens del modelo. Se
+    // publica antes de generar para que el bucle de tools del webview arme el
+    // follow-up con el tamano correcto (35% remoto con historial, 75% sin el).
+    const config = vscode.workspace.getConfiguration('giskard-assistant');
+    const overrides = host.store.getModelOverrides(targetModel);
+    view.webview.postMessage({
+        type: 'toolLoopLimits',
+        maxRounds: clampToolRounds(config.get<number>('maxToolRounds', DEFAULT_MAX_TOOL_ROUNDS)),
+        contextTokens: resolveToolContextTokens(
+            targetModel,
+            overrides?.numPredict,
+            toolContextShare(isRemoteConnection),
+            config.get<number>('maxToolContextTokens', 0)
+        )
+    });
 
     if (includeActiveFile) {
         fullPrompt = includeActiveFileContext(fullPrompt, maxContext, targetModel);
@@ -260,7 +289,8 @@ export async function handlePrompt(
                 targetPathMatch,
                 includeActiveFile,
                 tabId,
-                targetTag
+                targetTag,
+                autoFollowUp
             );
             return;
         }

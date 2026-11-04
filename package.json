@@ -322,10 +322,17 @@
         },
         "giskard-assistant.maxToolRounds": {
           "type": "number",
-          "default": 6,
+          "default": 24,
           "minimum": 1,
-          "maximum": 20,
-          "description": "Máximo de rondas automáticas de tools (leer → re-preguntar al modelo) por mensaje del usuario. Al agotarse, el bucle se detiene para no desbordar el contexto; sube el valor si el modelo necesita explorar más archivos."
+          "maximum": 50,
+          "description": "Tope de seguridad de rondas automáticas de tools por mensaje del usuario. El límite real es el presupuesto de tokens (maxToolContextTokens); este fusible solo corta bucles patológicos."
+        },
+        "giskard-assistant.maxToolContextTokens": {
+          "type": "number",
+          "default": 0,
+          "minimum": 0,
+          "maximum": 200000,
+          "description": "Tope de tokens para el contexto acumulado de tools en cada ronda. 0 = automático según la ventana del modelo (35% en proveedores remotos, 75% en giskard-sys)."
         },
         "giskard-assistant.defaultModel": {
           "type": "string",

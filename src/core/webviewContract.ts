@@ -69,10 +69,12 @@ export interface ToolPermissionModeMessage {
     mode: 'ask' | 'auto';
 }
 
-/** Presupuesto anti-bucle del webview: rondas automáticas de tools por turno */
+/** Presupuesto anti-bucle del webview: rondas y tokens por turno */
 export interface ToolLoopLimitsMessage {
     type: 'toolLoopLimits';
     maxRounds: number;
+    /** Tokens disponibles para el contexto acumulado de tools en cada ronda. */
+    contextTokens?: number;
 }
 
 export interface SettingsErrorMessage {
@@ -277,6 +279,8 @@ export interface SendPromptMessage {
     tabId?: string;
     includeActiveFile?: boolean;
     contextType?: string;
+    /** true = re-prompt automático del bucle de tools (no resetea caps ni historial de contexto) */
+    autoFollowUp?: boolean;
     /** Estado del checkbox (ui legacy del webview; no afecta el routing) */
     checked?: boolean;
 }

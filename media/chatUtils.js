@@ -10,6 +10,37 @@ function escapeHtml(str) {
     return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
+/**
+ * Estimacion de tokens sin tokenizer — espejo exacto de
+ * src/core/contextWindow.ts para que el presupuesto del webview y el recorte
+ * del host midan lo mismo. Solo se usa para presupuestar, no para facturar.
+ */
+function estimateTokens(text) {
+    if (!text) return 0;
+    let nonAscii = 0;
+    for (let i = 0; i < text.length; i++) {
+        if (text.charCodeAt(i) > 127) nonAscii++;
+    }
+    return Math.max(1, Math.ceil((text.length + nonAscii * 0.5) / 3.2));
+}
+
+/** Recorta texto a maxTokens estimados conservando el inicio (misma semantica que el host). */
+function sliceTextByTokens(text, maxTokens) {
+    if (!text || maxTokens <= 0) return '';
+    if (estimateTokens(text) <= maxTokens) return text;
+    let low = 0;
+    let high = text.length;
+    while (low < high) {
+        const mid = Math.ceil((low + high) / 2);
+        if (estimateTokens(text.slice(0, mid)) <= maxTokens) {
+            low = mid;
+        } else {
+            high = mid - 1;
+        }
+    }
+    return text.slice(0, low);
+}
+
 let _lastUserPrompt = ''; // saved to allow re-injection after file reads
 let _toolCallDepth = 0; // anti-loop: limit re-injection to 1 level
 let _pendingApproval = false;
