@@ -1,5 +1,16 @@
 # CHANGELOG — Giskard Assistant (VSCode Extension)
 
+## [4.8.0] - 2026-11-03
+
+### Added
+- **Agent Manager con bucle agéntico read-only (wave 025):** los runs remotos del Agent Manager ya no disparan un prompt ciego: usan el mismo núcleo del bucle host-side (`core/agentLoopCore.ts`, puro de vscode con sinks) con herramientas de lectura del workspace (`read_file`/`list_dir`/`search`/`glob`). El OutputChannel narra pasos, llamadas a tools y resultados; la tarea puede leer el proyecto real antes de responder. `maxToolRounds` acota las rondas y el presupuesto real es la ventana del modelo.
+- **Exclusiones de VS Code honradas aunque traigan `when` (wave 026):** `files.exclude`/`search.exclude` con valores objeto se aplanan por su clave — lo que el editor oculta ya no se filtra al agente ni al índice (el `when` dinámico no se evalúa; dirección fail-safe).
+
+### Fixed
+- **`/project/map` sin promesas falsas (wave 026):** los patrones con globs (`*.log`) son inoperables en el índice del backend (matchea por segmento); se separan del envío, no se persisten y el webview avisa "N patrón(es) con globs NO aplican al índice".
+- **Router del webview bajo el size gate (wave 026):** `chatRouter.js` 675 → 270 líneas; el ciclo del stream vive en `chatStreamHandlers.js` y los resultados de tools en `chatToolResults.js` (extracción byte-exacta, cero cambio de comportamiento).
+- El Guard anti double-dispatch y el drift guard de `streamAborted` quedan realineados a los archivos tras la extracción.
+
 ## [4.7.0] - 2026-10-28
 
 ### Added
