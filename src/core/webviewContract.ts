@@ -212,6 +212,17 @@ export interface ToolWriteFileResultMessage {
     error?: string;
 }
 
+export interface ToolEditFileResultMessage {
+    type: 'toolEditFileResult';
+    id: number;
+    path: string;
+    success?: boolean;
+    /** Cantidad de reemplazos aplicados (1, o N con replaceAll). */
+    count?: number;
+    mode?: 'replace';
+    error?: string;
+}
+
 export interface ToolExecResultMessage {
     type: 'toolExecResult';
     id: number;
@@ -266,6 +277,7 @@ export type HostToWebviewMessage =
     | ToolReadFileResultMessage
     | ToolListDirResultMessage
     | ToolWriteFileResultMessage
+    | ToolEditFileResultMessage
     | ToolExecResultMessage
     | ToolSearchResultMessage
     | ToolGlobResultMessage;
@@ -447,6 +459,15 @@ export interface ToolWriteFileMessage {
     approved?: boolean;
 }
 
+export interface ToolEditFileMessage {
+    type: 'toolEditFile';
+    path: string;
+    oldText: string;
+    newText: string;
+    replaceAll?: boolean;
+    id: number;
+}
+
 export interface ToolListDirMessage {
     type: 'toolListDir';
     path: string;
@@ -542,6 +563,7 @@ export type WebviewToHostMessage =
     | SearchSmitheryMessage
     | ToolReadFileMessage
     | ToolWriteFileMessage
+    | ToolEditFileMessage
     | ToolListDirMessage
     | ToolSearchMessage
     | ToolGlobMessage

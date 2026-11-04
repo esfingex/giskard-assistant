@@ -50,6 +50,7 @@ import {
     handleOpenFile,
     handleToolReadFile,
     handleToolWriteFile,
+    handleToolEditFile,
     handleToolExec,
     handleToolListDir,
     handleToolSearch,
@@ -225,6 +226,19 @@ export function setWebviewMessageListener(webview: vscode.Webview, deps: ChatRou
                 case 'toolWriteFile':
                     setAgentActivity(`escribiendo ${data.path}…`);
                     await handleToolWriteFile(deps.getView(), data.path, data.content, data.id);
+                    break;
+                case 'toolEditFile':
+                    // Wave 033: reemplazo quirúrgico old_text→new_text con
+                    // aprobación (capacidad de efecto = gate, como write_file).
+                    setAgentActivity(`editando ${data.path}…`);
+                    await handleToolEditFile(
+                        deps.getView(),
+                        data.path,
+                        data.oldText,
+                        data.newText,
+                        Boolean(data.replaceAll),
+                        data.id
+                    );
                     break;
                 case 'toolListDir':
                     setAgentActivity(`listando ${data.path}…`);

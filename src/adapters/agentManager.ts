@@ -102,14 +102,15 @@ const AGENT_LOOP_TOOL_PROTOCOL = `
 Tienes herramientas de LECTURA del workspace abierto. Para pedir una, emite
 exactamente (sin texto alrededor en la misma línea):
 [TOOL_CALL]{"tool":"read_file","args":{"path":"src/main.ts"}}[/END_TOOL]
-Herramientas disponibles (todas read-only):
+Herramientas disponibles (todas read-only — estos runs corren en background
+sin supervisión: no se aplican ediciones ni comandos):
 - read_file: {"path"} — ruta relativa a la raíz del proyecto.
 - list_dir: {"path"} — lista un directorio.
 - search: {"query"} — texto a buscar en el proyecto.
 - glob: {"pattern"} — patrón de archivos (ej. "src/**/*.ts").
 Reglas: rutas relativas al workspace; pide todas las que necesites antes de
-responder; NO uses rutas absolutas ni herramientas de escritura/exec (no
-existen aquí). Cuando tengas suficiente contexto, responde completo sin
+responder; NO uses rutas absolutas ni herramientas de escritura/exec/edit
+(no existen aquí). Cuando tengas suficiente contexto, responde completo sin
 tool calls. Si propones cambios de código, entrega el bloque con la ruta
 del archivo como primera línea de comentario.`;
 

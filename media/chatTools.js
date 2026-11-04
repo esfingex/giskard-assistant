@@ -88,7 +88,12 @@ function normalizeToolCall(call) {
             : Array.isArray(args.args)
               ? args.args
               : undefined,
-        content: call.content || args.content
+        content: call.content || args.content,
+        oldText: call.old_text || args.old_text || call.oldText || args.oldText,
+        newText: call.new_text || args.new_text || call.newText || args.newText,
+        replaceAll: Boolean(
+            call.replace_all || args.replace_all || call.replaceAll || args.replaceAll
+        )
     };
 }
 
@@ -128,7 +133,13 @@ var TOOL_ACTION_ALIASES = {
     run_command: 'exec',
     shell: 'exec',
     bash: 'exec',
-    write_file: 'write_file'
+    write_file: 'write_file',
+    edit_file: 'edit_file',
+    editfile: 'edit_file',
+    edit: 'edit_file',
+    str_replace: 'edit_file',
+    apply_edit: 'edit_file',
+    patch: 'edit_file'
 };
 
 function canonicalToolAction(action) {
@@ -325,6 +336,51 @@ function dispatchToolCalls(toolCalls) {
                             'ERROR: el usuario descartó la escritura de ' +
                                 (call.path || '') +
                                 ' (no respondió la tarjeta de aprobación). El archivo NO fue escrito; continúa tu respuesta sin él.'
+                        );
+                    }
+                );
+                break;
+            }
+            case 'edit_file': {
+                // Wave 033: edición quirúrgica old_text→new_text. La tarjeta
+                // muestra el antes/después (fail-closed como write_file) y el
+                // rechazo/timeout re-inyecta feedback al modelo (wave 028).
+                var oldPreview = String(call.oldText || '').slice(0, 300);
+                var newPreview = String(call.newText || '').slice(0, 300);
+                showToolApprovalCard(
+                    'Editar archivo: <code>' + escapeHtml(call.path) + '</code>',
+                    'old_text →<pre style="white-space:pre-wrap;max-height:80px;overflow:auto;margin:4px 0;">' +
+                        escapeHtml(oldPreview) +
+                        '</pre>new_text →<pre style="white-space:pre-wrap;max-height:80px;overflow:auto;margin:4px 0;">' +
+                        escapeHtml(newPreview) +
+                        '</pre>' +
+                        (call.replaceAll ? '<div>⚠️ replaceAll: reemplaza TODAS las ocurrencias.</div>' : ''),
+                    () => {
+                        appendSystemMessage(
+                            '✅ Aprobado: editando <code>' + escapeHtml(call.path) + '</code>...',
+                            '📝'
+                        );
+                        vscode.postMessage({
+                            type: 'toolEditFile',
+                            path: call.path,
+                            oldText: call.oldText,
+                            newText: call.newText,
+                            replaceAll: Boolean(call.replaceAll),
+                            id: Date.now()
+                        });
+                    },
+                    () => {
+                        appendSystemMessage(
+                            '⛔ Edición descartada por el usuario para <code>' +
+                                escapeHtml(call.path) +
+                                '</code>.',
+                            '🛡️'
+                        );
+                        queueToolFeedback(
+                            'edit_file ' + (call.path || ''),
+                            'ERROR: el usuario descartó la edición de ' +
+                                (call.path || '') +
+                                ' (no respondió la tarjeta de aprobación). El archivo NO fue modificado; continúa sin él.'
                         );
                     }
                 );

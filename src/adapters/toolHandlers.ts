@@ -8,6 +8,7 @@ import * as path from 'path';
 import { getConnectorUrl, getClientId, fetchWithTimeout, getExclusionPatterns } from '../core/api';
 import { buildExcludeGlob, isExcludedPath } from '../core/exclusions';
 import { readGiskardEnvelope } from '../core/httpJson';
+import { applyTextReplacement } from '../core/textEdits';
 import { DEFAULT_EXCLUDE_DIRS } from '../core/constants';
 // Ciclo ESM seguro: function declarations hoisted, sin uso a nivel de evaluación de módulo.
 import { applyCodeToDocument } from './toolApply';
@@ -231,6 +232,73 @@ export async function handleToolWriteFile(
         }
     } catch (err: any) {
         view.webview.postMessage({ type: 'toolWriteFileResult', id, error: err.message, path: targetPath });
+    }
+}
+
+/**
+ * Wave 033 — edit_file: reemplazo quirúrgico por old_text exacto (la tool
+ * que los agentes esperan: coincidencia byte a byte, 0/N ocurrencias son
+ * error honesto con recuento; replaceAll=true opta por el múltiple).
+ * Rutas relativas al workspace, con el mismo sandbox/exclusiones que el
+ * resto de las tools de efecto. El cambio entra por WorkspaceEdit (undo
+ * disponible en el editor), no por reescritura ciega del archivo.
+ */
+export async function handleToolEditFile(
+    view: vscode.WebviewView | undefined,
+    targetPath: string,
+    oldText: string,
+    newText: string,
+    replaceAll: boolean,
+    id: number
+) {
+    if (!view) return;
+    try {
+        const targetUri = resolveWorkspaceUri(targetPath);
+        if (
+            targetUri &&
+            isExcludedPath(vscode.workspace.asRelativePath(targetUri, false), getExclusionPatterns())
+        ) {
+            throw new Error(`Archivo excluido por File Exclusions: ${targetPath}`);
+        }
+        const doc = await resolveWorkspaceFile(targetPath);
+        if (!doc) throw new Error(`Archivo no encontrado en el workspace: ${targetPath}`);
+
+        const result = applyTextReplacement(doc.getText(), oldText, newText, replaceAll);
+        if (!result.ok) throw new Error(result.error);
+
+        // WorkspaceEdit: replace por RANGO exacto (no reescribe el archivo
+        // entero) y el usuario tiene undo nativo.
+        const edit = new vscode.WorkspaceEdit();
+        const rel = doc.getText();
+        let searchFrom = 0;
+        let ranges = 0;
+        for (;;) {
+            const at = rel.indexOf(oldText, searchFrom);
+            if (at === -1) break;
+            edit.replace(doc.uri, new vscode.Range(doc.positionAt(at), doc.positionAt(at + oldText.length)), newText);
+            ranges++;
+            searchFrom = at + oldText.length;
+            if (!replaceAll) break;
+        }
+        const applied = await vscode.workspace.applyEdit(edit);
+        if (!applied) throw new Error('VS Code rechazó el WorkspaceEdit (archivo ro/read-only?)');
+        if (doc.isDirty) await doc.save();
+
+        view.webview.postMessage({
+            type: 'toolEditFileResult',
+            id,
+            path: targetPath,
+            success: true,
+            mode: 'replace',
+            count: ranges || result.occurrences
+        });
+    } catch (err: any) {
+        view.webview.postMessage({
+            type: 'toolEditFileResult',
+            id,
+            path: targetPath,
+            error: err?.message || String(err)
+        });
     }
 }
 

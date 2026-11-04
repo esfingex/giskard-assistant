@@ -155,6 +155,31 @@ function handleToolResultMessage(message) {
             }
             break;
 
+        case 'toolEditFileResult':
+            if (message.error) {
+                appendActivityPill('Error editando <code>' + escapeHtml(message.path) + '</code>: ' + escapeHtml(message.error), '❌');
+                queueToolFeedback(
+                    'edit_file ' + (message.path || ''),
+                    'ERROR editando el archivo: ' + message.error
+                );
+            } else if (message.success) {
+                appendActivityPill(
+                    'Editar <code>' +
+                        escapeHtml(message.path) +
+                        '</code> — ' +
+                        (message.count || 1) +
+                        ' reemplazo(s) aplicado(s) en el editor (undo disponible).',
+                    '📝'
+                );
+                queueToolFeedback(
+                    'edit_file ' + (message.path || ''),
+                    'OK: la edición fue aplicada — ' +
+                        (message.count || 1) +
+                        ' reemplazo(s). El archivo cambió; podés releerlo si necesitás confirmar.'
+                );
+            }
+            break;
+
         case 'toolExecResult':
             if (message.error) {
                 // Wave 028: el ícono ya es ❌ — el prefijo en el texto lo

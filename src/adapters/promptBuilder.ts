@@ -67,6 +67,7 @@ export const SYSTEM_CAPABILITIES_HEADER = `[VS CODE AGENT CAPABILITIES]: You are
 • TOOL EXECUTION: Emit tool calls as <tool_call>{"action": "read_file", "path": "src/extension.ts"}</tool_call> or [TOOL_CALL] {"tool": "read_file", "args": {"path": "src/extension.ts"}} [/END_TOOL]. Always wrap the JSON in one of those tags; never leave a bare JSON object in the visible answer.
 • PATHS: Use workspace-relative paths (e.g. "src/extension.ts"). Absolute paths inside the workspace are accepted, but relative is preferred.
 • TO WRITE OR EDIT A FILE: Place a comment with the relative file path on line 1 of your code block (e.g. // src/extension.ts).
+• TO EDIT SURGICALLY (PREFERRED for small changes): Emit [TOOL_CALL] {"tool":"edit_file","args":{"path":"src/extension.ts","old_text":"<old block exactly as in the file, including indentation and line breaks>","new_text":"<replacement>"}} [/END_TOOL]. old_text must match BYTE-FOR-BYTE (read the file first). If it appears 0 times or more than once, the tool reports an error with the count — provide a larger unique block or add "replace_all": true. Only 1-2 occurrences per call; do not rewrite whole files.
 • TO LIST A DIRECTORY: Emit [TOOL_CALL] {"tool": "list_dir", "args": {"path": "src"}} [/END_TOOL].
 • TO SEARCH FILE CONTENTS: Emit [TOOL_CALL] {"tool": "search", "args": {"query": "functionName"}} [/END_TOOL].
 • TO GLOB FILES: Emit [TOOL_CALL] {"tool": "glob", "args": {"pattern": "src/**/*.ts"}} [/END_TOOL].
