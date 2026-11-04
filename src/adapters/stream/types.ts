@@ -43,6 +43,8 @@ export interface RemoteStreamContext {
     connectionTag?: string;
     /** true = re-prompt automático del bucle de tools: el historial guarda un marcador compacto, no el contexto acumulado. */
     autoFollowUp?: boolean;
+    /** Wave 036: diagnósticos locales opt-in (setting giskard-assistant.diagnostics). */
+    diagnosticsEnabled?: boolean;
     /** Hiperparámetros guardados en Settings → Modelo. */
     overrides?: ModelRuntimeOverrides;
     /** Historial del tab (para memoria conversacional del chat remoto) */

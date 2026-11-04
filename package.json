@@ -96,6 +96,11 @@
     },
     "commands": [
       {
+        "command": "giskard-assistant.showDiagnostics",
+        "title": "Giskard: Diagnósticos del chat (TTFB, cortes, errores)",
+        "category": "Giskard"
+      },
+      {
         "command": "giskard-assistant.toggleConnectionActive",
         "title": "Enable / Disable AI Connection",
         "icon": "$(sync)"
@@ -319,6 +324,11 @@
           ],
           "default": "ask",
           "description": "Permisos de las herramientas del agente: aprobar cada write_file/exec (ask) o confianza total (auto)."
+        },
+        "giskard-assistant.diagnostics": {
+          "type": "boolean",
+          "default": false,
+          "description": "Diagnósticos locales del streaming (TTFB, finish_reason, errores, tokens estimados) en el canal 'Giskard Diagnostics'. Todo queda en memoria local; nada sale de tu máquina."
         },
         "giskard-assistant.maxToolRounds": {
           "type": "number",

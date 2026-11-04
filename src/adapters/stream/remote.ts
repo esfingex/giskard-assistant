@@ -16,6 +16,7 @@ import {
     trimHistory,
     type ChatMessage
 } from '../../core/contextWindow';
+import { recordDiag, setDiagnosticsEnabled } from '../../core/chatDiagnostics';
 import {
     buildChatRequestBody,
     parseChatSseData,
@@ -64,6 +65,14 @@ export async function streamFromRemoteApi(
     // combinado numPredict=4096 amputaba a media respuesta los reportes de
     // los modelos 128k; el override solo manda si pidió MÁS).
     const maxResponseTokens = streamOutputBudget(maxCtx, ctx.overrides?.numPredict);
+    // Wave 036: diagnósticos locales opt-in (TTFB, finish, errores).
+    setDiagnosticsEnabled(Boolean(ctx.diagnosticsEnabled));
+    recordDiag({
+        kind: 'start',
+        model,
+        provider: ctx.connectionTag || '',
+        detail: `ventana=${maxCtx} · salida=${maxResponseTokens} tok`
+    });
     const promptBudget = promptTokenBudget(maxCtx, maxResponseTokens);
 
     // Memoria conversacional: el chat remoto reenvía el historial del tab
@@ -227,6 +236,11 @@ export async function streamFromRemoteApi(
                 firstTokenSeen = true; // primer token: latido y timer TTFB fuera
                 clearInterval(heartbeatId);
                 clearTimeout(timeoutId);
+                recordDiag({
+                    kind: 'firstToken',
+                    model,
+                    ms: Date.now() - queueStartedAt
+                });
             }
             // Razonamiento y contenido pueden venir en el mismo chunk.
             if (delta.reasoning) emitter!.push(delta.reasoning, true);
@@ -287,6 +301,12 @@ export async function streamFromRemoteApi(
                 tabId
             });
         }
+        recordDiag({
+            kind: 'end',
+            model,
+            ms: Date.now() - queueStartedAt,
+            detail: `finish=${lastFinish || 'stop'} · chars=${answerText.length} · ~${estimateTokens(answerText)} tok`
+        });
 
         ctx.saveTabHistory?.(
             tabId,
@@ -303,6 +323,15 @@ export async function streamFromRemoteApi(
     } catch (err: any) {
         const partial = emitter ? emitter.finish().answer : ctx.lastBotResponse.text || '';
         ctx.lastBotResponse.text = partial;
+        // Wave 036: el error entra al anillo de diagnóstico (abort del
+        // usuario = info, no error — es una decisión, no una falla).
+        recordDiag({
+            kind: err?.name === 'AbortError' ? 'info' : 'error',
+            model,
+            detail: (err?.name === 'AbortError'
+                ? 'cancelado por el usuario'
+                : String(err?.message || err).slice(0, 200))
+        });
 
         if (err?.name === 'AbortError') {
             if (timedOut) {

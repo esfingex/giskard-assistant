@@ -34,6 +34,7 @@ import { registerConnectionCommands } from './adapters/connectionCommands';
 import { registerMcpCommands } from './adapters/mcpCommands';
 import { registerTreeCommands } from './adapters/treeCommands';
 import { registerChatCommands, passiveStartupCheck } from './adapters/chatCommands';
+import { registerDiagnosticsCommands } from './adapters/diagnosticsCommands';
 
 export async function activate(context: vscode.ExtensionContext) {
     console.log('🚀 Giskard Assistant v4.2.0 activada (GPL-3.0)');
@@ -105,7 +106,8 @@ export async function activate(context: vscode.ExtensionContext) {
             modelSettingsProvider,
             provider
         }),
-        ...registerChatCommands({ context, store, provider })
+        ...registerChatCommands({ context, store, provider }),
+        ...registerDiagnosticsCommands(context)
     );
 
     // 3. Verificación Pasiva en Activación (sin acciones automáticas)

@@ -344,6 +344,10 @@ export class GiskardChatWebviewProvider implements vscode.WebviewViewProvider {
             lastBotResponse: { text: '' },
             connectionTag,
             autoFollowUp,
+            // Wave 036: diagnósticos locales opt-in.
+            diagnosticsEnabled: vscode.workspace
+                .getConfiguration('giskard-assistant')
+                .get<boolean>('diagnostics', false),
             overrides: this._store.getModelOverrides(model),
             maybeAutoTriggerDiff: (u, r, p, f) => maybeAutoTriggerDiff(this._diffCtx(), u, r, p, f),
             clearAbort: () => {
