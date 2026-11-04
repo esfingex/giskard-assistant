@@ -157,7 +157,9 @@ function handleToolResultMessage(message) {
 
         case 'toolExecResult':
             if (message.error) {
-                appendActivityPill('❌ Error ejecutando: ' + escapeHtml(message.error), '❌');
+                // Wave 028: el ícono ya es ❌ — el prefijo en el texto lo
+                // duplicaba ("❌ ❌ Error ejecutando…").
+                appendActivityPill('Error ejecutando: ' + escapeHtml(message.error), '❌');
                 queueToolFeedback(
                     'exec ' + (message.command || ''),
                     'ERROR ejecutando comando: ' + message.error

@@ -5,15 +5,10 @@
 
 import * as vscode from 'vscode';
 import * as path from 'path';
-import {
-    GiskardResponse,
-    getConnectorUrl,
-    getClientId,
-    fetchWithTimeout,
-    getExclusionPatterns
-} from '../core/api';
-import { DEFAULT_EXCLUDE_DIRS } from '../core/constants';
+import { getConnectorUrl, getClientId, fetchWithTimeout, getExclusionPatterns } from '../core/api';
 import { buildExcludeGlob, isExcludedPath } from '../core/exclusions';
+import { readGiskardEnvelope } from '../core/httpJson';
+import { DEFAULT_EXCLUDE_DIRS } from '../core/constants';
 // Ciclo ESM seguro: function declarations hoisted, sin uso a nivel de evaluación de módulo.
 import { applyCodeToDocument } from './toolApply';
 
@@ -247,13 +242,16 @@ export async function handleToolExec(
 ) {
     if (!view) return;
     try {
+        // Wave 028: res.json() crudo convertía cualquier cuerpo no-JSON del
+        // backend (proxy, error, HTML) en un SyntaxError crudo dentro de la
+        // pill. El helper verifica ok/CT y reporta status + preview real.
         const res = await fetchWithTimeout(`${getConnectorUrl()}/exec`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'X-Client-Id': getClientId() },
             body: JSON.stringify({ command, args })
         });
-        const data: GiskardResponse<string> = await res.json();
-        if (!data.success) throw new Error(data.error || 'Error ejecutando comando');
+        const data = await readGiskardEnvelope(res);
+        if (!data.success) throw new Error(String(data.error || 'Error ejecutando comando'));
         view.webview.postMessage({ type: 'toolExecResult', id, output: data.data });
     } catch (err: any) {
         view.webview.postMessage({ type: 'toolExecResult', id, error: err.message });

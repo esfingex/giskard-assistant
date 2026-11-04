@@ -25,6 +25,9 @@ function showToolApprovalCard(title, detail, onApprove, onDeny) {
         title +
         '</b><br>' +
         detail +
+        // Wave 028: el timeout de 60s era invisible — el operador no sabía
+        // que ignorar la tarjeta cancela la petición del modelo.
+        '<div style="opacity:0.75;margin-top:4px;">⏱ La petición se descarta en 60 segundos si no respondes.</div>' +
         '</div>';
     const btnApprove = document.createElement('button');
     btnApprove.className = 'giskard-btn giskard-btn-primary';
@@ -290,6 +293,8 @@ function dispatchToolCalls(toolCalls) {
                     break;
                 }
                 // Gate real (wave 012): sin aprobacion NO se escribe.
+                // Wave 028: rechazo/timeout → feedback al modelo, que deja de
+                // asumir que la escritura ocurrió (texto truncado pre-wave).
                 showToolApprovalCard(
                     'Escribir archivo: <code>' + escapeHtml(call.path) + '</code>',
                     'Contenido: <pre style="white-space:pre-wrap;max-height:80px;overflow:auto;margin:4px 0;">' +
@@ -308,13 +313,20 @@ function dispatchToolCalls(toolCalls) {
                             id: Date.now()
                         });
                     },
-                    () =>
+                    () => {
                         appendSystemMessage(
                             '⛔ Escritura descartada por el usuario para <code>' +
                                 escapeHtml(call.path) +
                                 '</code>.',
                             '🛡️'
-                        )
+                        );
+                        queueToolFeedback(
+                            'write_file ' + (call.path || ''),
+                            'ERROR: el usuario descartó la escritura de ' +
+                                (call.path || '') +
+                                ' (no respondió la tarjeta de aprobación). El archivo NO fue escrito; continúa tu respuesta sin él.'
+                        );
+                    }
                 );
                 break;
             }
@@ -370,11 +382,18 @@ function dispatchToolCalls(toolCalls) {
                             id: Date.now()
                         });
                     },
-                    () =>
+                    () => {
                         appendSystemMessage(
                             '⛔ Comando descartado por el usuario: <code>' + escapeHtml(cmdStr) + '</code>.',
                             '🛡️'
-                        )
+                        );
+                        queueToolFeedback(
+                            'exec ' + (call.command || ''),
+                            'ERROR: el usuario descartó la ejecución de ' +
+                                cmdStr +
+                                ' (no respondió la tarjeta de aprobación). El comando NO corrió; continúa sin él.'
+                        );
+                    }
                 );
                 break;
             }

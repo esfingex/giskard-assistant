@@ -11,3 +11,4 @@ agent-framework/skills/ui-ux-pro-max-skill/
 # Directorios privados - no commitear
 .planning/
 .codewhale/
+.sandbox/
