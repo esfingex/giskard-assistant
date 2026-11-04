@@ -16,6 +16,7 @@ import { sendMcpServersList } from './mcpHandlers';
 
 import { clearAgentActivity } from './statusBar';
 import { ChatMessage, getModelMaxContextWindow, trimHistory } from '../core/contextWindow';
+import { buildTabHistoryKey } from '../core/chatHistory';
 import { AgentState, AgentLoopContext, autoVerifyAndFix } from './agentLoop';
 import {
     StreamContext,
@@ -348,6 +349,15 @@ export class GiskardChatWebviewProvider implements vscode.WebviewViewProvider {
             diagnosticsEnabled: vscode.workspace
                 .getConfiguration('giskard-assistant')
                 .get<boolean>('diagnostics', false),
+            // Wave 038: historial aislable por (modelo, proveedor).
+            historyKey: buildTabHistoryKey(
+                tabId,
+                model,
+                connectionTag,
+                vscode.workspace
+                    .getConfiguration('giskard-assistant')
+                    .get<boolean>('isolateHistoryByModel', false)
+            ),
             overrides: this._store.getModelOverrides(model),
             maybeAutoTriggerDiff: (u, r, p, f) => maybeAutoTriggerDiff(this._diffCtx(), u, r, p, f),
             clearAbort: () => {

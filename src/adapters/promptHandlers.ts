@@ -11,6 +11,7 @@ import { ConnectionModelsGroup } from '../core/api';
 import { ConnectionStore } from '../core/connectionStore';
 import { getModelMaxContextWindow } from '../core/contextWindow';
 import { AgentState, AgentLoopContext, loadProjectRules, agentLoopOllama } from './agentLoop';
+import { buildTabHistoryKey } from '../core/chatHistory';
 import { DiffContext, maybeAutoTriggerDiff } from './diffHandlers';
 import {
     DEFAULT_MAX_TOOL_ROUNDS,
@@ -173,6 +174,10 @@ export async function handlePrompt(
     // publica antes de generar para que el bucle de tools del webview arme el
     // follow-up con el tamano correcto (35% remoto con historial, 75% sin el).
     const config = vscode.workspace.getConfiguration('giskard-assistant');
+    // Wave 038: historial aislable por (modelo, proveedor) — el host conoce
+    // el tag exacto, así que la clave del hilo se calcula acá.
+    const isolateHistory = config.get<boolean>('isolateHistoryByModel', false);
+    const buildHistoryKey = (model: string) => buildTabHistoryKey(tabId, model, targetTag, isolateHistory);
     const overrides = host.store.getModelOverrides(targetModel);
     view.webview.postMessage({
         type: 'toolLoopLimits',
@@ -241,7 +246,8 @@ export async function handlePrompt(
                 prompt,
                 targetPathMatch,
                 includeActiveFile,
-                tabId
+                tabId,
+                buildHistoryKey(localModelName)
             );
             return;
         }
@@ -310,7 +316,8 @@ export async function handlePrompt(
                 prompt,
                 targetPathMatch,
                 includeActiveFile,
-                tabId
+                tabId,
+                buildHistoryKey(targetModel)
             );
             return;
         }
@@ -336,7 +343,8 @@ export async function handlePrompt(
                 prompt,
                 targetPathMatch,
                 includeActiveFile,
-                tabId
+                tabId,
+                buildHistoryKey(targetModel)
             );
             return;
         }

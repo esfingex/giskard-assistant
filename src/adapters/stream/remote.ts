@@ -77,7 +77,7 @@ export async function streamFromRemoteApi(
 
     // Memoria conversacional: el chat remoto reenvía el historial del tab
     // (antes mandaba un solo mensaje user — amnesia total entre turnos).
-    const priorHistory = ctx.getTabHistory ? ctx.getTabHistory(tabId) : [];
+    const priorHistory = ctx.getTabHistory ? ctx.getTabHistory(ctx.historyKey || tabId) : [];
     let history = trimHistory(priorHistory, Math.floor(promptBudget * 0.55));
     const questionTokens = estimateTokens(fullPrompt);
     if (messagesTokenCost(history) + questionTokens > promptBudget) {
@@ -309,7 +309,7 @@ export async function streamFromRemoteApi(
         });
 
         ctx.saveTabHistory?.(
-            tabId,
+            ctx.historyKey || tabId,
             historyUserContent(userPrompt || fullPrompt, ctx.autoFollowUp),
             answerText
         );

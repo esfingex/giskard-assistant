@@ -32,6 +32,8 @@ export interface AgentState {
     lastOllamaUrl: string;
     lastTabId?: string;
     lastBotResponse: string;
+    /** Wave 038: clave de historial del último turno (para el fix de autoVerify). */
+    lastHistoryKey?: string;
 }
 
 /** Explicit dependency bag passed by the chat adapter. */
@@ -154,13 +156,16 @@ export async function agentLoopOllama(
     userPrompt: string,
     extractedPath?: string,
     includeActiveFile?: boolean,
-    tabId?: string
+    tabId?: string,
+    historyKey?: string
 ): Promise<void> {
     const view = ctx.view;
     if (!view) return;
     ctx.agentState.lastModel = model;
     ctx.agentState.lastOllamaUrl = ollamaUrl;
-    const key = tabId || '_main';
+    // Wave 038: la clave del hilo la decide el host (conoce el proveedor
+    // exacto); con Continuity=OFF es la pestaña pura (byte-idéntico).
+    const key = historyKey || tabId || '_main';
     let history = ctx.tabHistory.get(key) || [];
     // Presupuesto dinámico unificado (wave 029): core/agentBudget.ts.
     const overrides = ctx.getOverrides?.(model);
@@ -239,6 +244,8 @@ export async function agentLoopOllama(
         ctx.tabHistory.set(key, history);
 
         ctx.agentState.lastBotResponse = finalReply;
+        // Wave 038: la clave del hilo queda en el estado para el fix de autoVerify.
+        ctx.agentState.lastHistoryKey = key;
         clearAgentActivity();
         // wave 013: hostManaged=true → el webview NO re-dispatcha los tool
         // calls que este loop ya ejecutó (doble lectura + re-prompt duplicado).
@@ -369,7 +376,9 @@ export async function autoVerifyAndFix(ctx: AgentLoopContext): Promise<void> {
                 fixPrompt,
                 undefined,
                 false,
-                tabId
+                tabId,
+                // Wave 038: el fix del turno escribe EN EL MISMO hilo.
+                ctx.agentState.lastHistoryKey || tabId
             );
         }
     } catch {

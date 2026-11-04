@@ -325,6 +325,11 @@
           "default": "ask",
           "description": "Permisos de las herramientas del agente: aprobar cada write_file/exec (ask) o confianza total (auto)."
         },
+        "giskard-assistant.isolateHistoryByModel": {
+          "type": "boolean",
+          "default": false,
+          "description": "Historial aislado por modelo y conexión: cambiar de modelo (o de empresa) en una pestaña arranca un hilo nuevo sin el contexto de los anteriores. Con false (default) las pestañas comparten continuidad como siempre (handoff entre modelos)."
+        },
         "giskard-assistant.diagnostics": {
           "type": "boolean",
           "default": false,

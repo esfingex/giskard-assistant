@@ -45,6 +45,8 @@ export interface RemoteStreamContext {
     autoFollowUp?: boolean;
     /** Wave 036: diagnósticos locales opt-in (setting giskard-assistant.diagnostics). */
     diagnosticsEnabled?: boolean;
+    /** Wave 038: clave de historial (pestaña::modelo::proveedor con aislamiento opt-in). */
+    historyKey?: string;
     /** Hiperparámetros guardados en Settings → Modelo. */
     overrides?: ModelRuntimeOverrides;
     /** Historial del tab (para memoria conversacional del chat remoto) */
