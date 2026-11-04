@@ -194,9 +194,30 @@ function preprocessMarkdown(text) {
 
             let clean = part;
             clean = clean.replace(/([^\n])(\s*##+\s)/g, '$1\n\n$2');
-            clean = clean.replace(/([:\.\wáéíóúñA-Z])\s*(\d+\.\s+[\*\*\wáéíóúñA-Z])/g, '$1\n$2');
-            clean = clean.replace(/([^\n])(\d+\.\s+[\*\*\wáéíóúñA-Z])/g, '$1\n$2');
-            clean = clean.replace(/([^\n])(-\s+[\*\*\wáéíóúñA-Z✔️✅❌💡▶])/g, '$1\n$2');
+            // Reglas de "dense text" (listas pegadas a mitad de línea) por línea,
+            // con candados (wave 031): (1) filas de tabla intocables; (2) nunca
+            // a mitad de bold/**inline** (los reportes de agentes arrastraban
+            // "cap **5. Revisar**" a literal); (3) los spans de código inline
+            // quedan intactos (split/reesplend).
+            clean = clean
+                .split('\n')
+                .map(function (lineEl) {
+                    if (lineEl.trimStart().startsWith('|')) return lineEl; // fila de tabla
+                    return lineEl
+                        .split(/(`[^`\n]*`)/g)
+                        .map(function (seg) {
+                            if (seg.startsWith('`') && seg.endsWith('`') && seg.length >= 2) return seg; // inline code
+                            return seg
+                                .replace(/([:.\wáéíóúñA-Z])(\s*)(\d+\.\s+[\*`a-zA-ZáéíóúñA-Z])/g, function (m, p, sp, it) {
+                                    return p === '*' ? m : p + '\n' + it;
+                                })
+                                .replace(/([^`])(\s*)(-\s+[\*`a-zA-ZáéíóúñA-Z✔✅❌💡▶])/g, function (m, p, sp, it) {
+                                    return p === '*' || p === '`' ? m : p + '\n' + it;
+                                });
+                        })
+                        .join('');
+                })
+                .join('\n');
 
             // GitHub Markdown Alerts: bloque completo de lineas ">" contiguas, contenido escapado
             clean = convertAlerts(clean);
