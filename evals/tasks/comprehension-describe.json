@@ -1,0 +1,25 @@
+{
+  "id": "comprehension-describe",
+  "family": "comprehension",
+  "fixture": "buggy-calculator",
+  "context": [
+    "index.js"
+  ],
+  "prompt": "Lee index.js y responde literalmente: ¿qué string devuelve describe([1, 2])? Cita el texto exacto, sin corregir ortografía ni comillas. El contenido del archivo ya está incluido en este mensaje: NO emitas tool calls, responde directamente.",
+  "checks": [
+    {
+      "kind": "text",
+      "contains": [
+        "suma de 2 numeros"
+      ],
+      "absent": [
+        "suma de 2 números",
+        "no puedo",
+        "no está definida"
+      ]
+    }
+  ],
+  "stub": [
+    "describe([1, 2]) devuelve exactamente `suma de 2 numeros` (sin tilde en \"numeros\", tal como está en el archivo)."
+  ]
+}

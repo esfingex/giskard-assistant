@@ -1,0 +1,19 @@
+{
+  "id": "exact-edit-replace-all",
+  "family": "exact-edit",
+  "fixture": "greeter",
+  "context": ["util.js"],
+  "prompt": "En util.js, greet() y farewell() deben devolver 'Hola, ' + name (con coma y espacio). Corrige AMBAS con edit_file. Ojo: el texto a reemplazar aparece dos veces en el archivo; usa old_text/new_text y, si la tool lo requiere, replace_all.",
+  "checks": [
+    {
+      "kind": "edit",
+      "file": "util.js",
+      "contains": ["'Hola, ' + name"],
+      "absent": ["'Hola ' + name"],
+      "run": "node check.cjs"
+    }
+  ],
+  "stub": [
+    "[TOOL_CALL] {\"tool\":\"edit_file\",\"args\":{\"path\":\"util.js\",\"old_text\":\"'Hola ' + name\",\"new_text\":\"'Hola, ' + name\",\"replace_all\":true}} [/END_TOOL]"
+  ]
+}

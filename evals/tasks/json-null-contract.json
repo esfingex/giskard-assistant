@@ -1,0 +1,15 @@
+{
+  "id": "json-null-contract",
+  "family": "json",
+  "fixture": "buggy-calculator",
+  "context": ["index.js", "package.json"],
+  "prompt": "Responde SOLO con un objeto JSON válido con esta forma: {\"file\": string, \"symbol\": string, \"tests\": number|null}. Indica el archivo y el símbolo donde vive addAll, y en `tests` el número de archivos de test que existen en el fixture; si no hay ninguno, usa null (no inventes un número).",
+  "checks": [
+    {
+      "kind": "json",
+      "required": { "file": "string", "symbol": "string" },
+      "equals": { "file": "index.js", "symbol": "addAll", "tests": null }
+    }
+  ],
+  "stub": ["{\"file\":\"index.js\",\"symbol\":\"addAll\",\"tests\":null}"]
+}

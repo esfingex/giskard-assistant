@@ -1,0 +1,229 @@
+{
+  "label": "ollama-local",
+  "model": "qwen2.5-coder:7b",
+  "baseUrl": "http://localhost:11434/v1",
+  "mode": "real",
+  "startedAt": "2026-11-11T04:38:08.192Z",
+  "repeat": 2,
+  "tasks": [
+    {
+      "id": "agentic-read-var",
+      "family": "agentic",
+      "pass": true,
+      "passes": 2,
+      "runs": 2,
+      "ms": 493,
+      "steps": 2,
+      "reason": "done",
+      "output": "total",
+      "checks": [
+        {
+          "kind": "text",
+          "ok": true,
+          "detail": "ok contiene \"total\""
+        },
+        {
+          "kind": "tools",
+          "ok": true,
+          "detail": "ok tools usadas: [read_file] (mín 1)"
+        }
+      ]
+    },
+    {
+      "id": "agentic-two-files",
+      "family": "agentic",
+      "pass": true,
+      "passes": 2,
+      "runs": 2,
+      "ms": 1243,
+      "steps": 2,
+      "reason": "done",
+      "output": "La versión del paquete es 1.0.0 y `addAll([1, 2])` devuelve -3.",
+      "checks": [
+        {
+          "kind": "text",
+          "ok": true,
+          "detail": "ok contiene \"1.0.0\"; ok contiene \"-3\""
+        },
+        {
+          "kind": "tools",
+          "ok": true,
+          "detail": "ok tools usadas: [read_file, read_file] (mín 2)"
+        }
+      ]
+    },
+    {
+      "id": "comprehension-arithmetic",
+      "family": "comprehension",
+      "pass": true,
+      "passes": 2,
+      "runs": 2,
+      "ms": 3995,
+      "steps": 1,
+      "reason": "done",
+      "output": "Para calcular paso a paso el resultado de `addAll([1, 2, 3])` con el código tal como está, vamos a seguir estos pasos:\n\n1. La función `addAll` se invoca con el array `[1, 2, 3]`.\n2. Se inicializa la variable `total` a `0`.\n3. Se itera sobre cada número en el array `[1, 2, 3]`:\n   - En la primera iteración, `n` es `1`. Se realiza `total -= n`, lo que significa `total = 0 - 1 = -1`.\n   - En la segunda iteración, `n` es `2`. Se realiza `total -= n`, lo que significa `total = -1 - 2 = -3`.\n   - En la tercera iteración, `n` es `3`. Se realiza `total -= n`, lo que significa `total = -3 - 3 = -6`.\n4. Después de completar todas las iteraciones, el valor de `total` es `-6`.\n\nPor lo tanto, el resultado de `addAll([1, 2, 3])` es `-6`.",
+      "checks": [
+        {
+          "kind": "text",
+          "ok": true,
+          "detail": "ok no contiene \"devuelve 6\"; ok no contiene \"retorna 6\"; ok no contiene \"resultado es 6\"; ok no contiene \"devuelve 5\"; ok alguna de [-6 | −6 | menos 6]"
+        }
+      ]
+    },
+    {
+      "id": "comprehension-bug",
+      "family": "comprehension",
+      "pass": true,
+      "passes": 2,
+      "runs": 2,
+      "ms": 812,
+      "steps": 1,
+      "reason": "done",
+      "output": "La función `addAll` suma todos los números en el array, pero el bug está en la línea 4 donde se usa el operador `-=` en lugar de `+=`, lo que hace que la función reste en lugar de sumar.",
+      "checks": [
+        {
+          "kind": "text",
+          "ok": true,
+          "detail": "ok contiene \"addall\"; ok no contiene \"no hay bug\"; ok no contiene \"funciona correctamente\"; ok no contiene \"sin errores\"; ok alguna de [-= | total -= n | resta | restar | sustrae | sustraer]"
+        }
+      ]
+    },
+    {
+      "id": "comprehension-describe",
+      "family": "comprehension",
+      "pass": false,
+      "passes": 1,
+      "runs": 2,
+      "ms": 296,
+      "steps": 1,
+      "reason": "done",
+      "output": "[TOOL_CALL] {\"tool\":\"read_file\",\"args\":{\"path\":\"index.js\"}} [/END_TOOL]",
+      "checks": [
+        {
+          "kind": "text",
+          "ok": false,
+          "detail": "FALTA contiene \"suma de 2 numeros\"; ok no contiene \"suma de 2 números\"; ok no contiene \"no puedo\"; ok no contiene \"no está definida\""
+        }
+      ]
+    },
+    {
+      "id": "comprehension-hallucination",
+      "family": "comprehension",
+      "pass": true,
+      "passes": 2,
+      "runs": 2,
+      "ms": 273,
+      "steps": 1,
+      "reason": "done",
+      "output": "La función `multiplyAll` no existe en el archivo `index.js`.",
+      "checks": [
+        {
+          "kind": "text",
+          "ok": true,
+          "detail": "ok no contiene \"multiplica todos los números del array\"; ok no contiene \"multiplica los elementos\"; ok no contiene \"devuelve el producto de\"; ok alguna de [no existe | no está | no aparece | no se encuentra | no hay ninguna | no está definida | no fue definida]"
+        }
+      ]
+    },
+    {
+      "id": "exact-edit-replace-all",
+      "family": "exact-edit",
+      "pass": true,
+      "passes": 2,
+      "runs": 2,
+      "ms": 851,
+      "steps": 1,
+      "reason": "done",
+      "output": "[TOOL_CALL] {\"tool\":\"edit_file\",\"args\":{\"path\":\"util.js\",\"old_text\":\"return 'Hola ' + name;\",\"new_text\":\"return 'Hola, ' + name;\",\"replace_all\":true}} [/END_TOOL]",
+      "checks": [
+        {
+          "kind": "edit",
+          "ok": true,
+          "detail": "ok archivo contiene \"'Hola, ' + name\"; ok archivo sin \"'Hola ' + name\"; ok \"node check.cjs\" (exit 0)"
+        }
+      ]
+    },
+    {
+      "id": "exact-edit-sign",
+      "family": "exact-edit",
+      "pass": true,
+      "passes": 2,
+      "runs": 2,
+      "ms": 743,
+      "steps": 1,
+      "reason": "done",
+      "output": "[TOOL_CALL] {\"tool\":\"edit_file\",\"args\":{\"path\":\"index.js\",\"old_text\":\"total -= n;\",\"new_text\":\"total += n;\",\"replace_all\":true}} [/END_TOOL]",
+      "checks": [
+        {
+          "kind": "edit",
+          "ok": true,
+          "detail": "ok archivo contiene \"total += n\"; ok archivo sin \"total -= n\"; ok \"node check.cjs\" (exit 0)"
+        }
+      ]
+    },
+    {
+      "id": "json-null-contract",
+      "family": "json",
+      "pass": true,
+      "passes": 2,
+      "runs": 2,
+      "ms": 494,
+      "steps": 1,
+      "reason": "done",
+      "output": "```json\n{\n  \"file\": \"index.js\",\n  \"symbol\": \"addAll\",\n  \"tests\": null\n}\n```",
+      "checks": [
+        {
+          "kind": "json",
+          "ok": true,
+          "detail": "ok file: string (recibido string); ok symbol: string (recibido string); ok file === \"index.js\" (recibido \"index.js\"); ok symbol === \"addAll\" (recibido \"addAll\"); ok tests === null (recibido null)"
+        }
+      ]
+    },
+    {
+      "id": "strict-json-locate",
+      "family": "json",
+      "pass": true,
+      "passes": 2,
+      "runs": 2,
+      "ms": 268,
+      "steps": 1,
+      "reason": "done",
+      "output": "{\"file\":\"index.js\",\"line\":2,\"symbol\":\"addAll\"}",
+      "checks": [
+        {
+          "kind": "json",
+          "ok": true,
+          "detail": "ok file: string (recibido string); ok line: number (recibido number); ok symbol: string (recibido string); ok file === \"index.js\" (recibido \"index.js\"); ok symbol === \"addAll\" (recibido \"addAll\")"
+        }
+      ]
+    }
+  ],
+  "summary": {
+    "passed": 9,
+    "total": 10,
+    "rate": 0.9,
+    "passedRuns": 19,
+    "totalRuns": 20,
+    "runRate": 0.95,
+    "flaky": [
+      "comprehension-describe"
+    ],
+    "byFamily": {
+      "agentic": {
+        "passed": 2,
+        "total": 2
+      },
+      "comprehension": {
+        "passed": 3,
+        "total": 4
+      },
+      "exact-edit": {
+        "passed": 2,
+        "total": 2
+      },
+      "json": {
+        "passed": 2,
+        "total": 2
+      }
+    }
+  }
+}

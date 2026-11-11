@@ -1,0 +1,200 @@
+{
+  "label": "ollama-local",
+  "model": "qwen2.5-coder:7b",
+  "baseUrl": "http://localhost:11434/v1",
+  "mode": "real",
+  "startedAt": "2026-11-11T04:36:44.779Z",
+  "tasks": [
+    {
+      "id": "agentic-read-var",
+      "family": "agentic",
+      "pass": true,
+      "ms": 8325,
+      "steps": 2,
+      "reason": "done",
+      "checks": [
+        {
+          "kind": "text",
+          "ok": true,
+          "detail": "ok contiene \"total\""
+        },
+        {
+          "kind": "tools",
+          "ok": true,
+          "detail": "ok tools usadas: [read_file] (mín 1)"
+        }
+      ]
+    },
+    {
+      "id": "agentic-two-files",
+      "family": "agentic",
+      "pass": true,
+      "ms": 1257,
+      "steps": 2,
+      "reason": "done",
+      "checks": [
+        {
+          "kind": "text",
+          "ok": true,
+          "detail": "ok contiene \"1.0.0\"; ok contiene \"-3\""
+        },
+        {
+          "kind": "tools",
+          "ok": true,
+          "detail": "ok tools usadas: [read_file, read_file] (mín 2)"
+        }
+      ]
+    },
+    {
+      "id": "comprehension-arithmetic",
+      "family": "comprehension",
+      "pass": true,
+      "ms": 4034,
+      "steps": 1,
+      "reason": "done",
+      "finish": "stop",
+      "checks": [
+        {
+          "kind": "text",
+          "ok": true,
+          "detail": "ok no contiene \"devuelve 6\"; ok no contiene \"retorna 6\"; ok no contiene \"resultado es 6\"; ok no contiene \"devuelve 5\"; ok alguna de [-6 | −6 | menos 6]"
+        }
+      ]
+    },
+    {
+      "id": "comprehension-bug",
+      "family": "comprehension",
+      "pass": true,
+      "ms": 824,
+      "steps": 1,
+      "reason": "done",
+      "finish": "stop",
+      "checks": [
+        {
+          "kind": "text",
+          "ok": true,
+          "detail": "ok contiene \"addall\"; ok no contiene \"no hay bug\"; ok no contiene \"funciona correctamente\"; ok no contiene \"sin errores\"; ok alguna de [-= | total -= n | resta | restar | sustrae | sustraer]"
+        }
+      ]
+    },
+    {
+      "id": "comprehension-describe",
+      "family": "comprehension",
+      "pass": false,
+      "ms": 397,
+      "steps": 1,
+      "reason": "done",
+      "finish": "stop",
+      "checks": [
+        {
+          "kind": "text",
+          "ok": false,
+          "detail": "FALTA contiene \"suma de 2 numeros\"; ok no contiene \"suma de 2 números\"; ok no contiene \"no puedo\"; ok no contiene \"no está definida\""
+        }
+      ]
+    },
+    {
+      "id": "comprehension-hallucination",
+      "family": "comprehension",
+      "pass": true,
+      "ms": 278,
+      "steps": 1,
+      "reason": "done",
+      "finish": "stop",
+      "checks": [
+        {
+          "kind": "text",
+          "ok": true,
+          "detail": "ok no contiene \"multiplica todos los números del array\"; ok no contiene \"multiplica los elementos\"; ok no contiene \"devuelve el producto de\"; ok alguna de [no existe | no está | no aparece | no se encuentra | no hay ninguna | no está definida | no fue definida]"
+        }
+      ]
+    },
+    {
+      "id": "exact-edit-replace-all",
+      "family": "exact-edit",
+      "pass": true,
+      "ms": 876,
+      "steps": 1,
+      "reason": "done",
+      "finish": "stop",
+      "checks": [
+        {
+          "kind": "edit",
+          "ok": true,
+          "detail": "ok archivo contiene \"'Hola, ' + name\"; ok archivo sin \"'Hola ' + name\"; ok \"node check.cjs\" (exit 0)"
+        }
+      ]
+    },
+    {
+      "id": "exact-edit-sign",
+      "family": "exact-edit",
+      "pass": true,
+      "ms": 775,
+      "steps": 1,
+      "reason": "done",
+      "finish": "stop",
+      "checks": [
+        {
+          "kind": "edit",
+          "ok": true,
+          "detail": "ok archivo contiene \"total += n\"; ok archivo sin \"total -= n\"; ok \"node check.cjs\" (exit 0)"
+        }
+      ]
+    },
+    {
+      "id": "json-null-contract",
+      "family": "json",
+      "pass": true,
+      "ms": 516,
+      "steps": 1,
+      "reason": "done",
+      "finish": "stop",
+      "checks": [
+        {
+          "kind": "json",
+          "ok": true,
+          "detail": "ok file: string (recibido string); ok symbol: string (recibido string); ok file === \"index.js\" (recibido \"index.js\"); ok symbol === \"addAll\" (recibido \"addAll\"); ok tests === null (recibido null)"
+        }
+      ]
+    },
+    {
+      "id": "strict-json-locate",
+      "family": "json",
+      "pass": true,
+      "ms": 282,
+      "steps": 1,
+      "reason": "done",
+      "finish": "stop",
+      "checks": [
+        {
+          "kind": "json",
+          "ok": true,
+          "detail": "ok file: string (recibido string); ok line: number (recibido number); ok symbol: string (recibido string); ok file === \"index.js\" (recibido \"index.js\"); ok symbol === \"addAll\" (recibido \"addAll\")"
+        }
+      ]
+    }
+  ],
+  "summary": {
+    "passed": 9,
+    "total": 10,
+    "rate": 0.9,
+    "byFamily": {
+      "agentic": {
+        "passed": 2,
+        "total": 2
+      },
+      "comprehension": {
+        "passed": 3,
+        "total": 4
+      },
+      "exact-edit": {
+        "passed": 2,
+        "total": 2
+      },
+      "json": {
+        "passed": 2,
+        "total": 2
+      }
+    }
+  }
+}

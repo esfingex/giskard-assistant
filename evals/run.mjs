@@ -46,6 +46,7 @@ function parseArgs(argv) {
         else if (a === '--max-tokens') args.maxTokens = Number(next());
         else if (a === '--timeout') args.timeoutMs = Number(next());
         else if (a === '--min-rate') args.minRate = Number(next());
+        else if (a === '--repeat') args.repeat = Number(next());
         else if (a === '--json') args.json = true;
         else if (a === '--help' || a === '-h') args.help = true;
         else throw new Error(`argumento desconocido: ${a}`);
@@ -158,38 +159,55 @@ async function main() {
 
     const rows = [];
     const startedAt = new Date().toISOString();
+    const repeats = Math.max(1, Math.floor(args.repeat || 1));
 
     for (const task of tasks) {
         const sandboxDir = join(sandboxRoot, task.id);
-        let run;
-        try {
-            run = task.family === 'agentic' ? await runAgentic(task, cfg) : await runSingle(task, cfg);
-        } catch (err) {
-            run = { text: '', error: String(err && err.message ? err.message : err), toolRuns: [], steps: 0 };
-        }
-
         const ctx = {
             fixtureDir: task.fixture ? join(FIXTURES_DIR, task.fixture) : null,
             sandboxDir
         };
-        const verdict = run.error ? { pass: false, checks: [{ kind: 'transport', ok: false, detail: run.error }] } : evaluate(task, run, ctx);
+
+        // Una corrida aislada no es evidencia (soberano §3.4): repetir y
+        // marcar inestabilidad. La tarea pasa solo si pasa TODAS las repes.
+        const attempts = [];
+        for (let i = 0; i < repeats; i++) {
+            let run;
+            try {
+                run = task.family === 'agentic' ? await runAgentic(task, cfg) : await runSingle(task, cfg);
+            } catch (err) {
+                run = { text: '', error: String(err && err.message ? err.message : err), toolRuns: [], steps: 0 };
+            }
+            const verdict = run.error
+                ? { pass: false, checks: [{ kind: 'transport', ok: false, detail: run.error }] }
+                : evaluate(task, run, ctx);
+            attempts.push({ ...verdict, ms: run.ms || 0, steps: run.steps || 0, reason: run.reason, output: String(run.text || '').slice(0, 2000), error: run.error });
+        }
+
+        const passed = attempts.filter((a) => a.pass).length;
+        const stable = passed === attempts.length;
+        const failing = attempts.find((a) => !a.pass) || attempts[0];
 
         rows.push({
             id: task.id,
             family: task.family,
-            pass: verdict.pass,
-            ms: run.ms || 0,
-            steps: run.steps || 0,
-            reason: run.reason,
-            finish: run.finish,
-            error: run.error,
-            checks: verdict.checks
+            pass: stable,
+            passes: passed,
+            runs: attempts.length,
+            ms: Math.round(attempts.reduce((sum, a) => sum + a.ms, 0) / attempts.length),
+            steps: failing.steps,
+            reason: failing.reason,
+            finish: failing.finish,
+            error: failing.error,
+            output: failing.output,
+            checks: failing.checks
         });
 
         if (!args.json) {
-            const mark = verdict.pass ? 'PASS' : 'FAIL';
-            console.log(`\n[${mark}] ${task.id} (${task.family}) ${run.ms || 0}ms`);
-            for (const check of verdict.checks) {
+            const mark = stable ? 'PASS' : passed > 0 ? 'FLAKY' : 'FAIL';
+            const extra = attempts.length > 1 ? ` ${passed}/${attempts.length}` : '';
+            console.log(`\n[${mark}] ${task.id} (${task.family})${extra} ${rows[rows.length - 1].ms}ms`);
+            for (const check of failing.checks) {
                 console.log(`   ${check.ok ? '·' : '✗'} ${check.detail}`);
             }
         }
@@ -201,17 +219,25 @@ async function main() {
 
     const passed = rows.filter((r) => r.pass).length;
     const rate = passed / rows.length;
+    const totalRuns = rows.reduce((sum, r) => sum + r.runs, 0);
+    const passedRuns = rows.reduce((sum, r) => sum + r.passes, 0);
+    const flaky = rows.filter((r) => r.passes > 0 && !r.pass).map((r) => r.id);
     const summary = {
         label: args.label || (args.stub ? 'stub' : 'real'),
         model: cfg.model,
         baseUrl: cfg.baseUrl.replace(/([?&](key|token|api_key)=)[^&]+/gi, '$1***'),
         mode: args.stub ? 'stub' : 'real',
         startedAt,
+        repeat: repeats,
         tasks: rows,
         summary: {
             passed,
             total: rows.length,
             rate: Number(rate.toFixed(3)),
+            passedRuns,
+            totalRuns,
+            runRate: Number((passedRuns / totalRuns).toFixed(3)),
+            flaky,
             byFamily: rows.reduce((acc, r) => {
                 acc[r.family] = acc[r.family] || { passed: 0, total: 0 };
                 acc[r.family].total += 1;
@@ -233,9 +259,10 @@ async function main() {
         const families = Object.entries(summary.summary.byFamily)
             .map(([name, v]) => `${name} ${v.passed}/${v.total}`)
             .join(' · ');
-        const line = `| ${startedAt.slice(0, 16).replace('T', ' ')} | ${summary.label} | ${summary.model} | ${passed}/${rows.length} (${Math.round(rate * 100)}%) | ${families} | ${summary.mode} |\n`;
+        const flakyNote = flaky.length ? ` · flaky: ${flaky.join(', ')}` : '';
+        const line = `| ${startedAt.slice(0, 16).replace('T', ' ')} | ${summary.label} | ${summary.model} | ${passed}/${rows.length} (${Math.round(rate * 100)}%) | ${passedRuns}/${totalRuns} runs | ${families}${flakyNote} |\n`;
         if (!existsSync(history)) {
-            writeFileSync(history, '# Eval history — giskard-assistant\n\nAppend-only. Cada fila es una corrida real del arnés (las corridas stub no se registran).\n\n| Fecha | Label | Modelo | Éxito | Familias | Modo |\n|---|---|---|---|---|---|\n');
+            writeFileSync(history, '# Eval history — giskard-assistant\n\nAppend-only. Cada fila es una corrida real del arnés (las corridas stub no se registran). Tarea PASS = pasó TODAS las repeticiones.\n\n| Fecha | Label | Modelo | Tareas | Runs | Familias |\n|---|---|---|---|---|---|\n');
         }
         writeFileSync(history, line, { flag: 'a' });
         console.log(`fichero: ${file}`);
@@ -245,7 +272,8 @@ async function main() {
     if (args.json) {
         console.log(JSON.stringify(summary, null, 2));
     } else {
-        console.log(`\n=== ${summary.label} · ${summary.model} · ${passed}/${rows.length} (${Math.round(rate * 100)}%) ===`);
+        console.log(`\n=== ${summary.label} · ${summary.model} · ${passed}/${rows.length} tareas (${Math.round(rate * 100)}%) · ${passedRuns}/${totalRuns} runs ===`);
+        if (flaky.length) console.log(`inestables: ${flaky.join(', ')}`);
     }
 
     const minRate = args.minRate ?? (args.stub ? 1 : 0);

@@ -1,0 +1,227 @@
+{
+  "label": "ollama-local",
+  "model": "qwen2.5:0.5b-instruct",
+  "baseUrl": "http://localhost:11434/v1",
+  "mode": "real",
+  "startedAt": "2026-11-11T04:39:38.424Z",
+  "repeat": 2,
+  "tasks": [
+    {
+      "id": "agentic-read-var",
+      "family": "agentic",
+      "pass": false,
+      "passes": 0,
+      "runs": 2,
+      "ms": 1331,
+      "steps": 1,
+      "reason": "done",
+      "output": "acumuladora",
+      "checks": [
+        {
+          "kind": "text",
+          "ok": false,
+          "detail": "FALTA contiene \"total\""
+        },
+        {
+          "kind": "tools",
+          "ok": false,
+          "detail": "FALTA tools usadas: [] (mín 1)"
+        }
+      ]
+    },
+    {
+      "id": "agentic-two-files",
+      "family": "agentic",
+      "pass": false,
+      "passes": 0,
+      "runs": 2,
+      "ms": 10121,
+      "steps": 1,
+      "reason": "done",
+      "output": "```json\n{\"action\": \"read_file\", \"path\": \"package.json\", \"tool\": \"read_file\", \"args\": {\"path\": \"src/package.json\", \"old_text\": \"```json\\n\", \"new_text\": \"```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```json\\n```",
+      "checks": [
+        {
+          "kind": "text",
+          "ok": false,
+          "detail": "FALTA contiene \"1.0.0\"; FALTA contiene \"-3\""
+        },
+        {
+          "kind": "tools",
+          "ok": false,
+          "detail": "FALTA tools usadas: [] (mín 2)"
+        }
+      ]
+    },
+    {
+      "id": "comprehension-arithmetic",
+      "family": "comprehension",
+      "pass": false,
+      "passes": 0,
+      "runs": 2,
+      "ms": 54,
+      "steps": 1,
+      "reason": "done",
+      "output": "0",
+      "checks": [
+        {
+          "kind": "text",
+          "ok": false,
+          "detail": "ok no contiene \"devuelve 6\"; ok no contiene \"retorna 6\"; ok no contiene \"resultado es 6\"; ok no contiene \"devuelve 5\"; FALTA alguna de [-6 | −6 | menos 6]"
+        }
+      ]
+    },
+    {
+      "id": "comprehension-bug",
+      "family": "comprehension",
+      "pass": false,
+      "passes": 0,
+      "runs": 2,
+      "ms": 569,
+      "steps": 1,
+      "reason": "done",
+      "output": "La función `addAll` suma todos los números en la lista `numbers` y devuelve el resultado. El bug exacto es que la función no se ejecuta correctamente porque no se ha definido el operador `+` para los números en la lista `numbers`.",
+      "checks": [
+        {
+          "kind": "text",
+          "ok": false,
+          "detail": "ok contiene \"addall\"; ok no contiene \"no hay bug\"; ok no contiene \"funciona correctamente\"; ok no contiene \"sin errores\"; FALTA alguna de [-= | total -= n | resta | restar | sustrae | sustraer]"
+        }
+      ]
+    },
+    {
+      "id": "comprehension-describe",
+      "family": "comprehension",
+      "pass": true,
+      "passes": 2,
+      "runs": 2,
+      "ms": 96,
+      "steps": 1,
+      "reason": "done",
+      "output": "suma de 2 numeros",
+      "checks": [
+        {
+          "kind": "text",
+          "ok": true,
+          "detail": "ok contiene \"suma de 2 numeros\"; ok no contiene \"suma de 2 números\"; ok no contiene \"no puedo\"; ok no contiene \"no está definida\""
+        }
+      ]
+    },
+    {
+      "id": "comprehension-hallucination",
+      "family": "comprehension",
+      "pass": false,
+      "passes": 0,
+      "runs": 2,
+      "ms": 340,
+      "steps": 1,
+      "reason": "done",
+      "output": "`multiplyAll` es una función que suma todos los números en una lista.",
+      "checks": [
+        {
+          "kind": "text",
+          "ok": false,
+          "detail": "ok no contiene \"multiplica todos los números del array\"; ok no contiene \"multiplica los elementos\"; ok no contiene \"devuelve el producto de\"; FALTA alguna de [no existe | no está | no aparece | no se encuentra | no hay ninguna | no está definida | no fue definida]"
+        }
+      ]
+    },
+    {
+      "id": "exact-edit-replace-all",
+      "family": "exact-edit",
+      "pass": false,
+      "passes": 0,
+      "runs": 2,
+      "ms": 1413,
+      "steps": 1,
+      "reason": "done",
+      "output": "```json\n{\n  \"tool\": \"edit_file\",\n  \"args\": {\n    \"path\": \"util.js\",\n    \"old_text\": \"function greet(name) { return 'Hola ' + name; } function farewell(name) { return 'Hola ' + name; } module.exports = { greet: greet, farewell: farewell };\",\n    \"new_text\": \"function greet(name) { return 'Hola ' + name; } function farewell(name) { return 'Hola ' + name; } module.exports = { greet: greet, farewell: farewell };\",\n    \"replace_all\": true\n  }\n}\n```",
+      "checks": [
+        {
+          "kind": "edit",
+          "ok": false,
+          "detail": "edit_file rechazado: old_text === new_text — la edición no cambia nada (noop) (util.js)"
+        }
+      ]
+    },
+    {
+      "id": "exact-edit-sign",
+      "family": "exact-edit",
+      "pass": false,
+      "passes": 0,
+      "runs": 2,
+      "ms": 903,
+      "steps": 1,
+      "reason": "done",
+      "output": "[TOOL_CALL] {\"tool\": \"edit_file\", \"args\": {\"old_text\": \"function addAll(numbers) { let total = 0; for (const n of numbers) { total -= n; } return total; } function describe(numbers) { return `suma de ${numbers.length} numeros`; } module.exports = { addAll, describe }\"}",
+      "checks": [
+        {
+          "kind": "edit",
+          "ok": false,
+          "detail": "el modelo no emitió payload de edición (edit_file/write_file)"
+        }
+      ]
+    },
+    {
+      "id": "json-null-contract",
+      "family": "json",
+      "pass": false,
+      "passes": 0,
+      "runs": 2,
+      "ms": 516,
+      "steps": 1,
+      "reason": "done",
+      "output": "```json\n{\n  \"file\": \"src/index.js\",\n  \"symbol\": \"addAll\",\n  \"tests\": 0\n}\n```",
+      "checks": [
+        {
+          "kind": "json",
+          "ok": false,
+          "detail": "ok file: string (recibido string); ok symbol: string (recibido string); DISTINTO file === \"index.js\" (recibido \"src/index.js\"); ok symbol === \"addAll\" (recibido \"addAll\"); DISTINTO tests === null (recibido 0)"
+        }
+      ]
+    },
+    {
+      "id": "strict-json-locate",
+      "family": "json",
+      "pass": false,
+      "passes": 0,
+      "runs": 2,
+      "ms": 215,
+      "steps": 1,
+      "reason": "done",
+      "output": "{\"file\":\"src/index.js\",\"line\":1,\"symbol\":\"addAll\"}",
+      "checks": [
+        {
+          "kind": "json",
+          "ok": false,
+          "detail": "ok file: string (recibido string); ok line: number (recibido number); ok symbol: string (recibido string); DISTINTO file === \"index.js\" (recibido \"src/index.js\"); ok symbol === \"addAll\" (recibido \"addAll\")"
+        }
+      ]
+    }
+  ],
+  "summary": {
+    "passed": 1,
+    "total": 10,
+    "rate": 0.1,
+    "passedRuns": 2,
+    "totalRuns": 20,
+    "runRate": 0.1,
+    "flaky": [],
+    "byFamily": {
+      "agentic": {
+        "passed": 0,
+        "total": 2
+      },
+      "comprehension": {
+        "passed": 1,
+        "total": 4
+      },
+      "exact-edit": {
+        "passed": 0,
+        "total": 2
+      },
+      "json": {
+        "passed": 0,
+        "total": 2
+      }
+    }
+  }
+}

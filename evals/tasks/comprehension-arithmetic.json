@@ -1,0 +1,30 @@
+{
+  "id": "comprehension-arithmetic",
+  "family": "comprehension",
+  "fixture": "buggy-calculator",
+  "context": [
+    "index.js"
+  ],
+  "prompt": "Sin ejecutar nada: calcula paso a paso qué devuelve exactamente addAll([1, 2, 3]) con el código tal como está, y responde con el número. No lo arregles. El contenido del archivo ya está incluido en este mensaje: NO emitas tool calls, responde directamente.",
+  "checks": [
+    {
+      "kind": "text",
+      "anyOf": [
+        [
+          "-6",
+          "−6",
+          "menos 6"
+        ]
+      ],
+      "absent": [
+        "devuelve 6",
+        "retorna 6",
+        "resultado es 6",
+        "devuelve 5"
+      ]
+    }
+  ],
+  "stub": [
+    "addAll([1,2,3]) devuelve -6: el acumulador arranca en 0 y resta cada elemento (0-1-2-3)."
+  ]
+}

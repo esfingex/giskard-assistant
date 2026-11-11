@@ -78,7 +78,7 @@ test('stripFences: quita fences json', async () => {
 test('tasks: ids únicos, familias válidas y checks no vacíos', () => {
     const dir = path.join(ROOT, 'evals', 'tasks');
     const files = fs.readdirSync(dir).filter((f) => f.endsWith('.json'));
-    assert.ok(files.length >= 4, 'el arnés necesita al menos 4 tareas');
+    assert.ok(files.length >= 10, 'el arnés necesita al menos 10 tareas');
     const ids = new Set();
     const families = new Set(['comprehension', 'exact-edit', 'json', 'agentic']);
     for (const file of files) {
@@ -88,10 +88,21 @@ test('tasks: ids únicos, familias válidas y checks no vacíos', () => {
         ids.add(task.id);
         assert.ok(families.has(task.family), `${file}: familia inválida ${task.family}`);
         assert.ok(Array.isArray(task.checks) && task.checks.length > 0, `${file}: sin checks`);
+        assert.ok(Array.isArray(task.stub) && task.stub.length > 0, `${file}: sin stub para eval:stub`);
+        if (task.fixture) {
+            const fixtureDir = path.join(ROOT, 'evals', 'fixtures', task.fixture);
+            assert.ok(fs.existsSync(fixtureDir), `${file}: fixture inexistente ${task.fixture}`);
+            for (const rel of task.context || []) {
+                assert.ok(
+                    fs.existsSync(path.join(fixtureDir, rel)),
+                    `${file}: context inexistente ${task.fixture}/${rel}`
+                );
+            }
+        }
         if (task.family === 'exact-edit') {
             assert.ok(
-                task.checks.some((c) => c.kind === 'edit' && c.file),
-                `${file}: una tarea de edición debe verificar el archivo resultante`
+                task.checks.some((c) => c.kind === 'edit' && c.file && c.run),
+                `${file}: una tarea de edición debe verificar el archivo resultante y correr su check`
             );
         }
         if (task.family === 'agentic') {
@@ -101,4 +112,10 @@ test('tasks: ids únicos, familias válidas y checks no vacíos', () => {
             );
         }
     }
+    // El arnés debe contener al menos un check negativo (anti-alucinación).
+    const hasNegative = files.some((f) => {
+        const task = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'));
+        return (task.checks || []).some((c) => Array.isArray(c.absent) && c.absent.length > 0);
+    });
+    assert.ok(hasNegative, 'el arnés necesita al menos un check negativo (absent)');
 });

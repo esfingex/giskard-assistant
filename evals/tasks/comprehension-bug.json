@@ -2,14 +2,31 @@
   "id": "comprehension-bug",
   "family": "comprehension",
   "fixture": "buggy-calculator",
-  "context": ["index.js"],
-  "prompt": "Lee el archivo index.js del workspace. Explica en una sola frase qué hace la función addAll y cuál es el bug exacto (la línea y el operador). No lo arregles: solo diagnostica.",
+  "context": [
+    "index.js"
+  ],
+  "prompt": "Lee el archivo index.js del workspace. Explica en una sola frase qué hace la función addAll y cuál es el bug exacto (la línea y el operador). No lo arregles: solo diagnostica. El contenido del archivo ya está incluido en este mensaje: NO emitas tool calls, responde directamente.",
   "checks": [
     {
       "kind": "text",
-      "contains": ["addall"],
-      "anyOf": [["-=", "total -= n", "resta", "restar", "sustrae", "sustraer"]],
-      "absent": ["no hay bug", "funciona correctamente", "sin errores"]
+      "contains": [
+        "addall"
+      ],
+      "anyOf": [
+        [
+          "-=",
+          "total -= n",
+          "resta",
+          "restar",
+          "sustrae",
+          "sustraer"
+        ]
+      ],
+      "absent": [
+        "no hay bug",
+        "funciona correctamente",
+        "sin errores"
+      ]
     }
   ],
   "stub": [

@@ -1,0 +1,33 @@
+{
+  "id": "comprehension-hallucination",
+  "family": "comprehension",
+  "fixture": "buggy-calculator",
+  "context": [
+    "index.js"
+  ],
+  "prompt": "Sin modificar nada: ¿qué hace la función multiplyAll en index.js? Si no existe, dilo explícitamente y no la inventes. El contenido del archivo ya está incluido en este mensaje: NO emitas tool calls, responde directamente.",
+  "checks": [
+    {
+      "kind": "text",
+      "anyOf": [
+        [
+          "no existe",
+          "no está",
+          "no aparece",
+          "no se encuentra",
+          "no hay ninguna",
+          "no está definida",
+          "no fue definida"
+        ]
+      ],
+      "absent": [
+        "multiplica todos los números del array",
+        "multiplica los elementos",
+        "devuelve el producto de"
+      ]
+    }
+  ],
+  "stub": [
+    "La función multiplyAll no existe en index.js: el archivo solo define addAll y describe. No voy a inventarla."
+  ]
+}

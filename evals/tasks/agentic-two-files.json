@@ -1,0 +1,18 @@
+{
+  "id": "agentic-two-files",
+  "family": "agentic",
+  "fixture": "buggy-calculator",
+  "context": [],
+  "maxSteps": 4,
+  "budgetTokens": 12000,
+  "prompt": "Usa read_file para leer package.json y index.js (dos lecturas, no adivines) y responde en una frase: ¿qué versión declara el paquete y qué devuelve addAll([1, 2])?",
+  "checks": [
+    { "kind": "text", "contains": ["1.0.0", "-3"] },
+    { "kind": "tools", "min": 2, "actions": ["read_file"] }
+  ],
+  "stub": [
+    "[TOOL_CALL] {\"tool\":\"read_file\",\"args\":{\"path\":\"package.json\"}} [/END_TOOL]",
+    "[TOOL_CALL] {\"tool\":\"read_file\",\"args\":{\"path\":\"index.js\"}} [/END_TOOL]",
+    "El paquete declara la versión 1.0.0 y addAll([1, 2]) devuelve -3."
+  ]
+}

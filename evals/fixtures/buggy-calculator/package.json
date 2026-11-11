@@ -1,0 +1,7 @@
+{
+  "name": "buggy-calculator",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Fixed evaluation fixture — the bug is the point",
+  "main": "index.js"
+}

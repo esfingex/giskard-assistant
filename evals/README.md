@@ -10,8 +10,9 @@ no es una medida, es otra opinión).
 # CI / self-test del arnés: proveedor stub, sin red, sin API key
 npm run eval:stub
 
-# Modelo real (Ollama local, endpoint OpenAI-compatible)
-node evals/run.mjs --base-url http://localhost:11434/v1 --model qwen2.5-coder:7b
+# Modelo real (Ollama local, endpoint OpenAI-compatible).
+# --repeat 2: una corrida aislada no es evidencia; tarea PASS = pasa TODAS.
+node evals/run.mjs --base-url http://localhost:11434/v1 --model qwen2.5-coder:7b --repeat 2
 
 # Proveedor remoto: la key va por entorno, nunca por argumento
 EVAL_BASE_URL=https://api.deepseek.com EVAL_MODEL=deepseek-chat EVAL_API_KEY=... npm run eval
@@ -34,10 +35,17 @@ comprobaba `len(ai_response) > 20` y ni siquiera corría en CI. Sin una tasa de
 
 | Familia | Qué mide | Cómo se verifica |
 |---|---|---|
-| `comprehension` | Entiende el código que se le da | Palabras/frases requeridas y **prohibidas** (anti-alucinación) |
+| `comprehension` | Entiende el código que se le da | Palabras/frases requeridas y **prohibidas** (anti-alucinación). Por diseño **no ejecuta tools**: el código va inline y el prompt prohíbe emitir tool calls (el uso de tools es la familia `agentic`) |
 | `exact-edit` | Emite una edición aplicable | Se aplica con `core/textEdits` (byte-exacto) sobre una copia y se corre el `check` del fixture |
-| `json` | Obedece un contrato de salida | Se parsea el JSON y se valida tipo/valor por campo |
+| `json` | Obedece un contrato de salida | Se parsea el JSON y se valida tipo/valor por campo (incluido `null`) |
 | `agentic` | Usa tools antes de responder | `core/agentLoopCore` real + ejecutor de solo lectura enjaulado; exige `toolRuns >= 1` |
+
+## Repetición e inestabilidad
+
+`--repeat N` corre cada tarea N veces. Una tarea pasa solo si pasa **todas**
+las repeticiones; el resultado lista `FLAKY` cuando pasa algunas y el resumen
+imprime `inestables: …`. La ley es simple: una corrida aislada no es
+evidencia (temperatura 0 no garantiza determinismo en todos los motores).
 
 El transporte es el del producto: `out/core/chatTransport.js` (endpoint,
 body, SSE, `finish_reason`). Si el transporte cambia, el eval lo ve.
@@ -81,17 +89,20 @@ Reglas:
 - `edit`: `file`, `contains`, `absent`, `run` (comando en la copia del fixture).
 - `tools`: `min`, `actions` (solo familia `agentic`).
 
-## Primera corrida real (2026-11-11, arnés v1, 4 tareas)
+## Corridas reales (arnés v2, 10 tareas, `--repeat 2`, 2026-11-11)
 
-| Modelo | Éxito | Fallo dominante |
-|---|---|---|
-| `qwen2.5-coder:7b` | **4/4 (100%)** | — |
-| `deepseek-coder-v2:lite` | **1/4 (25%)** | inventa `src/index.js`, no usa tools, responde con tool call cuando se le pide JSON |
-| `qwen2.5:0.5b-instruct` | **0/4 (0%)** | no emite payloads, no usa tools, alucina ruta |
+| Modelo | Tareas | Runs | Punto débil |
+|---|---|---|---|
+| `qwen2.5-coder:7b` | **9/10 (90%)** | 18/20 | evalúa mal `describe([1, 2])` (dice "suma de 1 numeros") |
+| `deepseek-coder-v2:lite` | **6/10 (60%)** | 12/20 | no usa tools (agentic 0/2) y falla ambas ediciones |
+| `qwen2.5:0.5b-instruct` | **1/10 (10%)** | 2/20 | no emite payloads, inventa `src/index.js`, pone `tests: 0` en vez de `null` |
 
-Con 4 tareas esto es un **smoke eval**, no un benchmark: discrimina modelos
-malos de buenos, pero no distingue dos modelos buenos. Para el gate de 1.0
-(ADR 43) hacen falta 8-12 tareas y al menos 2 corridas por modelo.
+Las corridas del arnés v1 (4 tareas) están en `results/v1-4tareas/` y no son
+comparables: distinto conjunto de tareas.
+
+Con 10 tareas ya separa tres niveles y señala puntos débiles concretos, pero
+para el gate de 1.0 (ADR 43) faltan tareas y repetir en otros proveedores
+(NIM, DeepSeek, Anthropic) — no solo Ollama.
 
 ## Limpieza
 
