@@ -12,3 +12,11 @@ agent-framework/**
 .planning/**
 docs/**
 node_modules/**
+.archify/**
+.github/**
+eslint.config.mjs
+.prettierrc
+.prettierignore
+package-lock.json
+**/*.map
+**/*.d.ts

@@ -1,5 +1,49 @@
 # CHANGELOG — Giskard Assistant (VSCode Extension)
 
+## [0.9.0] - 2026-11-11
+
+> **Renumeración honesta.** Se retira la línea pública `4.x`: el número no
+> describía madurez medida. `0.9.0` es **beta / pre-1.0** y así se declara
+> (`preview: true` en `package.json`). No se elimina funcionalidad: el
+> historial `4.x` queda abajo como registro de la etapa anterior. Los
+> criterios medibles para llegar a 1.0 viven en la ADR de versionado de la
+> memoria del proyecto.
+
+### Seguridad (waves 045-048)
+
+- **Rutas sensibles intocables (045):** `core/security.ts` puro (`isSensitivePath`, `isPathInside` con `path.relative`) bloquea `.env`, claves, `.ssh`/`.aws`/`.kube` y service accounts en read/write/edit/list/search/glob; `.env.example` sigue permitido. `openDiff` exige Workspace Trust y ya no aplica diffs con rutas inválidas.
+- **API keys fail-closed (046):** `resolveApiKeyForTag` deja de caer en la clave de otra conexión; el inline completion remoto pasa a opt-in (`inlineCompletionAllowRemote=false`).
+- **Webview sin red (047):** CSP `connect-src 'none'`, `escapeHtml` escapa comillas, `toolPermissions` se fuerza a `ask` en workspaces no confiables y el webview de ajustes usa nonce.
+- **Symlinks cerrados (048):** `search`/`glob` resuelven el **realpath**; un enlace dentro del workspace que apunte a `.env`, llaves o fuera del root queda bloqueado. Tests de política de secretos y drift guards de CSP/scopes/untrusted.
+
+### Fiabilidad del chat y del bucle agéntico (waves 028, 032-035, 042-043)
+
+- **Gates observables y feedback real (028):** rechazo y timeout de una tarjeta se re-inyectan al modelo (ya no cree que su escritura ocurrió); `core/httpJson.ts` valida `ok`/content-type y reporta status + preview — se acabó el `Unexpected non-whitespace character after JSON`.
+- **Salida escalada por ventana (032):** `streamOutputBudget` pide 16k/8k/4k según la ventana del modelo (cap 50%) en vez de 4096 fijos, y el corte por tope se anuncia (`finish_reason` / `stop_reason`) en los cuatro caminos de stream.
+- **`edit_file` de verdad (033):** reemplazo `old_text`/`new_text` byte-exacto, 0/N ocurrencias = error con recuento, tarjeta con antes/después y rechazo que devuelve feedback al modelo.
+- **Verificación sin fantasmas (034):** `autoVerifyAndFix` ejecuta la suite en el `cwd` del workspace; el `npm error Missing script: test` ya no amputa el ciclo del agente.
+- **Disciplina de salida (035):** cabecera de sistema con conducta explícita — no re-analizar lo ya discutido, tope ~400 líneas, no imprimir archivos completos, prohibido inventar métricas.
+- **Follow-up resiliente (042):** si el proveedor tira la conexión tras aprobar una tool, el resultado se re-encola, se avisa y se reintenta una vez, con guard anti-loop por label.
+- **Aprobación sin límite (043):** `toolApprovalTimeout` por defecto `0` (espera indefinida); con N>0 el auto-descarte es visible y el pendiente se re-encola.
+
+### Render y UX del chat (waves 031, 038-040)
+
+- **Reportes largos legibles (031):** el preprocesado de markdown ya no parte negritas ni tablas a mitad de frase (adiós `**` literales).
+- **Historial aislable (038):** historial por (modelo, proveedor), opt-in; cambiar de IA ofrece cambiar aquí / pestaña nueva / cancelar.
+- **Aplicar honesto y navegación (039):** "Aplicar bloque" solo cuando el bloque declara la ruta (no por prosa cercana), jump-to-bottom flotante estilo opencode.
+- **Instrucciones personalizadas (040):** `.giskard/instructions.md` versionable + comando que crea/abre la plantilla.
+
+### Diagnóstico y proveedores (waves 036-037, 044)
+
+- **Diagnósticos locales opt-in (036):** anillo de 200 eventos con TTFB, throughput y `finish_reason`; comando "Giskard: Diagnósticos del chat". Nada sale del equipo.
+- **Cascade de modelos en paralelo (037):** los fetchers remotos corren con `Promise.allSettled` y gana el **primer listado no vacío según el orden de prioridad**, no el primero que responde.
+- **Auditoría persistente (044):** canal "Giskard Assistant" con tarjetas mostradas/aprobadas/descartadas y cambios de modelo, sin contenido de prompts.
+
+### Calidad interna (waves 029-030)
+
+- **Presupuesto del bucle unificado (029):** `core/agentBudget.ts` calcula una sola vez (chat 8192, Agent Manager 4096, cap 32768); cero fórmula duplicada.
+- **Arquitectura y CI (030):** `docs/ARCHITECTURE.md` y workflow con `npm run verify` en push/PR; el reporte de un agente se auditó claim por claim (4 falsas descartadas antes de tocar código).
+
 ## [4.8.0] - 2026-11-03
 
 ### Added

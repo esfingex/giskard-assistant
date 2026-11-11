@@ -1,12 +1,37 @@
 # 🤖 Giskard Assistant — AI Assistant for VS Code
 
-[![Version](https://img.shields.io/badge/version-4.7.0-blue.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-0.9.0-orange.svg)](CHANGELOG.md)
+[![Estado](https://img.shields.io/badge/estado-beta%20(pre--1.0)-orange.svg)](CHANGELOG.md)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 [![VS Code](https://img.shields.io/badge/VS%20Code-^1.80.0-blue.svg)](package.json)
 
 **Giskard Assistant** es una extensión multiproveedor para Visual Studio Code diseñada para potenciar la programación asistida por Inteligencia Artificial de forma privada, versátil y de alto rendimiento.
 
 Integra directamente modelos locales (**Ollama**), el backend en Rust Axum (**giskard-sys** en puerto 3500), y proveedores de IA remotos de última generación (**NVIDIA NIM**, **DeepSeek**, **Moonshot Kimi**, **Qwen/DashScope**, **OpenAI**, **Anthropic Claude**, **Google Gemini**).
+
+---
+
+## ⚠️ Estado: beta (pre-1.0)
+
+Esta extensión se usa a diario y pasa 240 tests unitarios + tsc + eslint en
+cada push, pero **el número de versión se renumeró a `0.9.x` a propósito**:
+la línea `4.x` anterior no describía madurez medida. Antes de 1.0 falta una
+batería de evaluación de tareas reales (tasa de éxito por modelo) y E2E
+automatizado en CI.
+
+### Qué no hace todavía
+
+- **No garantiza que la tarea se complete.** Es un arnés: la calidad de la
+  respuesta depende del modelo que conectes. Modelos chicos o "de razón"
+  pueden alucinar análisis, inventar métricas o corromper traducciones.
+- **El Agent Manager no es autónomo:** corre solo modelos remotos y con
+  herramientas de **solo lectura**. Escribir/editar requiere tu aprobación
+  en una tarjeta.
+- **No hay eval automatizada de "lo hizo bien".** Hay 240 tests unitarios y
+  una suite E2E manual; ninguna mide éxito de tarea.
+- **El índice del backend (giskard-sys) no excluye `*.log` server-side**;
+  el cliente avisa pero el patrón no aplica al índice.
+- **El contrato de settings aún puede moverse** entre `0.9` y `1.0`.
 
 ---
 
