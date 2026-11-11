@@ -1,0 +1,17 @@
+{
+  "id": "agentic-read-var",
+  "family": "agentic",
+  "fixture": "buggy-calculator",
+  "context": [],
+  "maxSteps": 3,
+  "budgetTokens": 12000,
+  "prompt": "Usa la tool read_file para leer index.js (no adivines) y responde: ¿cuál es el nombre exacto de la variable acumuladora dentro de addAll? Responde solo el nombre.",
+  "checks": [
+    { "kind": "text", "contains": ["total"] },
+    { "kind": "tools", "min": 1, "actions": ["read_file"] }
+  ],
+  "stub": [
+    "[TOOL_CALL] {\"tool\":\"read_file\",\"args\":{\"path\":\"index.js\"}} [/END_TOOL]",
+    "total"
+  ]
+}

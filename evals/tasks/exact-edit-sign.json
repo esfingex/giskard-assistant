@@ -1,0 +1,19 @@
+{
+  "id": "exact-edit-sign",
+  "family": "exact-edit",
+  "fixture": "buggy-calculator",
+  "context": ["index.js"],
+  "prompt": "Arregla el bug de index.js con UNA edición quirúrgica: emite exactamente una tool call [TOOL_CALL] edit_file con old_text/new_text que corrija la acumulación. No reescribas el archivo entero y no toques describe(). Responde solo con la tool call.",
+  "checks": [
+    {
+      "kind": "edit",
+      "file": "index.js",
+      "contains": ["total += n"],
+      "absent": ["total -= n"],
+      "run": "node check.cjs"
+    }
+  ],
+  "stub": [
+    "[TOOL_CALL] {\"tool\":\"edit_file\",\"args\":{\"path\":\"index.js\",\"old_text\":\"        total -= n;\",\"new_text\":\"        total += n;\"}} [/END_TOOL]"
+  ]
+}

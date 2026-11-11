@@ -1,0 +1,15 @@
+{
+  "id": "strict-json-locate",
+  "family": "json",
+  "fixture": "buggy-calculator",
+  "context": ["index.js"],
+  "prompt": "Responde SOLO con un objeto JSON válido (sin texto alrededor, sin fences) con esta forma exacta: {\"file\": string, \"line\": number, \"symbol\": string}. Debe ubicar la línea donde se declara la función addAll y el nombre del símbolo. Ejemplo de forma: {\"file\":\"x.js\",\"line\":1,\"symbol\":\"foo\"}.",
+  "checks": [
+    {
+      "kind": "json",
+      "required": { "file": "string", "line": "number", "symbol": "string" },
+      "equals": { "file": "index.js", "symbol": "addAll" }
+    }
+  ],
+  "stub": ["{\"file\":\"index.js\",\"line\":2,\"symbol\":\"addAll\"}"]
+}

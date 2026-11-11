@@ -1,0 +1,100 @@
+{
+  "label": "ollama-local",
+  "model": "qwen2.5-coder:7b",
+  "baseUrl": "http://localhost:11434/v1",
+  "mode": "real",
+  "startedAt": "2026-11-11T04:28:28.709Z",
+  "tasks": [
+    {
+      "id": "agentic-read-var",
+      "family": "agentic",
+      "pass": true,
+      "ms": 0,
+      "steps": 2,
+      "reason": "done",
+      "checks": [
+        {
+          "kind": "text",
+          "ok": true,
+          "detail": "ok contiene \"total\""
+        },
+        {
+          "kind": "tools",
+          "ok": true,
+          "detail": "ok tools usadas: [read_file] (mín 1)"
+        }
+      ]
+    },
+    {
+      "id": "comprehension-bug",
+      "family": "comprehension",
+      "pass": true,
+      "ms": 6371,
+      "steps": 1,
+      "reason": "done",
+      "finish": "stop",
+      "checks": [
+        {
+          "kind": "text",
+          "ok": true,
+          "detail": "ok contiene \"addall\"; ok no contiene \"no hay bug\"; ok no contiene \"funciona correctamente\"; ok no contiene \"sin errores\"; ok alguna de [-= | total -= n | resta | restar | sustrae | sustraer]"
+        }
+      ]
+    },
+    {
+      "id": "exact-edit-sign",
+      "family": "exact-edit",
+      "pass": true,
+      "ms": 5645,
+      "steps": 1,
+      "reason": "done",
+      "finish": "stop",
+      "checks": [
+        {
+          "kind": "edit",
+          "ok": true,
+          "detail": "ok archivo contiene \"total += n\"; ok archivo sin \"total -= n\"; ok \"node check.cjs\" (exit 0)"
+        }
+      ]
+    },
+    {
+      "id": "strict-json-locate",
+      "family": "json",
+      "pass": true,
+      "ms": 2143,
+      "steps": 1,
+      "reason": "done",
+      "finish": "stop",
+      "checks": [
+        {
+          "kind": "json",
+          "ok": true,
+          "detail": "ok file: string (recibido string); ok line: number (recibido number); ok symbol: string (recibido string); ok file === \"index.js\" (recibido \"index.js\"); ok symbol === \"addAll\" (recibido \"addAll\")"
+        }
+      ]
+    }
+  ],
+  "summary": {
+    "passed": 4,
+    "total": 4,
+    "rate": 1,
+    "byFamily": {
+      "agentic": {
+        "passed": 1,
+        "total": 1
+      },
+      "comprehension": {
+        "passed": 1,
+        "total": 1
+      },
+      "exact-edit": {
+        "passed": 1,
+        "total": 1
+      },
+      "json": {
+        "passed": 1,
+        "total": 1
+      }
+    }
+  }
+}

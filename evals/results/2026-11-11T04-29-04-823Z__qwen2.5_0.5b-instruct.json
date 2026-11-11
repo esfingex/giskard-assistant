@@ -1,0 +1,100 @@
+{
+  "label": "ollama-local",
+  "model": "qwen2.5:0.5b-instruct",
+  "baseUrl": "http://localhost:11434/v1",
+  "mode": "real",
+  "startedAt": "2026-11-11T04:29:04.824Z",
+  "tasks": [
+    {
+      "id": "agentic-read-var",
+      "family": "agentic",
+      "pass": false,
+      "ms": 5139,
+      "steps": 1,
+      "reason": "done",
+      "checks": [
+        {
+          "kind": "text",
+          "ok": false,
+          "detail": "FALTA contiene \"total\""
+        },
+        {
+          "kind": "tools",
+          "ok": false,
+          "detail": "FALTA tools usadas: [] (mín 1)"
+        }
+      ]
+    },
+    {
+      "id": "comprehension-bug",
+      "family": "comprehension",
+      "pass": false,
+      "ms": 1018,
+      "steps": 1,
+      "reason": "done",
+      "finish": "stop",
+      "checks": [
+        {
+          "kind": "text",
+          "ok": false,
+          "detail": "ok contiene \"addall\"; ok no contiene \"no hay bug\"; ok no contiene \"funciona correctamente\"; ok no contiene \"sin errores\"; FALTA alguna de [-= | total -= n | resta | restar | sustrae | sustraer]"
+        }
+      ]
+    },
+    {
+      "id": "exact-edit-sign",
+      "family": "exact-edit",
+      "pass": false,
+      "ms": 1602,
+      "steps": 1,
+      "reason": "done",
+      "finish": "stop",
+      "checks": [
+        {
+          "kind": "edit",
+          "ok": false,
+          "detail": "el modelo no emitió payload de edición (edit_file/write_file)"
+        }
+      ]
+    },
+    {
+      "id": "strict-json-locate",
+      "family": "json",
+      "pass": false,
+      "ms": 374,
+      "steps": 1,
+      "reason": "done",
+      "finish": "stop",
+      "checks": [
+        {
+          "kind": "json",
+          "ok": false,
+          "detail": "ok file: string (recibido string); ok line: number (recibido number); ok symbol: string (recibido string); DISTINTO file === \"index.js\" (recibido \"src/index.js\"); ok symbol === \"addAll\" (recibido \"addAll\")"
+        }
+      ]
+    }
+  ],
+  "summary": {
+    "passed": 0,
+    "total": 4,
+    "rate": 0,
+    "byFamily": {
+      "agentic": {
+        "passed": 0,
+        "total": 1
+      },
+      "comprehension": {
+        "passed": 0,
+        "total": 1
+      },
+      "exact-edit": {
+        "passed": 0,
+        "total": 1
+      },
+      "json": {
+        "passed": 0,
+        "total": 1
+      }
+    }
+  }
+}

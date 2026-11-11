@@ -1,0 +1,100 @@
+{
+  "label": "ollama-local",
+  "model": "deepseek-coder-v2:lite",
+  "baseUrl": "http://localhost:11434/v1",
+  "mode": "real",
+  "startedAt": "2026-11-11T04:29:35.981Z",
+  "tasks": [
+    {
+      "id": "agentic-read-var",
+      "family": "agentic",
+      "pass": false,
+      "ms": 17906,
+      "steps": 1,
+      "reason": "done",
+      "checks": [
+        {
+          "kind": "text",
+          "ok": false,
+          "detail": "FALTA contiene \"total\""
+        },
+        {
+          "kind": "tools",
+          "ok": false,
+          "detail": "FALTA tools usadas: [] (mín 1)"
+        }
+      ]
+    },
+    {
+      "id": "comprehension-bug",
+      "family": "comprehension",
+      "pass": true,
+      "ms": 6731,
+      "steps": 1,
+      "reason": "done",
+      "finish": "stop",
+      "checks": [
+        {
+          "kind": "text",
+          "ok": true,
+          "detail": "ok contiene \"addall\"; ok no contiene \"no hay bug\"; ok no contiene \"funciona correctamente\"; ok no contiene \"sin errores\"; ok alguna de [-= | total -= n | resta | restar | sustrae | sustraer]"
+        }
+      ]
+    },
+    {
+      "id": "exact-edit-sign",
+      "family": "exact-edit",
+      "pass": false,
+      "ms": 4181,
+      "steps": 1,
+      "reason": "done",
+      "finish": "stop",
+      "checks": [
+        {
+          "kind": "edit",
+          "ok": false,
+          "detail": "el archivo editado no existe en el fixture: src/index.js"
+        }
+      ]
+    },
+    {
+      "id": "strict-json-locate",
+      "family": "json",
+      "pass": false,
+      "ms": 2831,
+      "steps": 1,
+      "reason": "done",
+      "finish": "stop",
+      "checks": [
+        {
+          "kind": "json",
+          "ok": false,
+          "detail": "JSON inválido: Unexpected token 'T', \"[TOOL_CALL]\"... is not valid JSON"
+        }
+      ]
+    }
+  ],
+  "summary": {
+    "passed": 1,
+    "total": 4,
+    "rate": 0.25,
+    "byFamily": {
+      "agentic": {
+        "passed": 0,
+        "total": 1
+      },
+      "comprehension": {
+        "passed": 1,
+        "total": 1
+      },
+      "exact-edit": {
+        "passed": 0,
+        "total": 1
+      },
+      "json": {
+        "passed": 0,
+        "total": 1
+      }
+    }
+  }
+}

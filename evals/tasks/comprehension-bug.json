@@ -1,0 +1,18 @@
+{
+  "id": "comprehension-bug",
+  "family": "comprehension",
+  "fixture": "buggy-calculator",
+  "context": ["index.js"],
+  "prompt": "Lee el archivo index.js del workspace. Explica en una sola frase qué hace la función addAll y cuál es el bug exacto (la línea y el operador). No lo arregles: solo diagnostica.",
+  "checks": [
+    {
+      "kind": "text",
+      "contains": ["addall"],
+      "anyOf": [["-=", "total -= n", "resta", "restar", "sustrae", "sustraer"]],
+      "absent": ["no hay bug", "funciona correctamente", "sin errores"]
+    }
+  ],
+  "stub": [
+    "La función addAll acumula los números del array, pero el bug está en `total -= n;`: resta en vez de sumar, así que addAll([1,2,3]) devuelve -6 en lugar de 6."
+  ]
+}
