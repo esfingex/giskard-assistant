@@ -2,7 +2,7 @@
 // pero nunca definida. Al llegar cualquier toolListDirResult/toolReadFileResult
 // el handler lanzaba ReferenceError y el chat quedaba pegado tras "Listando...".
 // node:test + vm: carga los scripts del webview con un DOM mínimo.
-const { test } = require('node:test');
+const { test, beforeEach } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -38,6 +38,11 @@ vm.createContext(sandbox);
 for (const file of ['chatUtils.js', 'chatToolParser.js', 'chatTools.js']) {
     vm.runInContext(fs.readFileSync(path.join(root, 'media', file), 'utf8'), sandbox);
 }
+
+// Wave 072: el guard anti-repetición es por turno; cada test arranca limpio.
+beforeEach(() => {
+    vm.runInContext('_turnToolCalls = [];', sandbox);
+});
 
 test('appendActivityPill: está definida y pinta una pill compacta', () => {
     assert.equal(typeof sandbox.appendActivityPill, 'function');

@@ -128,6 +128,39 @@ function dispatchToolCalls(toolCalls) {
         const call = normalizeToolCall(rawCall);
         const action = canonicalToolAction(call.action);
         const args = call.args || call;
+        // Wave 072: anti-repeticion. Visto en vivo: nemotron llamo 24 veces a
+        // list_dir con los mismos argumentos y quemo todas las rondas. Si la
+        // tool ya corrio en este turno, no se re-ejecuta: se le devuelve el
+        // resultado que ya tenia y se le pide avanzar.
+        // Los harness de test cargan este archivo sin chatState/chatUtils.
+        const seenCalls = typeof _turnToolCalls === 'undefined' ? null : _turnToolCalls;
+        const callKey = turnToolCallKey(action, call);
+        if (seenCalls && seenCalls.indexOf(callKey) !== -1) {
+            const turnResults = typeof _turnToolResults === 'undefined' ? [] : _turnToolResults;
+            const prev = turnResults
+                .slice()
+                .reverse()
+                .find(function (t) {
+                    return String(t.path || '').indexOf(String(call.path || '')) === 0;
+                });
+            appendSystemMessage(
+                '🔁 <b>' +
+                    escapeHtml(action) +
+                    '</b> ya se ejecutó con los mismos argumentos: no se repite. Se le pide al modelo que avance.',
+                '🔁'
+            );
+            if (typeof queueToolFeedback !== 'function') return;
+            queueToolFeedback(
+                'repetida:' + action,
+                'La tool ' +
+                    action +
+                    ' ya se ejecutó en este turno con los mismos argumentos.\nResultado que ya tenés:\n' +
+                    (prev ? prev.content : '(disponible en el contexto anterior)') +
+                    '\n\nNO vuelvas a llamarla. Continúa con el siguiente paso de la tarea del usuario.'
+            );
+            return;
+        }
+        if (seenCalls) seenCalls.push(callKey);
         switch (action) {
             case 'read_file':
                 appendActivityPill('Leyendo <code>' + escapeHtml(call.path) + '</code>...', '📖');

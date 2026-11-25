@@ -31,6 +31,7 @@ function recordToolResult(path, content) {
 /** Nuevo turno real del usuario: el contexto de tools arranca vacio. */
 function resetTurnToolContext() {
     _turnToolResults = [];
+    _turnToolCalls = [];
     _toolBudgetNoticed = false;
 }
 

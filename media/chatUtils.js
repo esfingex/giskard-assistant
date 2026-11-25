@@ -50,6 +50,21 @@ let _lastUserPrompt = ''; // saved to allow re-injection after file reads
 // Wave 070: un flush de tools que llegó mientras la pestaña generaba se
 // difiere; streamComplete lo re-dispara cuando isGenerating=false.
 let _toolBatchDeferred = false;
+// Wave 072: tools ya ejecutadas en este turno. Un modelo que repite la misma
+// llamada (mismos argumentos) quemaba las 24 rondas sin avanzar.
+let _turnToolCalls = [];
+
+/** Clave estable de una tool call: acción + argumentos relevantes. */
+function turnToolCallKey(action, call) {
+    const c = call || {};
+    return [
+        action,
+        String(c.path || ''),
+        String(c.startLine === undefined ? '' : c.startLine),
+        String(c.endLine === undefined ? '' : c.endLine),
+        action === 'write_file' ? String(c.content || '') : ''
+    ].join('|');
+}
 let _toolCallDepth = 0; // anti-loop: limit re-injection to 1 level
 let _pendingApproval = false;
 

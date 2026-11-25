@@ -100,6 +100,9 @@ function loadWebview() {
         _pendingApproval: false,
         _readFileTimer: null,
         _toolContextTokens: 16000,
+        // chatState.js no se carga en este harness; el dispatcher (wave 072)
+        // necesita el acumulado del turno para el guard anti-repetición.
+        _turnToolResults: [],
         _lastUserPrompt: 'lee el proyecto y genera un python que pase el PDF a txt',
         recordToolResult: (label, content) => feedback.push({ label, content }),
         flushToolBatch: () => feedback.push({ flush: true })

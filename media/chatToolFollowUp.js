@@ -6,8 +6,23 @@
 function buildToolFollowUp() {
     var budget = Math.max(512, _toolContextTokens || 16000);
     var header = '[Contexto de tools del turno: archivos y resultados leidos del workspace]\n\n';
+    var done = '';
+    if (_turnToolCalls && _turnToolCalls.length > 0) {
+        var doneNames = _turnToolCalls.map(function (k) {
+            return String(k).split('|')[0];
+        });
+        var uniq = [];
+        for (var d = 0; d < doneNames.length; d++) {
+            if (uniq.indexOf(doneNames[d]) === -1) uniq.push(doneNames[d]);
+        }
+        done =
+            '\n\n[Tools ya ejecutadas en este turno — NO las repitas con los mismos argumentos]: ' +
+            uniq.join(', ');
+    }
     var footer =
-        '\n\nCon base en este contexto, responde a la solicitud original del usuario:\n' + _lastUserPrompt;
+        done +
+        '\n\nCon base en este contexto, responde a la solicitud original del usuario:\n' +
+        _lastUserPrompt;
     var truncMarker = '\n... [recortado por presupuesto de tokens]';
     var kept = [];
     var omitted = [];
