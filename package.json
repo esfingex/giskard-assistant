@@ -51,7 +51,9 @@
     "format:check": "prettier --check src/ media/",
     "ui:scenario": "node scripts/uitest/run-scenario.mjs",
     "ui:record": "node scripts/uitest/fake-provider.mjs --record --dir tests/cassettes --port 4010",
-    "ui:replay": "node scripts/uitest/fake-provider.mjs --replay --dir tests/cassettes --port 4010"
+    "ui:replay": "node scripts/uitest/fake-provider.mjs --replay --dir tests/cassettes --port 4010",
+    "ui:verify": "node scripts/uitest/verify-run.mjs",
+    "ui:doctor": "node scripts/uitest/input-doctor.mjs"
   },
   "activationEvents": [
     "onView:giskard.chatView",
