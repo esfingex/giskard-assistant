@@ -56,3 +56,72 @@ test('wave 072: el dispatcher corta la repetición y el reset limpia el registro
     assert.match(read('chatMessages.js'), /_turnToolCalls = \[\];/);
     assert.match(read('chatToolFollowUp.js'), /NO las repitas con los mismos argumentos/);
 });
+
+test('wave 082: la clave incluye el comando (dos exec distintos no colisionan)', () => {
+    const key = (a, c) => vm.runInContext(`turnToolCallKey(${JSON.stringify(a)}, ${JSON.stringify(c)})`, sandbox);
+    assert.notEqual(
+        key('exec', { command: 'python3 -m venv .venv' }),
+        key('exec', { command: '.venv/bin/pip install pdfplumber' }),
+        'cada comando es una llamada distinta'
+    );
+    assert.notEqual(key('search', { query: 'a' }), key('search', { query: 'b' }));
+    assert.notEqual(key('glob', { pattern: '*.js' }), key('glob', { pattern: '*.ts' }));
+});
+
+test('wave 082: tres exec distintos se ejecutan; sólo se bloquea el repetido', () => {
+    const el = () => ({
+        style: {},
+        classList: { add() {}, remove() {} },
+        appendChild() {},
+        querySelector: () => null,
+        removeAttribute() {},
+        setAttribute() {},
+        children: []
+    });
+    const messages = el();
+    const posted = [];
+    const sb = {
+        console,
+        acquireVsCodeApi: () => ({ postMessage: (m) => posted.push(m) }),
+        document: {
+            getElementById: (id) => (id === 'messages' ? messages : null),
+            createElement: el,
+            addEventListener() {},
+            body: { contains: () => true }
+        },
+        window: { addEventListener() {} },
+        setTimeout: (fn) => {
+            fn();
+            return 0;
+        },
+        clearTimeout() {},
+        _toolPermissionMode: 'auto',
+        _toolApprovalTimeout: 0,
+        _pendingApproval: false,
+        _readFileTimer: null,
+        _turnToolResults: [],
+        _lastUserPrompt: 'prepara el entorno',
+        queueToolFeedback: () => {},
+        flushToolBatch: () => {}
+    };
+    vm.createContext(sb);
+    for (const f of ['chatUtils.js', 'chatToolParser.js', 'chatTools.js']) {
+        vm.runInContext(fs.readFileSync(path.join(root, 'media', f), 'utf8'), sb);
+    }
+    const dispatch = (cmd) => vm.runInContext(`dispatchToolCalls([{action:'exec', command:${JSON.stringify(cmd)}, args:[]}])`, sb);
+    dispatch('python3 -m venv .venv');
+    dispatch('.venv/bin/pip install pdfplumber');
+    dispatch('python3 -c "print(1)"');
+    assert.equal(posted.filter((m) => m.type === 'toolExec').length, 3, 'los tres corren');
+    dispatch('python3 -m venv .venv');
+    dispatch('python3 -m venv .venv');
+    dispatch('python3 -m venv .venv');
+    // Se permite UN reintento del que falló (wave 081), no más.
+    assert.equal(
+        posted.filter((m) => m.type === 'toolExec').length,
+        4,
+        'un reintento del repetido, y después se corta'
+    );
+    dispatch('python3 -m venv .venv');
+    assert.equal(posted.filter((m) => m.type === 'toolExec').length, 4, 'el tercer intento ya no corre');
+});

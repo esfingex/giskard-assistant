@@ -92,12 +92,19 @@ function splitCommandLine(input) {
 
 function turnToolCallKey(action, call) {
     const c = call || {};
+    // Wave 082: faltaba `command` — TODOS los exec compartían la misma clave
+    // ("exec||||"), así que tras dos comandos cualquiera nuevo se bloqueaba
+    // como "repetido" y el modelo entraba en un bucle de reintentos.
     return [
         action,
         String(c.path || ''),
         String(c.startLine === undefined ? '' : c.startLine),
         String(c.endLine === undefined ? '' : c.endLine),
-        action === 'write_file' ? String(c.content || '') : ''
+        String(c.command || ''),
+        String(c.query || ''),
+        String(c.pattern || ''),
+        action === 'write_file' || action === 'edit_file' ? String(c.content || '') : '',
+        action === 'edit_file' ? String(c.oldText || '') + '\u0000' + String(c.newText || '') : ''
     ].join('|');
 }
 let _toolCallDepth = 0; // anti-loop: limit re-injection to 1 level
