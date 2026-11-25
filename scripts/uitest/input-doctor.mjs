@@ -54,7 +54,17 @@ try {
 }
 add('/dev/uinput accesible', uinputPerm, uinputOwner);
 
+// Miembro en /etc/group pero la sesión no lo tiene → hace falta re-login.
+const inGroupFile = (sh(`getent group input`).stdout || '').includes(`:${process.env.USER || 'esfingex'}`) ||
+    (sh(`id -nG ${process.env.USER || 'esfingex'}`).stdout || '').split(/\s+/).includes('input');
 add('usuario en grupo input', groups.includes('input'), groups.join(' '));
+if (!groups.includes('input') && inGroupFile) {
+    add(
+        'grupo input pendiente de sesión',
+        false,
+        'ya estás en /etc/group pero este login no lo tiene: cerrá sesión y volvé a entrar'
+    );
+}
 add('ydotool instalado', have('ydotool'), have('ydotool') ? sh('command -v ydotool').stdout.trim() : 'falta');
 add('ydotoold instalado', have('ydotoold'), have('ydotoold') ? 'ok' : 'falta');
 add('dotool instalado', have('dotool'), have('dotool') ? sh('command -v dotool').stdout.trim() : 'falta');
@@ -71,6 +81,15 @@ console.log(`  CDP (chat de VS Code): ${cdpPort ? 'LISTO en ' + cdpPort : 'sin v
 console.log(`  Input de escritorio (otras apps): ${canDesktop ? 'LISTO' : 'FALTA setup'}`);
 
 if (!canDesktop) {
+    if (inGroupFile && !groups.includes('input')) {
+        console.log(`
+Estás en el grupo 'input' pero ESTA sesión no lo tiene. Hacé:
+  1) cerrar sesión y volver a entrar (o reiniciar)
+  2) systemctl --user restart ydotool
+  3) node scripts/uitest/input-doctor.mjs
+`);
+        process.exit(1);
+    }
     console.log(`
 Para habilitarlo (una vez, requiere sudo):
   bash scripts/uitest/setup-input.sh
