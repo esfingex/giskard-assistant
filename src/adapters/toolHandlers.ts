@@ -11,6 +11,7 @@ import { buildExcludeGlob, isExcludedPath } from '../core/exclusions';
 import { isBlockedWorkspacePath, isPathInside, isSensitivePath } from '../core/security';
 import { readGiskardEnvelope } from '../core/httpJson';
 import { applyTextReplacement } from '../core/textEdits';
+import { delegateToOpenCode } from '../core/opencodeDelegation';
 import { DEFAULT_EXCLUDE_DIRS } from '../core/constants';
 // Ciclo ESM seguro: function declarations hoisted, sin uso a nivel de evaluación de módulo.
 import { applyCodeToDocument } from './toolApply';
@@ -517,6 +518,49 @@ export type { HostToolCall } from '../core/toolCalls';
 export async function executeReadOnlyTool(call: HostToolCall): Promise<{ ok: boolean; output: string }> {
     try {
         const action = (call.action || '').toLowerCase();
+        if (action === 'opencode_delegate') {
+            // Wave 056: subagente OpenCode local de SOLO LECTURA para modelos
+            // free-tier (que no se pueden usar desde un cliente externo).
+            if (!vscode.workspace.isTrusted) {
+                return {
+                    ok: false,
+                    output: 'Workspace no confiable: la delegación a OpenCode está deshabilitada.'
+                };
+            }
+            const config = vscode.workspace.getConfiguration('giskard-assistant');
+            if (!config.get<boolean>('opencodeDelegation.enabled', false)) {
+                return {
+                    ok: false,
+                    output:
+                        'Delegación a OpenCode deshabilitada. Activala en Settings → ' +
+                        'giskard-assistant.opencodeDelegation.enabled.'
+                };
+            }
+            const prompt = String(call.prompt || call.query || call.content || '').trim();
+            if (!prompt) {
+                return { ok: false, output: 'opencode_delegate requiere un prompt.' };
+            }
+            const folder = vscode.workspace.workspaceFolders?.[0];
+            if (!folder) {
+                return { ok: false, output: 'No hay workspace abierto para delegar.' };
+            }
+            const model = config.get<string>('opencodeDelegation.model', '') || undefined;
+            const seconds = Math.max(
+                15,
+                Math.min(900, config.get<number>('opencodeDelegation.timeoutSeconds', 180))
+            );
+            const result = await delegateToOpenCode({
+                prompt: prompt.slice(0, 8000),
+                directory: folder.uri.fsPath,
+                model,
+                timeoutMs: seconds * 1000
+            });
+            if (!result.ok) {
+                return { ok: false, output: `Error delegando a OpenCode: ${result.error}` };
+            }
+            const label = result.model ? `OpenCode (${result.model})` : 'OpenCode';
+            return { ok: true, output: `[${label} · solo lectura]\n${result.text}` };
+        }
         if (action === 'read_file') {
             if (isSensitivePath(call.path || '')) {
                 return {

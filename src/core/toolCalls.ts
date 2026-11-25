@@ -16,6 +16,8 @@ export interface HostToolCall {
     command?: string;
     args?: string[];
     content?: string;
+    /** Wave 056: tarea para `opencode_delegate`. */
+    prompt?: string;
 }
 
 /** Fase 2: host-side tool call parser — mirrors media/chatUtils.js parseToolCalls for the agent loop */
@@ -38,7 +40,8 @@ export function extractToolCalls(text: string): HostToolCall[] {
                     pattern: args.pattern || obj.pattern,
                     command: args.command || obj.command,
                     args: Array.isArray(args.args) ? args.args : undefined,
-                    content: args.content || obj.content
+                    content: args.content || obj.content,
+                    prompt: args.prompt || obj.prompt
                 });
             }
         } catch {
@@ -74,7 +77,8 @@ export function extractToolCalls(text: string): HostToolCall[] {
                             pattern: args.pattern || obj.pattern,
                             command: args.command || obj.command,
                             args: Array.isArray(args.args) ? args.args : undefined,
-                            content: args.content || obj.content
+                            content: args.content || obj.content,
+                            prompt: args.prompt || obj.prompt
                         };
                         if (call.path || call.query || call.pattern || call.command) {
                             calls.push(call);
@@ -99,8 +103,18 @@ export function extractToolCalls(text: string): HostToolCall[] {
     });
 }
 
-/** Herramientas read-only ejecutables por el bucle agéntico host-side. */
-export const READ_ONLY_ACTIONS = ['read_file', 'list_dir', 'search', 'glob'] as const;
+/**
+ * Herramientas read-only ejecutables por el bucle agéntico host-side.
+ * `opencode_delegate` entra acá porque la sesión se crea con permisos de
+ * solo lectura (wave 056): no escribe ni ejecuta shell en el workspace.
+ */
+export const READ_ONLY_ACTIONS = [
+    'read_file',
+    'list_dir',
+    'search',
+    'glob',
+    'opencode_delegate'
+] as const;
 
 export function isReadOnlyAction(action: string | undefined): boolean {
     return READ_ONLY_ACTIONS.includes(((action || '').toLowerCase()) as (typeof READ_ONLY_ACTIONS)[number]);

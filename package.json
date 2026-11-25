@@ -30,7 +30,8 @@
         "giskard-assistant.clientToken",
         "giskard-assistant.toolPermissions",
         "giskard-assistant.workspaceSandbox",
-        "giskard-assistant.inlineCompletionAllowRemote"
+        "giskard-assistant.inlineCompletionAllowRemote",
+        "giskard-assistant.opencodeDelegation.enabled"
       ]
     }
   },
@@ -301,6 +302,11 @@
         "command": "giskard-assistant.attachCodeToChat",
         "title": "Giskard Assistant: Attach Selected Code to Chat (Ctrl+Shift+L)",
         "icon": "$(code)"
+      },
+      {
+        "command": "giskard-assistant.delegateToOpenCode",
+        "title": "Giskard Assistant: Delegate Task to OpenCode (read-only)",
+        "icon": "$(rocket)"
       }
     ],
     "keybindings": [
@@ -380,6 +386,26 @@
           "minimum": 0,
           "maximum": 200000,
           "description": "Tope de tokens para el contexto acumulado de tools en cada ronda. 0 = automático según la ventana del modelo (35% en proveedores remotos, 75% en giskard-sys)."
+        },
+        "giskard-assistant.opencodeDelegation.enabled": {
+          "type": "boolean",
+          "scope": "machine",
+          "default": false,
+          "description": "Habilita la delegación de tareas de solo lectura a un subagente OpenCode local (modelos free-tier incluidos). Requiere que OpenCode esté corriendo; el subagente no puede editar archivos ni ejecutar shell."
+        },
+        "giskard-assistant.opencodeDelegation.model": {
+          "type": "string",
+          "scope": "machine",
+          "default": "",
+          "description": "Modelo de OpenCode para la delegación: id (beam-free) o provider/id (opencode-go/beam-free). Vacío = modelo default de OpenCode."
+        },
+        "giskard-assistant.opencodeDelegation.timeoutSeconds": {
+          "type": "number",
+          "scope": "machine",
+          "default": 180,
+          "minimum": 15,
+          "maximum": 900,
+          "description": "Timeout de una delegación a OpenCode. Al vencer se interrumpe la sesión y se borra."
         },
         "giskard-assistant.defaultModel": {
           "type": "string",

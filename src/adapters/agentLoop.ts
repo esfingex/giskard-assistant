@@ -76,6 +76,21 @@ function resolveMaxAgentSteps(): number {
     );
 }
 
+/** Wave 056: protocolo opcional para el loop local (solo si está habilitado). */
+const OPENCODE_DELEGATION_PROTOCOL = `
+[DELEGACIÓN A OPENCODE]
+Para investigación acotada o explorar otro proyecto, podés delegar a un
+subagente local de SOLO LECTURA (modelo free de OpenCode):
+[TOOL_CALL]{"tool":"opencode_delegate","args":{"prompt":"<tarea concreta>"}}[/END_TOOL]
+Corre en el workspace actual; no edita archivos ni ejecuta shell. Usalo para
+leer/buscar y sintetizar, nunca para escribir. El resultado vuelve como tool.`;
+
+function opencodeDelegationEnabled(): boolean {
+    return vscode.workspace
+        .getConfiguration('giskard-assistant')
+        .get<boolean>('opencodeDelegation.enabled', false);
+}
+
 // ── Límite de auto-correcciones (Req 3, wave 012) ─────────────────────────────
 let _verifyIterations = 0;
 
@@ -204,6 +219,11 @@ export async function agentLoopOllama(
     ).inputBudget;
 
     try {
+        // Wave 056: el protocolo de delegación solo existe en el loop local y
+        // solo si el operador lo habilitó; el webview remoto no lo ve.
+        const systemWithDelegation = opencodeDelegationEnabled()
+            ? `${system}\n\n${OPENCODE_DELEGATION_PROTOCOL}`
+            : system;
         const result = await runAgentLoopCore(
             {
                 streamChat: (messages) => ctx.streamChat(messages, model, ollamaUrl, tabId),
@@ -251,7 +271,7 @@ export async function agentLoopOllama(
                 }
             },
             {
-                initialMessages: buildChatMessages(history, system, userContent, loopBudget),
+                initialMessages: buildChatMessages(history, systemWithDelegation, userContent, loopBudget),
                 maxSteps,
                 budgetTokens: loopBudget
             }

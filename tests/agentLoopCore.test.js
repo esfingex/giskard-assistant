@@ -196,3 +196,13 @@ test('extractToolCalls / isReadOnlyAction / toolTargetOf (helpers reubicados)', 
     assert.equal(core.toolTargetOf({ action: 'read_file', path: 'src/x.ts' }), 'src/x.ts');
     assert.equal(core.toolTargetOf({ action: 'search', query: 'hola' }), 'hola');
 });
+
+test('wave 056: opencode_delegate parsea el prompt y no corta el loop', () => {
+    const parsed = toolCalls.extractToolCalls(
+        toolCallText('opencode_delegate', { prompt: 'revisá cómo se autentica el chat' })
+    );
+    assert.equal(parsed.length, 1);
+    assert.equal(parsed[0].action, 'opencode_delegate');
+    assert.equal(parsed[0].prompt, 'revisá cómo se autentica el chat');
+    assert.equal(toolCalls.isReadOnlyAction('opencode_delegate'), true);
+});

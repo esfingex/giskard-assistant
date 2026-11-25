@@ -11,6 +11,7 @@ import { ConnectionStore } from '../core/connectionStore';
 import { checkHealth, fetchWaveCurrent, fetchWorkspaceList } from '../core/api';
 import { createNewChatPanelTab, GiskardChatWebviewProvider } from './chatWebview';
 import { revertLastAiEdit } from './diffHandlers';
+import { delegateToOpenCode } from '../core/opencodeDelegation';
 
 export interface ChatCommandsContext {
     context: vscode.ExtensionContext;
@@ -121,6 +122,69 @@ export function registerChatCommands(ctx: ChatCommandsContext): vscode.Disposabl
 
             // Inject snippet into Webview with pre-fill prompt
             provider.injectCodeContext(contextBlock);
+        }),
+        // Wave 056 — delegar una tarea de solo lectura a OpenCode local (free)
+        vscode.commands.registerCommand('giskard-assistant.delegateToOpenCode', async () => {
+            const cfg = vscode.workspace.getConfiguration('giskard-assistant');
+            if (!vscode.workspace.isTrusted) {
+                vscode.window.showWarningMessage(
+                    'Giskard: la delegación a OpenCode está deshabilitada en workspaces no confiables.'
+                );
+                return;
+            }
+            if (!cfg.get<boolean>('opencodeDelegation.enabled', false)) {
+                const pick = await vscode.window.showWarningMessage(
+                    'La delegación a OpenCode está deshabilitada.',
+                    'Abrir Settings'
+                );
+                if (pick) {
+                    await vscode.commands.executeCommand(
+                        'workbench.action.openSettings',
+                        'giskard-assistant.opencodeDelegation'
+                    );
+                }
+                return;
+            }
+            const folders = vscode.workspace.workspaceFolders;
+            if (!folders || folders.length === 0) {
+                vscode.window.showWarningMessage('Giskard: abrí un workspace para delegar.');
+                return;
+            }
+            const prompt = await vscode.window.showInputBox({
+                prompt: 'Tarea para el subagente OpenCode (solo lectura)',
+                placeHolder: 'Ej.: revisá cómo se autentica el chat y citá archivos/líneas',
+                ignoreFocusOut: true
+            });
+            if (!prompt || !prompt.trim()) return;
+
+            const model = cfg.get<string>('opencodeDelegation.model', '') || undefined;
+            const seconds = Math.max(
+                15,
+                Math.min(900, cfg.get<number>('opencodeDelegation.timeoutSeconds', 180))
+            );
+            const result = await vscode.window.withProgress(
+                {
+                    location: vscode.ProgressLocation.Notification,
+                    title: 'OpenCode: delegando tarea (solo lectura)…',
+                    cancellable: false
+                },
+                () =>
+                    delegateToOpenCode({
+                        prompt: prompt.trim(),
+                        directory: folders[0].uri.fsPath,
+                        model,
+                        timeoutMs: seconds * 1000
+                    })
+            );
+            if (!result.ok) {
+                vscode.window.showErrorMessage(`OpenCode: ${result.error}`);
+                return;
+            }
+            const doc = await vscode.workspace.openTextDocument({
+                language: 'markdown',
+                content: `# OpenCode · ${result.model || 'default'}\n\n${result.text}\n`
+            });
+            await vscode.window.showTextDocument(doc, { preview: false });
         })
     ];
 }
