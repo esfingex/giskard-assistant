@@ -46,6 +46,15 @@ export function defaultScenario(messages) {
     return '[TOOL_CALL]' + JSON.stringify({ tool: 'list_dir', args: { path: '.' } }) + '[/END_TOOL]';
 }
 
+/** Escenario para probar el corte de bucles: pide SIEMPRE el mismo exec. */
+export function repeatExecScenario() {
+    return (
+        '[TOOL_CALL]' +
+        JSON.stringify({ tool: 'exec', args: { command: 'python3 -m pip install pdfplumber', args: [] } }) +
+        '[/END_TOOL]'
+    );
+}
+
 function chunkText(text, size = 48) {
     const out = [];
     for (let i = 0; i < text.length; i += size) out.push(text.slice(i, i + size));
@@ -199,6 +208,10 @@ if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
         port: Number(flag('port', 4010)),
         chatId: flag('chat', undefined),
         mode: record ? 'record' : 'replay',
+        scenario:
+            args.includes('--repeat-exec') || flag('scenario', '') === 'repeat-exec'
+                ? repeatExecScenario
+                : undefined,
         log: (e) => console.error('[fake-provider]', JSON.stringify(e))
     });
     console.log(`fake provider ${record ? 'RECORD' : 'REPLAY'} en http://127.0.0.1:${port}/v1`);

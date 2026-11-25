@@ -146,6 +146,21 @@ function dispatchToolCalls(toolCalls) {
               })[0] || null
             : null;
         if (entry && entry.count >= maxSame) {
+            // Wave 087: un bloqueo realimentaba otra ronda y el modelo volvía a
+            // pedir lo mismo (22 rondas de pip install en la corrida real).
+            // Se permite UN aviso; al segundo bloqueo se corta el turno.
+            entry.blocked = (entry.blocked || 0) + 1;
+            if (entry.blocked > 1) {
+                appendSystemMessage(
+                    '⛔ <b>' +
+                        escapeHtml(action) +
+                        '</b> se repitió sin avanzar: bucle cortado. ' +
+                        'Cambiá el modelo o reformulá el pedido (el resultado anterior sigue en el chat).',
+                    '⛔'
+                );
+                if (typeof _readFilesBatch !== 'undefined') _readFilesBatch = [];
+                return;
+            }
             const turnResults = typeof _turnToolResults === 'undefined' ? [] : _turnToolResults;
             const prev = turnResults
                 .slice()

@@ -125,3 +125,60 @@ test('wave 082: tres exec distintos se ejecutan; sólo se bloquea el repetido', 
     dispatch('python3 -m venv .venv');
     assert.equal(posted.filter((m) => m.type === 'toolExec').length, 4, 'el tercer intento ya no corre');
 });
+
+test('wave 087: al segundo bloqueo se corta el turno (no realimenta el bucle)', () => {
+    const el = () => ({
+        style: {},
+        classList: { add() {}, remove() {} },
+        appendChild() {},
+        querySelector: () => null,
+        removeAttribute() {},
+        setAttribute() {},
+        children: []
+    });
+    const messages = el();
+    const posted = [];
+    const nudges = [];
+    const sb = {
+        console,
+        acquireVsCodeApi: () => ({ postMessage: (m) => posted.push(m) }),
+        document: {
+            getElementById: (id) => (id === 'messages' ? messages : null),
+            createElement: el,
+            addEventListener() {},
+            body: { contains: () => true }
+        },
+        window: { addEventListener() {} },
+        setTimeout: (fn) => {
+            fn();
+            return 0;
+        },
+        clearTimeout() {},
+        _toolPermissionMode: 'auto',
+        _toolApprovalTimeout: 0,
+        _pendingApproval: false,
+        _readFileTimer: null,
+        _turnToolResults: [],
+        _readFilesBatch: [],
+        _lastUserPrompt: 'instala pdfplumber',
+        queueToolFeedback: (label, content) => nudges.push({ label, content }),
+        flushToolBatch: () => {}
+    };
+    vm.createContext(sb);
+    for (const f of ['chatUtils.js', 'chatToolParser.js', 'chatTools.js']) {
+        vm.runInContext(fs.readFileSync(path.join(root, 'media', f), 'utf8'), sb);
+    }
+    const run = () =>
+        vm.runInContext(
+            `dispatchToolCalls([{action:'exec', command:'python3 -m pip install pdfplumber', args:[]}])`,
+            sb
+        );
+    run(); // 1ª: corre
+    run(); // 2ª: reintento permitido (wave 081)
+    run(); // 3ª: primer bloqueo → aviso al modelo
+    assert.equal(posted.filter((m) => m.type === 'toolExec').length, 2, 'sólo dos ejecuciones');
+    assert.equal(nudges.length, 1, 'el primer bloqueo sí avisa');
+    run(); // 4ª: segundo bloqueo → se corta
+    assert.equal(nudges.length, 1, 'el segundo bloqueo NO realimenta');
+    assert.equal(posted.filter((m) => m.type === 'toolExec').length, 2);
+});
