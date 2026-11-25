@@ -143,3 +143,32 @@ test('wave 083: el system prompt enseña el flujo de venv', () => {
     assert.match(pb, /Rust: "cargo add/);
     assert.match(pb, /Nunca uses sudo, --break-system-packages/);
 });
+
+test('wave 084: el resultado informa qué cambió en el workspace', async () => {
+    const { posted, view } = viewCollector();
+    await handlers.handleToolExec(
+        view,
+        'node',
+        ['-e', "require('fs').mkdirSync('nuevo-dir',{recursive:true})"],
+        11
+    );
+    const msg = posted.pop();
+    assert.match(String(msg.output), /\[workspace tras el comando\]/);
+    assert.match(String(msg.output), /creados: nuevo-dir/);
+    require('node:fs').rmSync(path.join(workspaceRoot, 'nuevo-dir'), {
+        recursive: true,
+        force: true
+    });
+});
+
+test('wave 084: snapshot y diff no mienten con archivos modificados', async () => {
+    const snap = require(path.join(__dirname, '..', 'out', 'core', 'workspaceSnapshot.js'));
+    const f = path.join(workspaceRoot, 'a.txt');
+    fs.writeFileSync(f, 'uno');
+    const before = await snap.snapshotTree(workspaceRoot);
+    fs.writeFileSync(f, 'dos mas largo');
+    const after = await snap.snapshotTree(workspaceRoot);
+    const delta = snap.diffSnapshots(before, after);
+    assert.deepEqual(delta.modified, ['a.txt']);
+    assert.equal(snap.describeDelta({ created: [], modified: [], deleted: [], truncated: false }), '');
+});

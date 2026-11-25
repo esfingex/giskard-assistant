@@ -82,3 +82,25 @@ El `3` final es el contexto de ejecución del frame interno (se descubre con
   handler igual (los `isTrusted` son reales).
 - El servidor de modelo puede ser falso (determinista) o real (NIM/OpenRouter),
   según lo que se quiera medir.
+
+## Cassettes de proveedor (patrón @opencode/http-recorder)
+
+Grabar la respuesta real una vez y reproducirla determinista, validando además
+que el **request** no cambió. Sin depender de NIM/OpenRouter en cada corrida.
+
+```bash
+# 1) grabar (una vez, con la UI real apuntando a este server)
+node scripts/uitest/fake-provider.mjs --record --dir tests/cassettes --port 4010
+
+# 2) reproducir (offline, determinista)
+node scripts/uitest/fake-provider.mjs --replay --dir tests/cassettes --port 4010
+
+# 3) mientras el prompt todavía cambia: ignorar el hash, mantener mustContain
+node scripts/uitest/fake-provider.mjs --replay --lenient --dir tests/cassettes
+```
+
+- Cada cassette guarda `{ request: {model, messagesHash, chars, mustContain}, response: {chunks} }`.
+- En replay, si el hash no coincide responde **409 con el diff** (“cambió el
+  request”): así una regresión de system prompt no pasa en silencio.
+- La API key no se graba nunca (el request se guarda sin headers).
+- Refresh: borrá el cassette y volvé a grabar. No hay overwrite silencioso.

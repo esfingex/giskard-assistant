@@ -13,6 +13,7 @@ import { appendAppLog } from '../core/appLog';
 import { applyTextReplacement } from '../core/textEdits';
 import { formatReadWindow, readLineWindow } from '../core/readWindow';
 import { normalizeExec, resolveExecCwd, runLocalCommand } from '../core/localExec';
+import { describeDelta, diffSnapshots, snapshotTree } from '../core/workspaceSnapshot';
 // Ciclo ESM seguro: function declarations hoisted, sin uso a nivel de evaluación de módulo.
 import { applyCodeToDocument } from './toolApply';
 import {
@@ -287,10 +288,13 @@ export async function handleToolExec(
         const argv = normalized.args;
         const cfg = vscode.workspace.getConfiguration('giskard-assistant');
         const timeoutSec = Math.max(1, Math.min(3600, Number(cfg.get<number>('execTimeoutSec', 120)) || 120));
-        const res = await runLocalCommand(bin, argv, {
-            cwd: resolveExecCwd(folder?.uri.fsPath),
-            timeoutMs: timeoutSec * 1000
-        });
+        const cwd = resolveExecCwd(folder?.uri.fsPath);
+        // Wave 084: snapshot antes/después. El modelo ve el efecto real en disco
+        // (creados/modificados/borrados) en vez de suponerlo.
+        const before = await snapshotTree(cwd).catch(() => null);
+        const res = await runLocalCommand(bin, argv, { cwd, timeoutMs: timeoutSec * 1000 });
+        const after = await snapshotTree(cwd).catch(() => null);
+        const deltaText = before && after ? describeDelta(diffSnapshots(before, after)) : '';
         const line = `${bin} ${argv.join(' ')}`.trim();
         if (!res.success) {
             appendAppLog(`exec ERROR: ${line}: ${res.error || 'falló'}`);
@@ -311,10 +315,17 @@ export async function handleToolExec(
                   '<paquete>"; en Node, dependencias locales + npx). Sin sudo, sin ' +
                   '--break-system-packages y sin bash -c.'
                 : '';
-            throw new Error((res.error || 'Error ejecutando comando') + (tail ? `\n${tail}` : '') + venvHint);
+            throw new Error(
+                (res.error || 'Error ejecutando comando') + (tail ? `\n${tail}` : '') + deltaText + venvHint
+            );
         }
         appendAppLog(`exec OK: ${line}`);
-        view.webview.postMessage({ type: 'toolExecResult', id, command: bin, output: res.output || '' });
+        view.webview.postMessage({
+            type: 'toolExecResult',
+            id,
+            command: bin,
+            output: (res.output || '') + deltaText
+        });
     } catch (err: any) {
         appendAppLog(`exec ERROR: ${command} ${args.join(' ')}: ${err?.message || err}`.trim());
         view.webview.postMessage({ type: 'toolExecResult', id, command, error: err.message });
