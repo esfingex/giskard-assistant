@@ -217,6 +217,7 @@ function saveCurrentTabState() {
 
 function switchSubTab(tabId) {
     if (tabId === _activeTabId) return;
+    if (typeof resetToolQueue === 'function') resetToolQueue();
 
     saveCurrentTabState();
 
@@ -265,6 +266,7 @@ function switchSubTab(tabId) {
 
 function createNewSubTab() {
     saveCurrentTabState();
+    if (typeof resetToolQueue === 'function') resetToolQueue();
 
     _subTabCounter++;
     const newTabId = 'tab-' + Date.now();

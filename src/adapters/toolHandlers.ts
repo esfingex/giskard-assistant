@@ -120,6 +120,27 @@ export async function handleToolWriteFile(
         }
         const doc = await resolveWorkspaceFile(targetPath, { exact: true });
         if (doc) {
+            // Wave 090: el doc puede venir de un buffer en memoria de un archivo
+            // que ya no existe en disco (se borró desde la terminal o el árbol).
+            // applyCodeToDocument comparaba igual → "noop" y el archivo nunca
+            // volvía a crearse.
+            const onDisk = await Promise.resolve(vscode.workspace.fs.stat(doc.uri)).then(
+                () => true,
+                () => false
+            );
+            if (!onDisk) {
+                await vscode.workspace.fs.writeFile(doc.uri, new TextEncoder().encode(content));
+                await vscode.window.showTextDocument(doc, { preview: false });
+                appendAppLog(`write_file RESTAURADO: ${targetPath} (no estaba en disco)`);
+                view.webview.postMessage({
+                    type: 'toolWriteFileResult',
+                    id,
+                    success: true,
+                    path: targetPath,
+                    mode: 'new'
+                });
+                return;
+            }
             // Smart-apply: partial edits with anchors; never silently destroy the file
             const result = await applyCodeToDocument(doc, content);
             await doc.save();
@@ -162,7 +183,11 @@ export async function handleToolWriteFile(
             await vscode.workspace.fs.createDirectory(vscode.Uri.file(path.dirname(newUri.fsPath)));
             await vscode.workspace.fs.writeFile(newUri, enc.encode(content));
             const newDoc = await vscode.workspace.openTextDocument(newUri);
-            await vscode.window.showTextDocument(newDoc, { preview: false });
+            if (
+                vscode.workspace.getConfiguration('giskard-assistant').get<boolean>('openFileOnWrite', true)
+            ) {
+                await vscode.window.showTextDocument(newDoc, { preview: false });
+            }
             appendAppLog(`write_file NUEVO: ${targetPath}`);
             view.webview.postMessage({
                 type: 'toolWriteFileResult',

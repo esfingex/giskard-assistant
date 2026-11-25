@@ -166,6 +166,14 @@ function scheduleQueueFuse() {
     }, 45000);
 }
 
+/** Wave 091: al cambiar de chat la cola no debe arrastrar tools pendientes. */
+function resetToolQueue() {
+    _toolCallQueue = [];
+    _toolSeqBusy = false;
+    if (_toolSeqTimer && typeof clearTimeout === 'function') clearTimeout(_toolSeqTimer);
+    _toolSeqTimer = null;
+}
+
 /** Cualquier resultado de tool libera la cola (lo llama chatToolResults). */
 function resumeToolQueue() {
     if (typeof _toolSeqBusy === 'undefined' || !_toolSeqBusy) return;

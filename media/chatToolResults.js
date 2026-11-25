@@ -240,4 +240,6 @@ function handleToolResultMessage(message) {
             }
             break;
     }
+    // Wave 089: la próxima tool del batch espera este resultado.
+    if (typeof resumeToolQueue === 'function') resumeToolQueue();
 }

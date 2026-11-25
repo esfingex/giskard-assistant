@@ -64,9 +64,10 @@ test('wave 073: leer un archivo no lo abre en el editor', () => {
 
 test('wave 073: escribir sí abre el archivo (estás editando)', () => {
     const handlers = fs.readFileSync(path.join(root, 'src/adapters/toolHandlers.ts'), 'utf8');
+    assert.match(handlers, /await doc\.save\(\);/, 'write_file sigue guardando en disco');
     assert.match(
         handlers,
         /await doc\.save\(\);\s*\n\s*await vscode\.window\.showTextDocument\(doc, \{ preview: false \}\);/,
-        'write_file debe seguir mostrando el archivo editado'
+        'write_file abre el archivo para que el usuario vea el código'
     );
 });
