@@ -298,7 +298,20 @@ export async function handleToolExec(
             // "Salió con código 1"). Se manda el tail del stdout/stderr.
             const raw = String(res.output || '').trim();
             const tail = raw.split('\n').slice(-15).join('\n').slice(-1500);
-            throw new Error((res.error || 'Error ejecutando comando') + (tail ? `\n${tail}` : ''));
+            // Wave 083: PEP 668 ("externally managed") mandaba al modelo a
+            // probar --break-system-packages y a inventar requirements.txt.
+            // La salida correcta es un venv del workspace, y se lo decimos.
+            const managed =
+                /externally[- ]managed|externally managed environment|pacman -S|break-system-packages/i.test(
+                    raw
+                );
+            const venvHint = managed
+                ? '\n\nSugerencia: no instales en el entorno global. Creá el entorno local del ' +
+                  'proyecto y usá sus binarios (ej.: "python3 -m venv .venv" y ".venv/bin/pip install ' +
+                  '<paquete>"; en Node, dependencias locales + npx). Sin sudo, sin ' +
+                  '--break-system-packages y sin bash -c.'
+                : '';
+            throw new Error((res.error || 'Error ejecutando comando') + (tail ? `\n${tail}` : '') + venvHint);
         }
         appendAppLog(`exec OK: ${line}`);
         view.webview.postMessage({ type: 'toolExecResult', id, command: bin, output: res.output || '' });

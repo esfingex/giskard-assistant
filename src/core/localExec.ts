@@ -84,6 +84,19 @@ export function normalizeExec(
         };
     if (argv.some((a) => a.includes('\0')))
         return { command: bin, args: argv, error: 'Argumento inválido (NUL).' };
+    // Wave 083: `bash -c "..."` reintroduce el shell que evitamos a propósito
+    // (y fue el único camino por el que se ejecutó algo con `&&`). Se rechaza
+    // con instrucción concreta: pasar el binario directo.
+    const isShell = /^(bash|sh|zsh|dash|ksh)$/.test(bin);
+    if (isShell && argv.some((a) => a === '-c' || a.startsWith('-c')))
+        return {
+            command: bin,
+            args: argv,
+            error:
+                'No uses un shell intermedio: pasá el binario directo del entorno ' +
+                '(ej.: ".venv/bin/pip install <paquete>", "npx <herramienta>"). ' +
+                'Activar un entorno no hace falta si llamás a su binario.'
+        };
     return { command: bin, args: argv };
 }
 

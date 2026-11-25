@@ -97,10 +97,7 @@ test('wave 079: el split del webview y el del host dan lo mismo', () => {
         window: { addEventListener() {} }
     };
     vm.createContext(sandbox);
-    vm.runInContext(
-        fs.readFileSync(path.join(__dirname, '..', 'media', 'chatUtils.js'), 'utf8'),
-        sandbox
-    );
+    vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'media', 'chatUtils.js'), 'utf8'), sandbox);
     const cases = [
         'python stats.py',
         'npm run build -- --watch',
@@ -114,4 +111,35 @@ test('wave 079: el split del webview y el del host dan lo mismo', () => {
         // objetos de otro realm: comparar serializado
         assert.equal(JSON.stringify(js), JSON.stringify(host), `divergen en: ${input}`);
     }
+});
+
+test('wave 083: bash -c se rechaza con instrucción (nada de shell intermedio)', () => {
+    const parsed = localExec.normalizeExec('bash', ['-c', 'source venv/bin/activate && pip install x']);
+    assert.match(String(parsed.error), /binario directo/);
+    assert.match(String(parsed.error), /\.venv\/bin\/pip/);
+});
+
+test('wave 083: PEP 668 agrega la sugerencia del venv al error', async () => {
+    const { posted, view } = viewCollector();
+    await handlers.handleToolExec(
+        view,
+        'node',
+        ['-e', "console.error('error: externally-managed-environment');process.exit(1)"],
+        10
+    );
+    const msg = posted.pop();
+    assert.match(String(msg.error), /externally-managed-environment/);
+    assert.match(String(msg.error), /Sugerencia/);
+    assert.match(String(msg.error), /\.venv\/bin\/pip/);
+    assert.match(String(msg.error), /entorno local del/);
+});
+
+test('wave 083: el system prompt enseña el flujo de venv', () => {
+    const fsSync = require('node:fs');
+    const pb = fsSync.readFileSync(path.join(__dirname, '..', 'src', 'adapters', 'promptBuilder.ts'), 'utf8');
+    assert.match(pb, /• DEPENDENCIAS Y ENTORNOS/);
+    assert.match(pb, /Python: "python3 -m venv \.venv"/);
+    assert.match(pb, /Node: dependencias locales/);
+    assert.match(pb, /Rust: "cargo add/);
+    assert.match(pb, /Nunca uses sudo, --break-system-packages/);
 });
