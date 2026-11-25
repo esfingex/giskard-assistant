@@ -1,0 +1,16 @@
+{
+    "name": "venv-full-flow",
+    "description": "El modelo escribe el script, crea el venv, instala pdfplumber y ejecuta el PDF a TXT.",
+    "workspace": "/tmp/opencode/cassette-demo",
+    "steps": [
+        { "send": "lee el proyecto, crea el script pdf_to_txt.py, un entorno .venv, instala pdfplumber y ejecutalo sobre el pdf" },
+        { "clickText": "Aprobar", "waitAfter": 1500 },
+        { "expectFile": "pdf_to_txt.py" },
+        { "clickText": "Aprobar", "waitAfter": 6000 },
+        { "expectFile": ".venv/bin/pip" },
+        { "clickText": "Aprobar", "waitAfter": 12000 },
+        { "clickText": "Aprobar", "waitAfter": 6000 },
+        { "expectFile": "vademecum_2013.txt" },
+        { "expectText": "Listo" }
+    ]
+}

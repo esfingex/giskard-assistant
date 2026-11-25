@@ -1,6 +1,6 @@
 {
   "name": "giskard-assistant",
-  "displayName": "Giskard Assistant — Local AI Connector",
+  "displayName": "Giskard Assistant \u2014 Local AI Connector",
   "description": "Asistente IA para VSCode con soporte nativo para Ollama local, NVIDIA NIM, DeepSeek, Moonshot Kimi, Qwen y conector opcional Giskard-Sys con Sandbox Jail.",
   "version": "0.9.0",
   "preview": true,
@@ -48,7 +48,10 @@
     "lint": "eslint src/",
     "lint:fix": "eslint src/ --fix",
     "format": "prettier --write src/ media/",
-    "format:check": "prettier --check src/ media/"
+    "format:check": "prettier --check src/ media/",
+    "ui:scenario": "node scripts/uitest/run-scenario.mjs",
+    "ui:record": "node scripts/uitest/fake-provider.mjs --record --dir tests/cassettes --port 4010",
+    "ui:replay": "node scripts/uitest/fake-provider.mjs --replay --dir tests/cassettes --port 4010"
   },
   "activationEvents": [
     "onView:giskard.chatView",
@@ -73,7 +76,7 @@
       "giskard-explorer": [
         {
           "id": "giskard-agent-runs",
-          "name": "🛰️ Agent Manager",
+          "name": "\ud83d\udef0\ufe0f Agent Manager",
           "icon": "$(rocket)"
         },
         {
@@ -88,27 +91,27 @@
         },
         {
           "id": "giskard-model-settings",
-          "name": "⚙️ Model Settings",
+          "name": "\u2699\ufe0f Model Settings",
           "type": "webview"
         },
         {
           "id": "giskard-mcp-servers",
-          "name": "🛠️ MCP Servers & Tools",
+          "name": "\ud83d\udee0\ufe0f MCP Servers & Tools",
           "icon": "$(tools)"
         },
         {
           "id": "giskard-file-exclusions",
-          "name": "🚫 File Exclusions & Gitignore",
+          "name": "\ud83d\udeab File Exclusions & Gitignore",
           "icon": "$(exclude)"
         },
         {
           "id": "giskard-theme-palette",
-          "name": "🎨 Visual Palette & UI Theme",
+          "name": "\ud83c\udfa8 Visual Palette & UI Theme",
           "icon": "$(symbol-color)"
         },
         {
           "id": "giskard.chatView",
-          "name": "💬 Giskard Assistant Chat",
+          "name": "\ud83d\udcac Giskard Assistant Chat",
           "type": "webview"
         }
       ]
@@ -116,7 +119,7 @@
     "commands": [
       {
         "command": "giskard-assistant.showDiagnostics",
-        "title": "Giskard: Diagnósticos del chat (TTFB, cortes, errores)",
+        "title": "Giskard: Diagn\u00f3sticos del chat (TTFB, cortes, errores)",
         "category": "Giskard"
       },
       {
@@ -136,30 +139,30 @@
       },
       {
         "command": "giskard-assistant.clearEnabledModels",
-        "title": "🧹 Vaciar modelos habilitados",
+        "title": "\ud83e\uddf9 Vaciar modelos habilitados",
         "icon": "$(clear-all)",
         "category": "Giskard"
       },
       {
         "command": "giskard-assistant.clearUnavailableModels",
-        "title": "♻️ Reactivar modelos no disponibles",
+        "title": "\u267b\ufe0f Reactivar modelos no disponibles",
         "icon": "$(refresh)",
         "category": "Giskard"
       },
       {
         "command": "giskard-assistant.presetFreeModels",
-        "title": "🎁 Preset modelos gratis (:free)",
+        "title": "\ud83c\udf81 Preset modelos gratis (:free)",
         "icon": "$(star-full)",
         "category": "Giskard"
       },
       {
         "command": "giskard-assistant.addAgentRunTree",
-        "title": "🛰️ Nuevo Agente (run en paralelo)",
+        "title": "\ud83d\udef0\ufe0f Nuevo Agente (run en paralelo)",
         "icon": "$(add)"
       },
       {
         "command": "giskard-assistant.chainAgentRun",
-        "title": "↪️ Continuar el ciclo con este resultado",
+        "title": "\u21aa\ufe0f Continuar el ciclo con este resultado",
         "icon": "$(arrow-right)"
       },
       {
@@ -179,13 +182,13 @@
       },
       {
         "command": "giskard-assistant.createCheckpoint",
-        "title": "📍 Checkpoint del workspace (git)",
+        "title": "\ud83d\udccd Checkpoint del workspace (git)",
         "icon": "$(git-commit)",
         "category": "Giskard"
       },
       {
         "command": "giskard-assistant.addModelOrConnection",
-        "title": "➕ Add / Pull AI Model (Ollama / Remote / Giskard-Sys)",
+        "title": "\u2795 Add / Pull AI Model (Ollama / Remote / Giskard-Sys)",
         "icon": "$(add)"
       },
       {
@@ -195,17 +198,17 @@
       },
       {
         "command": "giskard-assistant.addRemoteConnectionTree",
-        "title": "➕ Add AI Connection (Remote/Local)",
+        "title": "\u2795 Add AI Connection (Remote/Local)",
         "icon": "$(add)"
       },
       {
         "command": "giskard-assistant.addMcpServerTree",
-        "title": "➕ Add MCP Server",
+        "title": "\u2795 Add MCP Server",
         "icon": "$(add)"
       },
       {
         "command": "giskard-assistant.testMcpServerTree",
-        "title": "🧪 Test MCP Connection & Discover Tools",
+        "title": "\ud83e\uddea Test MCP Connection & Discover Tools",
         "icon": "$(beaker)"
       },
       {
@@ -225,7 +228,7 @@
       },
       {
         "command": "giskard-assistant.addExclusionPatternTree",
-        "title": "➕ Add Exclusion Pattern",
+        "title": "\u2795 Add Exclusion Pattern",
         "icon": "$(add)"
       },
       {
@@ -240,7 +243,7 @@
       },
       {
         "command": "giskard-assistant.newChatContext",
-        "title": "New Chat Context (💬✨)",
+        "title": "New Chat Context (\ud83d\udcac\u2728)",
         "icon": "$(comment-discussion)"
       },
       {
@@ -260,7 +263,7 @@
       },
       {
         "command": "giskard-assistant.filterCapabilities",
-        "title": "Filter Models by Capability (🧠 🛠️ 👁️ 🧩)",
+        "title": "Filter Models by Capability (\ud83e\udde0 \ud83d\udee0\ufe0f \ud83d\udc41\ufe0f \ud83e\udde9)",
         "icon": "$(filter)"
       },
       {
@@ -356,7 +359,7 @@
           },
           "scope": "machine",
           "default": [],
-          "description": "Raíces absolutas extra permitidas para las tools (además del workspace). Se resuelven con realpath y no pueden ser rutas sensibles. Vacío = solo el workspace."
+          "description": "Ra\u00edces absolutas extra permitidas para las tools (adem\u00e1s del workspace). Se resuelven con realpath y no pueden ser rutas sensibles. Vac\u00edo = solo el workspace."
         },
         "giskard-assistant.toolPermissions": {
           "type": "string",
@@ -367,7 +370,7 @@
           ],
           "enumDescriptions": [
             "Pedir permiso con tarjeta antes de cada escritura de archivo o comando",
-            "Ejecutar sin pedir permiso (confianza total — úsalo solo en workspaces desechables)"
+            "Ejecutar sin pedir permiso (confianza total \u2014 \u00fasalo solo en workspaces desechables)"
           ],
           "default": "ask",
           "description": "Permisos de las herramientas del agente: aprobar cada write_file/exec (ask) o confianza total (auto)."
@@ -375,45 +378,45 @@
         "giskard-assistant.isolateHistoryByModel": {
           "type": "boolean",
           "default": false,
-          "description": "Historial aislado por modelo y conexión: cambiar de modelo (o de empresa) en una pestaña arranca un hilo nuevo sin el contexto de los anteriores. Con false (default) las pestañas comparten continuidad como siempre (handoff entre modelos)."
+          "description": "Historial aislado por modelo y conexi\u00f3n: cambiar de modelo (o de empresa) en una pesta\u00f1a arranca un hilo nuevo sin el contexto de los anteriores. Con false (default) las pesta\u00f1as comparten continuidad como siempre (handoff entre modelos)."
         },
         "giskard-assistant.toolApprovalTimeout": {
           "type": "number",
           "default": 0,
           "minimum": 0,
           "maximum": 3600,
-          "description": "Segundos antes del auto-descarte de las tarjetas de aprobación (write_file/edit_file/exec). 0 (default) = la tarjeta espera SIN límite hasta que decidas. Si configuras N, se descarta sola a los N segundos y el modelo recibe el rechazo."
+          "description": "Segundos antes del auto-descarte de las tarjetas de aprobaci\u00f3n (write_file/edit_file/exec). 0 (default) = la tarjeta espera SIN l\u00edmite hasta que decidas. Si configuras N, se descarta sola a los N segundos y el modelo recibe el rechazo."
         },
         "giskard-assistant.diagnostics": {
           "type": "boolean",
           "default": false,
-          "description": "Diagnósticos locales del streaming (TTFB, finish_reason, errores, tokens estimados) en el canal 'Giskard Diagnostics'. Todo queda en memoria local; nada sale de tu máquina."
+          "description": "Diagn\u00f3sticos locales del streaming (TTFB, finish_reason, errores, tokens estimados) en el canal 'Giskard Diagnostics'. Todo queda en memoria local; nada sale de tu m\u00e1quina."
         },
         "giskard-assistant.maxToolRounds": {
           "type": "number",
           "default": 24,
           "minimum": 1,
           "maximum": 50,
-          "description": "Tope de seguridad de rondas automáticas de tools por mensaje del usuario. El límite real es el presupuesto de tokens (maxToolContextTokens); este fusible solo corta bucles patológicos."
+          "description": "Tope de seguridad de rondas autom\u00e1ticas de tools por mensaje del usuario. El l\u00edmite real es el presupuesto de tokens (maxToolContextTokens); este fusible solo corta bucles patol\u00f3gicos."
         },
         "giskard-assistant.maxToolContextTokens": {
           "type": "number",
           "default": 0,
           "minimum": 0,
           "maximum": 200000,
-          "description": "Tope de tokens para el contexto acumulado de tools en cada ronda. 0 = automático según la ventana del modelo (35% en proveedores remotos, 75% en giskard-sys)."
+          "description": "Tope de tokens para el contexto acumulado de tools en cada ronda. 0 = autom\u00e1tico seg\u00fan la ventana del modelo (35% en proveedores remotos, 75% en giskard-sys)."
         },
         "giskard-assistant.opencodeDelegation.enabled": {
           "type": "boolean",
           "scope": "machine",
           "default": false,
-          "description": "Habilita la delegación de tareas de solo lectura a un subagente OpenCode local (modelos free-tier incluidos). Requiere que OpenCode esté corriendo; el subagente no puede editar archivos ni ejecutar shell."
+          "description": "Habilita la delegaci\u00f3n de tareas de solo lectura a un subagente OpenCode local (modelos free-tier incluidos). Requiere que OpenCode est\u00e9 corriendo; el subagente no puede editar archivos ni ejecutar shell."
         },
         "giskard-assistant.opencodeDelegation.model": {
           "type": "string",
           "scope": "machine",
           "default": "",
-          "description": "Modelo de OpenCode para la delegación: id (beam-free) o provider/id (opencode-go/beam-free). Vacío = modelo default de OpenCode."
+          "description": "Modelo de OpenCode para la delegaci\u00f3n: id (beam-free) o provider/id (opencode-go/beam-free). Vac\u00edo = modelo default de OpenCode."
         },
         "giskard-assistant.opencodeDelegation.timeoutSeconds": {
           "type": "number",
@@ -421,7 +424,7 @@
           "default": 180,
           "minimum": 15,
           "maximum": 900,
-          "description": "Timeout de una delegación a OpenCode. Al vencer se interrumpe la sesión y se borra."
+          "description": "Timeout de una delegaci\u00f3n a OpenCode. Al vencer se interrumpe la sesi\u00f3n y se borra."
         },
         "giskard-assistant.defaultModel": {
           "type": "string",
@@ -471,7 +474,7 @@
           "type": "boolean",
           "scope": "machine",
           "default": false,
-          "description": "Permitir que el inline completion envíe fragmentos de código a proveedores remotos. Con false (default) solo usa Ollama local (o giskard-sys local en 127.0.0.1)."
+          "description": "Permitir que el inline completion env\u00ede fragmentos de c\u00f3digo a proveedores remotos. Con false (default) solo usa Ollama local (o giskard-sys local en 127.0.0.1)."
         }
       }
     },

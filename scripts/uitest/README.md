@@ -106,3 +106,36 @@ node scripts/uitest/fake-provider.mjs --replay --dir tests/cassettes --port 4010
   `GISKARD_CASSETTE_DIR=tests/cassettes`. En producción esa variable no existe y
   no se toca nada.
 - Refresh: borrá el chat (o el `.json`) y volvé a grabar.
+
+## Runner declarativo (`run-scenario.mjs`)
+
+Un escenario es un JSON con pasos; el runner los ejecuta sobre la ventana real
+y falla con código ≠ 0 si algo no se cumple.
+
+```bash
+# ventana ya abierta con --remote-debugging-port y el chat visible
+npm run ui:scenario -- --scenario scripts/uitest/scenarios/venv-full-flow.json --port 9224
+```
+
+Pasos: `send`, `clickText`, `wait`, `expectFile`, `expectNoFile`, `expectText`.
+Ejemplo real (`scenarios/venv-full-flow.json`): escribir el script → aprobar →
+crear venv → aprobar → instalar → aprobar → ejecutar → aprobar → verificar el
+`.txt` y el cierre del modelo.
+
+## Input de escritorio (opcional, Wayland)
+
+El chat NO lo necesita: `drive.mjs`/`run-scenario.mjs` usan `Input.*` de CDP
+(eventos trusted dentro de la app).
+
+Para manejar **otras apps** (diálogos nativos, un navegador) hace falta input a
+nivel de kernel:
+
+```bash
+bash scripts/uitest/setup-input.sh     # una vez, con sudo (instala ydotool + udev)
+# cerrar/abrir sesión para tomar el grupo input
+node scripts/uitest/os-input.mjs click 400 300
+node scripts/uitest/os-input.mjs type "hola"
+```
+
+Sin `ydotool` (y sin permisos sobre `/dev/uinput`) el sistema operativo no deja
+inyectar puntero/teclado en Wayland; por eso el harness principal usa CDP.
