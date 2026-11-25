@@ -47,6 +47,9 @@ function sliceTextByTokens(text, maxTokens) {
 }
 
 let _lastUserPrompt = ''; // saved to allow re-injection after file reads
+// Wave 070: un flush de tools que llegó mientras la pestaña generaba se
+// difiere; streamComplete lo re-dispara cuando isGenerating=false.
+let _toolBatchDeferred = false;
 let _toolCallDepth = 0; // anti-loop: limit re-injection to 1 level
 let _pendingApproval = false;
 

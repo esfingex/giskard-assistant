@@ -47,7 +47,17 @@ function flushToolBatch() {
         const activeTab = _subTabs.find(function (t) {
             return t.id === _activeTabId;
         });
-        if (activeTab && activeTab.isGenerating) return;
+        if (activeTab && activeTab.isGenerating) {
+            _toolBatchDeferred = true;
+            return;
+        }
+    }
+    // Wave 070: red de seguridad. Si la pregunta original no quedó guardada
+    // (p. ej. un envío que no pasó por send(false)), el batch se descartaba en
+    // silencio y el chat quedaba pegado en "Listando ...". Mejor reanudar con
+    // una instrucción neutra que dejar el turno muerto.
+    if (_readFilesBatch.length > 0 && !_lastUserPrompt) {
+        _lastUserPrompt = 'continúa con la tarea que venías haciendo';
     }
     if (_readFilesBatch.length > 0 && _lastUserPrompt) {
         // Fusible anti-bucle (wave 013/023): el limite real es el presupuesto

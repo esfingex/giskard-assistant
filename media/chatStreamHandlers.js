@@ -183,6 +183,13 @@ function handleStreamControlMessage(message) {
                     '🛡️'
                 );
             }
+            // Wave 070: si un flush de tools quedó diferido porque la pestaña
+            // estaba generando, se re-dispara ahora que isGenerating=false.
+            // Sin esto el loop de tools quedaba pegado en "Listando ...".
+            if (_toolBatchDeferred && !_userStoppedGeneration && _readFilesBatch.length > 0) {
+                _toolBatchDeferred = false;
+                setTimeout(flushToolBatch, 300);
+            }
             persistChatHistory();
             break;
         }

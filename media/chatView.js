@@ -176,7 +176,7 @@ if (ctxPython)
         if (ctxMenu) ctxMenu.style.display = 'none';
     });
 
-if (sendBtn) sendBtn.addEventListener('click', send);
+if (sendBtn) sendBtn.addEventListener('click', () => send());
 
 if (promptInput) {
     promptInput.addEventListener('keydown', (e) => {
@@ -200,6 +200,7 @@ function send(isAutoFollowUp) {
     // flushToolBatch (true) los conserva durante todo el turno.
     if (!isAutoFollowUp) {
         _userStoppedGeneration = false;
+        _toolBatchDeferred = false;
         _toolCallDepth = 0;
         _toolReinjectCount = 0;
         if (typeof resetTurnToolContext === 'function') resetTurnToolContext();
