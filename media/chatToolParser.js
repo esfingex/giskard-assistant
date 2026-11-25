@@ -62,6 +62,13 @@ var TOOL_ACTION_ALIASES = {
     run_command: 'exec',
     shell: 'exec',
     bash: 'exec',
+    // Wave 075: nombres que usan Copilot/OpenAI y que el modelo emite aunque
+    // no sean nuestras tools (visto en vivo: "Acción de tool no soportada").
+    run_in_terminal: 'exec',
+    run_terminal_command: 'exec',
+    execute_command: 'exec',
+    terminal: 'exec',
+    cmd: 'exec',
     write_file: 'write_file',
     writefile: 'write_file',
     write: 'write_file',
@@ -117,6 +124,65 @@ function extractBalancedJson(text, startIndex) {
 }
 
 /**
+ * Wave 075: algunos modelos escapan comillas simples (\') dentro del JSON, lo
+ * que lo hace inválido (visto en vivo con nemotron: el `write_file` se perdía).
+ * Se sanea y se reintenta antes de descartar la tool call.
+ */
+function parseToolJson(jsonText) {
+    if (!jsonText) return null;
+    try {
+        return JSON.parse(jsonText);
+    } catch (e) {}
+    try {
+        return JSON.parse(repairJsonEscapes(jsonText));
+    } catch (e) {}
+    return null;
+}
+
+/**
+ * Wave 075: sanea escapes inválidos dentro de strings JSON. Los modelos
+ * escriben código Python/JS crudo y dejan `\d`, `\s` o `\'` — JSON sólo
+ * admite " \\ / b f n r t u. `\'` se interpreta como comilla literal; el
+ * resto se duplica para que llegue como barra invertida real.
+ */
+function repairJsonEscapes(text) {
+    var valid = '"\\/bfnrtu';
+    var out = '';
+    var inString = false;
+    for (var i = 0; i < text.length; i++) {
+        var ch = text[i];
+        if (!inString) {
+            if (ch === '"') inString = true;
+            out += ch;
+            continue;
+        }
+        if (ch === '\\') {
+            var next = text[i + 1];
+            if (next === undefined) {
+                out += '\\\\';
+                continue;
+            }
+            if (next === "'" || next === '`') {
+                out += next;
+                i++;
+                continue;
+            }
+            if (valid.indexOf(next) === -1) {
+                out += '\\\\' + next;
+                i++;
+                continue;
+            }
+            out += ch + next;
+            i++;
+            continue;
+        }
+        if (ch === '"') inString = false;
+        out += ch;
+    }
+    return out;
+}
+
+/**
  * Repara un sobre JSON truncado por finish_reason=length: el string puede
  * estar completo pero faltan una o dos `}` de cierre. Solo repara si NO
  * quedó un string abierto (si el corte fue dentro del contenido, no adivina).
@@ -156,7 +222,7 @@ function parseToolCalls(text) {
         while ((match = re.exec(text)) !== null) {
             removedRanges.push([match.index, match.index + match[0].length]);
             try {
-                const call = normalizeToolCall(JSON.parse(match[1].trim()));
+                const call = normalizeToolCall(parseToolJson(match[1].trim()));
                 if (call.action) toolCalls.push(call);
             } catch (e) {}
         }
@@ -165,26 +231,57 @@ function parseToolCalls(text) {
     // 1b. Wave 068: tag SIN cierre. NIM/otros cortan la respuesta por
     // finish_reason=length y dejan `<tool_call>{...}` sin `</tool_call>`.
     // Tomamos el JSON balanceado (ignorando llaves dentro de strings).
+    // Wave 075: un modelo puede emitir VARIOS tags sin cierre en la misma
+    // respuesta (visto en vivo: write_file + run_in_terminal). Antes se tomaba
+    // sólo el último (lastIndexOf) y la escritura se perdía.
     for (const tag of ['<tool_call>', '[TOOL_CALL]']) {
-        const open = text.lastIndexOf(tag);
-        if (open < 0) continue;
+        let from = 0;
+        while (from < text.length) {
+            const open = text.indexOf(tag, from);
+            if (open < 0) break;
+            const after = text.slice(open + tag.length);
+            const brace = after.indexOf('{');
+            if (brace < 0) {
+                from = open + tag.length;
+                continue;
+            }
+            const jsonText = extractBalancedJson(after, brace);
+            if (!jsonText) {
+                from = open + tag.length;
+                continue;
+            }
+            const absStart = open + tag.length + brace;
+            const absEnd = absStart + jsonText.length;
+            const covered = removedRanges.some(function (r) {
+                return absStart >= r[0] && absEnd <= r[1];
+            });
+            if (!covered) {
+                try {
+                    const call = normalizeToolCall(parseToolJson(jsonText));
+                    if (call.action) {
+                        toolCalls.push(call);
+                        removedRanges.push([open, absEnd]);
+                    }
+                } catch (e) {}
+            }
+            from = absEnd;
+        }
+        // Fallback: el último tag puede estar truncado (finish_reason=length).
+        const lastOpen = text.lastIndexOf(tag);
+        if (lastOpen < 0) continue;
         const close = tag === '<tool_call>' ? '</tool_call>' : '[/END_TOOL]';
-        if (text.indexOf(close, open) !== -1) continue;
-        const after = text.slice(open + tag.length);
-        const brace = after.indexOf('{');
-        if (brace < 0) continue;
-        let jsonText = extractBalancedJson(after, brace);
-        const repaired = !jsonText;
-        if (!jsonText) jsonText = repairJsonEnvelope(after, brace);
-        if (!jsonText) continue;
+        if (text.indexOf(close, lastOpen) !== -1) continue;
+        const afterLast = text.slice(lastOpen + tag.length);
+        const braceLast = afterLast.indexOf('{');
+        if (braceLast < 0) continue;
+        if (extractBalancedJson(afterLast, braceLast)) continue;
+        const repairedJson = repairJsonEnvelope(afterLast, braceLast);
+        if (!repairedJson) continue;
         try {
-            const call = normalizeToolCall(JSON.parse(jsonText));
+            const call = normalizeToolCall(parseToolJson(repairedJson));
             if (call.action) {
                 toolCalls.push(call);
-                removedRanges.push([
-                    open,
-                    repaired ? open + tag.length + after.length : open + tag.length + brace + jsonText.length
-                ]);
+                removedRanges.push([lastOpen, lastOpen + tag.length + afterLast.length]);
             }
         } catch (e) {}
     }
@@ -198,7 +295,7 @@ function parseToolCalls(text) {
         const candidateStr = balanced || repairJsonEnvelope(text, idx);
         if (candidateStr) {
             try {
-                const obj = JSON.parse(candidateStr);
+                const obj = parseToolJson(candidateStr);
                 if (obj && typeof obj === 'object' && (obj.tool || obj.action)) {
                     const call = normalizeToolCall(obj);
                     if (call.action && (call.path || call.query || call.pattern || call.command)) {
