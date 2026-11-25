@@ -330,4 +330,5 @@ export type WebviewToHostMessage =
     | RunGraphifyMessage
     | FetchSkillsMessage
     | CopyToClipboardMessage
-    | { type: 'chatDeleted'; chatId?: string };
+    | { type: 'chatDeleted'; chatId?: string }
+    | { type: 'toolMcpCall'; tool: string; args?: Record<string, unknown>; id: number };

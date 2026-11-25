@@ -51,6 +51,34 @@ function handleToolResultMessage(message) {
             }
             break;
 
+        case 'toolMcpResult':
+            // Wave 088: resultado de una tool MCP invocada de verdad.
+            if (message.error) {
+                appendActivityPill(
+                    '❌ MCP <code>' + escapeHtml(message.tool) + '</code>: ' + escapeHtml(message.error),
+                    '🧩'
+                );
+                queueToolFeedback(
+                    'mcp ' + (message.tool || ''),
+                    'ERROR invocando la tool MCP ' + (message.tool || '') + ': ' + message.error
+                );
+            } else {
+                appendActivityPill(
+                    '🧩 MCP <code>' +
+                        escapeHtml(message.tool) +
+                        '</code> — ' +
+                        String(message.output || '').length +
+                        ' chars',
+                    '🧩'
+                );
+                recordToolResult('mcp ' + (message.tool || ''), message.output || '(sin salida)');
+                if (_readFileTimer) clearTimeout(_readFileTimer);
+                _readFileTimer = setTimeout(function () {
+                    flushToolBatch();
+                }, 600);
+            }
+            break;
+
         case 'toolListDirResult':
             if (message.error) {
                 appendActivityPill(

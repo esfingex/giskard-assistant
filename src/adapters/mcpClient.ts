@@ -253,3 +253,181 @@ export async function queryStdioMcpTools(commandOrUrl: string): Promise<McpTool[
         });
     });
 }
+
+/** Texto plano de un resultado MCP (content blocks → string). */
+export function flattenMcpContent(result: any): string {
+    const content = result && Array.isArray(result.content) ? result.content : [];
+    const parts = content.map((c: any) => {
+        if (!c) return '';
+        if (c.type === 'text') return String(c.text || '');
+        if (c.type === 'resource' && c.resource) return String(c.resource.text || c.resource.uri || '');
+        return JSON.stringify(c);
+    });
+    const text = parts.filter(Boolean).join('\n').trim();
+    return text || JSON.stringify(result ?? '');
+}
+
+export interface McpCallResult {
+    ok: boolean;
+    text: string;
+    error?: string;
+}
+
+/** Invoca una tool MCP (stdio o HTTP JSON-RPC). */
+export async function callMcpTool(
+    server: { type: string; commandOrUrl: string },
+    toolName: string,
+    args: Record<string, unknown>,
+    timeoutMs = 20000
+): Promise<McpCallResult> {
+    if (!server || !toolName) return { ok: false, text: '', error: 'Servidor o tool vacío.' };
+    if (server.type === 'url') return callHttpMcpTool(server.commandOrUrl, toolName, args, timeoutMs);
+    return callStdioMcpTool(server.commandOrUrl, toolName, args, timeoutMs);
+}
+
+function callStdioMcpTool(
+    commandOrUrl: string,
+    toolName: string,
+    args: Record<string, unknown>,
+    timeoutMs: number
+): Promise<McpCallResult> {
+    return new Promise((resolve) => {
+        const parts = splitCommandLine(commandOrUrl);
+        if (parts.length === 0) return resolve({ ok: false, text: '', error: 'Comando MCP vacío.' });
+
+        let proc: cp.ChildProcess;
+        try {
+            proc = cp.spawn(parts[0], parts.slice(1), {
+                shell: false,
+                windowsHide: true,
+                cwd: vscode.workspace.workspaceFolders?.[0]?.uri.fsPath
+            });
+        } catch (err: any) {
+            return resolve({ ok: false, text: '', error: String(err?.message || err) });
+        }
+
+        let settled = false;
+        let buffer = '';
+        const settle = (res: McpCallResult) => {
+            if (settled) return;
+            settled = true;
+            clearTimeout(timer);
+            try {
+                proc.kill();
+            } catch {
+                /* ya terminó */
+            }
+            resolve(res);
+        };
+        const send = (payload: Record<string, unknown>) => {
+            try {
+                proc.stdin?.write(JSON.stringify(payload) + '\n');
+            } catch {
+                /* stdin cerrado */
+            }
+        };
+
+        const timer = setTimeout(
+            () => settle({ ok: false, text: '', error: `Timeout MCP (${Math.round(timeoutMs / 1000)}s)` }),
+            timeoutMs
+        );
+
+        proc.stdout?.on('data', (data: Buffer) => {
+            buffer += data.toString('utf-8');
+            const lines = buffer.split(/\r?\n/);
+            buffer = lines.pop() || '';
+            for (const line of lines) {
+                if (!line.trim()) continue;
+                let json: any;
+                try {
+                    json = JSON.parse(line.trim());
+                } catch {
+                    continue; // logs del servidor
+                }
+                if (json.id === 1 && json.result) {
+                    send({ jsonrpc: '2.0', method: 'notifications/initialized' });
+                    send({
+                        jsonrpc: '2.0',
+                        id: 2,
+                        method: 'tools/call',
+                        params: { name: toolName, arguments: args || {} }
+                    });
+                    continue;
+                }
+                if (json.id === 2) {
+                    if (json.error) {
+                        settle({ ok: false, text: '', error: String(json.error.message || json.error) });
+                        return;
+                    }
+                    const isError = Boolean(json.result && json.result.isError);
+                    settle({ ok: !isError, text: flattenMcpContent(json.result) });
+                    return;
+                }
+            }
+        });
+
+        proc.on('error', (err: any) => settle({ ok: false, text: '', error: String(err?.message || err) }));
+        proc.on('exit', (code) => {
+            if (!settled) settle({ ok: false, text: '', error: `El servidor MCP salió con código ${code}` });
+        });
+
+        send({
+            jsonrpc: '2.0',
+            id: 1,
+            method: 'initialize',
+            params: {
+                protocolVersion: '2024-11-05',
+                capabilities: {},
+                clientInfo: { name: 'giskard-assistant', version: '4.2.0' }
+            }
+        });
+    });
+}
+
+async function callHttpMcpTool(
+    url: string,
+    toolName: string,
+    args: Record<string, unknown>,
+    timeoutMs: number
+): Promise<McpCallResult> {
+    try {
+        const res = await fetchWithTimeout(
+            url,
+            {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Accept: 'application/json, text/event-stream'
+                },
+                body: JSON.stringify({
+                    jsonrpc: '2.0',
+                    id: 1,
+                    method: 'tools/call',
+                    params: { name: toolName, arguments: args || {} }
+                })
+            },
+            timeoutMs
+        );
+        const body = await res.text();
+        // Respuesta JSON o SSE (`data: {...}`)
+        const payloads = body
+            .split(/\r?\n/)
+            .filter((l) => l.trim())
+            .map((l) => {
+                const raw = l.startsWith('data:') ? l.slice(5).trim() : l;
+                try {
+                    return JSON.parse(raw);
+                } catch {
+                    return null;
+                }
+            })
+            .filter(Boolean) as any[];
+        const hit = payloads.find((p) => p && p.result && p.result.content) || payloads[0];
+        if (!hit) return { ok: false, text: '', error: 'Respuesta MCP vacía o no JSON.' };
+        if (hit.error) return { ok: false, text: '', error: String(hit.error.message || hit.error) };
+        const isError = Boolean(hit.result && hit.result.isError);
+        return { ok: !isError, text: flattenMcpContent(hit.result) };
+    } catch (err: any) {
+        return { ok: false, text: '', error: String(err?.message || err) };
+    }
+}

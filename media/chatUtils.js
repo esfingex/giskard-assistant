@@ -53,6 +53,8 @@ let _toolBatchDeferred = false;
 // Wave 072: tools ya ejecutadas en este turno. Un modelo que repite la misma
 // llamada (mismos argumentos) quemaba las 24 rondas sin avanzar.
 let _turnToolCalls = [];
+// Wave 088: servidores MCP activos (para rutear tool calls que no son nuestras).
+let _mcpServersCache = [];
 
 /** Clave estable de una tool call: acción + argumentos relevantes. */
 /**

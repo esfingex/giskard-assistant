@@ -46,6 +46,13 @@ export function defaultScenario(messages) {
     return '[TOOL_CALL]' + JSON.stringify({ tool: 'list_dir', args: { path: '.' } }) + '[/END_TOOL]';
 }
 
+/** Escenario MCP: llama a la tool `echo` del servidor falso. */
+export function mcpEchoScenario(messages) {
+    const text = (messages || []).map((m) => String((m && m.content) || '')).join('\n');
+    if (/eco:/.test(text)) return 'Listo: la tool MCP respondió y lo tengo en contexto.';
+    return '[TOOL_CALL]' + JSON.stringify({ tool: 'echo', args: { ping: 'hola mcp' } }) + '[/END_TOOL]';
+}
+
 /** Escenario para probar el corte de bucles: pide SIEMPRE el mismo exec. */
 export function repeatExecScenario() {
     return (
@@ -123,8 +130,7 @@ export async function createProviderServer(options = {}) {
             // `--chat <id>` fija la cassette (replay de un chat ya grabado desde
             // un chat nuevo, que tendría otro id).
             const chatId =
-                options.chatId ||
-                String(req.headers['x-chat-id'] || 'chat-anon').replace(/[^a-z0-9-]/gi, '');
+                options.chatId || String(req.headers['x-chat-id'] || 'chat-anon').replace(/[^a-z0-9-]/gi, '');
             log({ mode, chatId, turn: counters.get(chatId) || 0 });
 
             let chunks;
@@ -211,7 +217,9 @@ if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
         scenario:
             args.includes('--repeat-exec') || flag('scenario', '') === 'repeat-exec'
                 ? repeatExecScenario
-                : undefined,
+                : args.includes('--mcp-echo') || flag('scenario', '') === 'mcp-echo'
+                  ? mcpEchoScenario
+                  : undefined,
         log: (e) => console.error('[fake-provider]', JSON.stringify(e))
     });
     console.log(`fake provider ${record ? 'RECORD' : 'REPLAY'} en http://127.0.0.1:${port}/v1`);

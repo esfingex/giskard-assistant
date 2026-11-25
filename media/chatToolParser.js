@@ -17,6 +17,11 @@ function normalizeToolCall(call) {
         pattern: call.pattern || args.pattern,
         command: call.command || args.command,
         args: Array.isArray(rawArgs) ? rawArgs : Array.isArray(args.args) ? args.args : undefined,
+        // Wave 088: los args objeto (tools MCP) se perdían al normalizar.
+        // Idempotente: el dedupe y el dispatch vuelven a normalizar.
+        argsObject:
+            call.argsObject ||
+            (rawArgs && typeof rawArgs === 'object' && !Array.isArray(rawArgs) ? rawArgs : undefined),
         content: call.content || args.content,
         startLine: call.start_line ?? call.startLine ?? args.start_line ?? args.startLine,
         endLine: call.end_line ?? call.endLine ?? args.end_line ?? args.endLine,

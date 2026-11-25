@@ -227,6 +227,16 @@ export interface ToolListDirResultMessage {
     error?: string;
 }
 
+/** Wave 088: resultado de una tool MCP invocada desde el chat. */
+export interface ToolMcpResultMessage {
+    type: 'toolMcpResult';
+    id: number;
+    tool: string;
+    server?: string;
+    output?: string;
+    error?: string;
+}
+
 export interface ToolWriteFileResultMessage {
     type: 'toolWriteFileResult';
     id: number;
@@ -317,6 +327,7 @@ export type HostToWebviewMessage =
     | ToolEditFileResultMessage
     | ToolExecResultMessage
     | ToolSearchResultMessage
-    | ToolGlobResultMessage;
+    | ToolGlobResultMessage
+    | ToolMcpResultMessage;
 
 export type { WebviewToHostMessage } from './webviewContractToHost';

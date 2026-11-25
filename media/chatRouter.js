@@ -16,6 +16,7 @@ window.addEventListener('message', (event) => {
     switch (message.type) {
         case 'mcpServersLoaded':
             if (message.servers && Array.isArray(message.servers)) {
+                _mcpServersCache = message.servers;
                 renderMcpServersList(message.servers);
             }
             break;
@@ -262,6 +263,7 @@ window.addEventListener('message', (event) => {
             break;
 
         case 'toolReadFileResult':
+        case 'toolMcpResult':
         case 'toolListDirResult':
         case 'toolSearchResult':
         case 'toolGlobResult':

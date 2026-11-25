@@ -7,7 +7,8 @@ import * as vscode from 'vscode';
 import * as path from 'path';
 import { ConnectionStore, McpTool } from '../core/connectionStore';
 import { fetchWithTimeout, execCliCommand } from '../core/api';
-import { querySseMcpTools, queryStdioMcpTools } from './mcpClient';
+import { callMcpTool, querySseMcpTools, queryStdioMcpTools } from './mcpClient';
+import { appendAppLog } from '../core/appLog';
 
 export function resolveMcpPath(configPath: string): string {
     if (!configPath) return '';
@@ -309,4 +310,46 @@ export function getActiveMcpPromptContext(store: ConnectionStore): string {
         }
     });
     return text + '\n';
+}
+
+/**
+ * Wave 088: invoca una tool MCP. El modelo emite `{"tool":"<nombre>"}` (los
+ * nombres vienen listados en el contexto MCP) y el host resuelve a qué
+ * servidor activo pertenece. Antes se respondía "tool no soportada".
+ */
+export async function handleMcpToolCall(
+    view: vscode.WebviewView | undefined,
+    store: ConnectionStore,
+    toolName: string,
+    args: Record<string, unknown>,
+    id: number
+): Promise<void> {
+    if (!view) return;
+    const name = String(toolName || '').trim();
+    const servers = store.getMcpServers().filter((s) => s.isActive);
+    const owner = servers.find((s) => (s.tools || []).some((t) => t.enabled && String(t.name) === name));
+    if (!owner) {
+        view.webview.postMessage({
+            type: 'toolMcpResult',
+            id,
+            tool: name,
+            error:
+                `Tool MCP '${name}' no encontrada en los servidores activos. ` +
+                'Tools disponibles: ' +
+                servers.flatMap((s) => (s.tools || []).filter((t) => t.enabled).map((t) => t.name)).join(', ')
+        });
+        return;
+    }
+    const res = await callMcpTool(owner, name, args || {});
+    appendAppLog(
+        `mcp ${owner.name}/${name}: ${res.ok ? 'OK' : 'ERROR'} (${(res.text || res.error || '').length} chars)`
+    );
+    view.webview.postMessage({
+        type: 'toolMcpResult',
+        id,
+        tool: name,
+        server: owner.name,
+        output: res.text,
+        error: res.ok ? undefined : res.error || 'Error invocando la tool MCP'
+    });
 }

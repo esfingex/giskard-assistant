@@ -380,6 +380,66 @@ function dispatchToolCalls(toolCalls) {
                 break;
             }
             default: {
+                // Wave 088: si la acción es una tool MCP habilitada, se invoca
+                // de verdad (con tarjeta). Antes se respondía "no soportada".
+                var mcpTool = (typeof _mcpServersCache !== 'undefined' ? _mcpServersCache : [])
+                    .filter(function (s) {
+                        return !s || s.isActive !== false;
+                    })
+                    .reduce(function (acc, s) {
+                        (s.tools || []).forEach(function (t) {
+                            if (t && t.enabled) {
+                                acc.push({ server: s.name, name: t.name, desc: t.description });
+                            }
+                        });
+                        return acc;
+                    }, [])
+                    .filter(function (t) {
+                        return String(t.name) === String(action);
+                    })[0];
+                if (mcpTool) {
+                    var mcpArgs =
+                        (call && call.argsObject) ||
+                        (rawCall &&
+                        rawCall.args &&
+                        typeof rawCall.args === 'object' &&
+                        !Array.isArray(rawCall.args)
+                            ? rawCall.args
+                            : {});
+                    var runMcp = function () {
+                        appendSystemMessage(
+                            '🧩 Ejecutando tool MCP <code>' + escapeHtml(action) + '</code>…',
+                            '🧩'
+                        );
+                        vscode.postMessage({
+                            type: 'toolMcpCall',
+                            tool: action,
+                            args: mcpArgs,
+                            id: Date.now()
+                        });
+                    };
+                    if (_toolPermissionMode === 'auto') {
+                        runMcp();
+                        break;
+                    }
+                    showToolApprovalCard(
+                        'Ejecutar tool MCP: <code>' + escapeHtml(action) + '</code>',
+                        'Servidor: <code>' +
+                            escapeHtml(mcpTool.server) +
+                            '</code><br>' +
+                            escapeHtml(mcpTool.desc || ''),
+                        runMcp,
+                        function () {
+                            if (typeof queueToolFeedback === 'function') {
+                                queueToolFeedback(
+                                    'mcp ' + action,
+                                    'ERROR: el usuario descartó la tool MCP ' + action
+                                );
+                            }
+                        }
+                    );
+                    break;
+                }
                 // Wave 080: el modelo llamaba tools de MCP (mcp_localhost_exec)
                 // que el chat no puede invocar. El mensaje ahora le dice qué sí
                 // puede usar, para que corrija en la siguiente ronda.

@@ -41,6 +41,7 @@ import {
 import { openDiff, DiffContext } from './diffHandlers';
 import { KnowledgeContext, fetchSkills, runGraphify } from './knowledgeHandlers';
 import {
+    handleMcpToolCall,
     sendMcpServersList,
     handleAddMcpServer,
     handleRemoveMcpServer,
@@ -286,6 +287,9 @@ export function setWebviewMessageListener(webview: vscode.Webview, deps: ChatRou
                         data.startLine,
                         data.endLine
                     );
+                    break;
+                case 'toolMcpCall':
+                    await handleMcpToolCall(deps.getView(), deps.store, data.tool, data.args || {}, data.id);
                     break;
                 case 'toolWriteFile':
                     setAgentActivity(`escribiendo ${data.path}…`);
