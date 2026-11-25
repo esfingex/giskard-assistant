@@ -56,7 +56,8 @@ export interface PromptHost {
         includeActiveFile?: boolean,
         tabId?: string,
         connectionTag?: string,
-        autoFollowUp?: boolean
+        autoFollowUp?: boolean,
+        chatId?: string
     ): Promise<void>;
     streamOllamaFallback(
         fullPrompt: string,
@@ -77,7 +78,8 @@ export async function handlePrompt(
     includeActiveFile: boolean,
     contextType: string,
     tabId?: string,
-    autoFollowUp?: boolean
+    autoFollowUp?: boolean,
+    chatId?: string
 ): Promise<void> {
     const view = host.getView();
     if (!view) return;
@@ -296,7 +298,8 @@ export async function handlePrompt(
                 includeActiveFile,
                 tabId,
                 targetTag,
-                autoFollowUp
+                autoFollowUp,
+                chatId
             );
             return;
         }

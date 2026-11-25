@@ -90,7 +90,17 @@ function ensureActiveModelSelectable() {
 }
 
 // ── Internal Sub-Tabs State Management ──────────────────────────────
-let _subTabs = [{ id: 'tab-1', title: 'Chat 1', model: '', messagesHtml: '' }];
+// Wave 086: cada chat tiene un id estable; el harness graba UNA cassette por
+// chat y la borra cuando tirás el chat a la basura.
+let _subTabs = [
+    {
+        id: 'tab-1',
+        title: 'Chat 1',
+        model: '',
+        messagesHtml: '',
+        chatId: 'chat-' + Math.random().toString(36).slice(2, 10)
+    }
+];
 let _activeTabId = 'tab-1';
 let _subTabCounter = 1;
 

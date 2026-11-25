@@ -11,6 +11,8 @@
 
 export interface SendPromptMessage {
     type: 'sendPrompt';
+    /** Wave 086: id estable del chat (cassettes del harness). */
+    chatId?: string;
     prompt: string;
     model?: string;
     tabId?: string;
@@ -327,4 +329,5 @@ export type WebviewToHostMessage =
     | CompressMemoryMessage
     | RunGraphifyMessage
     | FetchSkillsMessage
-    | CopyToClipboardMessage;
+    | CopyToClipboardMessage
+    | { type: 'chatDeleted'; chatId?: string };

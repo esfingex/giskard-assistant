@@ -215,6 +215,7 @@ function persistChatHistory() {
                 id: t.id,
                 title: t.title || '',
                 model: t.model || '',
+                chatId: t.chatId || '',
                 messagesHtml: t.messagesHtml || '',
                 rawText: t.rawText || ''
             };
@@ -236,6 +237,8 @@ function restoreChatHistory(tabs) {
                     id: String(t.id),
                     title: t.title || 'Chat',
                     model: t.model || '',
+                    // Wave 086: el chat recupera su id (y con él su cassette).
+                    chatId: String(t.chatId || '') || 'chat-' + Math.random().toString(36).slice(2, 10),
                     messagesHtml: String(t.messagesHtml),
                     rawText: t.rawText || '',
                     isGenerating: false

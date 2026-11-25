@@ -1,23 +1,24 @@
 /**
- * Proveedor falso con cassettes (record / replay).
+ * Proveedor falso con UNA cassette por chat (idea del operador).
  *
  *   node scripts/uitest/fake-provider.mjs --record --dir tests/cassettes --port 4010
  *   node scripts/uitest/fake-provider.mjs --replay --dir tests/cassettes --port 4010
  *
- * Record: responde con el guion y guarda cada request+respuesta como cassette.
- * Replay: sirve el cassette cuyo request coincida; si no hay, responde 409 con
- * el diff (así una regresión de prompt no pasa en silencio).
+ * La extensión manda `X-Chat-Id` en cada request. El proveedor guarda las
+ * respuestas de ese chat EN ORDEN (`turns`) y las reproduce en el mismo orden.
+ * Sin hashes por request ni matching: el chat es la unidad.
  *
- * `--lenient` relaja la comparación: ignora el hash y exige sólo el modelo y
- * los `mustContain` grabados (útil mientras el prompt todavía cambia).
+ * Borrar el chat (🗑️) borra `chat-<id>.json` desde la extensión, si el harness
+ * configuró GISKARD_CASSETTE_DIR.
  */
 import http from 'node:http';
+import { promises as fs } from 'node:fs';
+import * as path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { buildCassette, findCassette, messagesToText, saveCassette } from './cassettes.mjs';
 
 /** Guion por defecto: explora, escribe, y cierra. */
 export function defaultScenario(messages) {
-    const text = messagesToText(messages);
+    const text = (messages || []).map((m) => String((m && m.content) || '')).join('\n');
     if (/OK: el archivo fue escrito|write_file OK/i.test(text)) {
         return 'Listo: creé `pdf_to_text.py` y ya está en el workspace.';
     }
@@ -51,23 +52,41 @@ function chunkText(text, size = 48) {
     return out;
 }
 
+const chatFile = (dir, id) => path.join(dir, `${id}.json`);
+
+export async function readChatCassette(dir, chatId) {
+    try {
+        return JSON.parse(await fs.readFile(chatFile(dir, chatId), 'utf8'));
+    } catch {
+        return null;
+    }
+}
+
+export async function writeChatCassette(dir, data) {
+    await fs.mkdir(dir, { recursive: true });
+    await fs.writeFile(chatFile(dir, data.chatId), JSON.stringify(data, null, 2) + '\n', 'utf8');
+    return chatFile(dir, data.chatId);
+}
+
 /**
- * Crea el servidor. Devuelve { server, port, close, cassettes } para tests.
+ * Servidor. Devuelve { server, port, close, turns } para los tests.
  */
 export async function createProviderServer(options = {}) {
     const dir = options.dir;
-    const mode = options.mode === 'record' ? 'record' : options.replay === false ? 'record' : 'replay';
-    const lenient = Boolean(options.lenient);
+    const mode = options.mode === 'record' ? 'record' : 'replay';
     const scenario = options.scenario || defaultScenario;
     const delayMs = options.delayMs ?? 5;
     const log = options.log || (() => {});
-    const cassettes = [];
-    let counter = 0;
+    const counters = new Map();
+    const turns = [];
 
     const server = http.createServer((req, res) => {
         const sendJson = (code, obj) => {
             const data = JSON.stringify(obj);
-            res.writeHead(code, { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(data) });
+            res.writeHead(code, {
+                'Content-Type': 'application/json',
+                'Content-Length': Buffer.byteLength(data)
+            });
             res.end(data);
         };
 
@@ -90,38 +109,49 @@ export async function createProviderServer(options = {}) {
             try {
                 body = JSON.parse(raw || '{}');
             } catch {
-                /* body inválido: se graba igual para verlo */
+                /* se graba igual */
             }
-            log({ mode, model: body.model, chars: (body.messages || []).length });
+            // `--chat <id>` fija la cassette (replay de un chat ya grabado desde
+            // un chat nuevo, que tendría otro id).
+            const chatId =
+                options.chatId ||
+                String(req.headers['x-chat-id'] || 'chat-anon').replace(/[^a-z0-9-]/gi, '');
+            log({ mode, chatId, turn: counters.get(chatId) || 0 });
 
-            let text;
+            let chunks;
             try {
                 if (mode === 'record') {
-                    text = await scenario(body.messages || [], body);
-                    counter++;
-                    const cassette = buildCassette({
-                        name: `auto-${String(counter).padStart(2, '0')}`,
-                        body,
-                        chunks: chunkText(text),
-                        mustContain: ['[Proyecto Activo VSCode']
-                    });
-                    if (dir) cassettes.push(await saveCassette(dir, cassette));
+                    const text = await scenario(body.messages || [], body);
+                    chunks = chunkText(text);
+                    const cassette = (await readChatCassette(dir, chatId)) || {
+                        chatId,
+                        model: body.model || '',
+                        createdAt: new Date().toISOString(),
+                        turns: []
+                    };
+                    cassette.model = body.model || cassette.model;
+                    cassette.turns.push({ chars: (body.messages || []).length, chunks });
+                    const file = await writeChatCassette(dir, cassette);
+                    turns.push(file);
                 } else {
-                    const found = await findCassette(dir, body, { lenient });
-                    if (!found.cassette) {
+                    const cassette = await readChatCassette(dir, chatId);
+                    if (!cassette) {
+                        sendJson(409, { error: `cassette no encontrada para ${chatId}` });
+                        return;
+                    }
+                    const idx = counters.get(chatId) || 0;
+                    const turn = cassette.turns[idx];
+                    if (!turn) {
                         sendJson(409, {
-                            error:
-                                'cassette no encontrada para este request. ' +
-                                (found.errors.length
-                                    ? `Motivos: ${found.errors.slice(0, 3).join(' | ')}`
-                                    : 'El directorio está vacío: grabá primero con --record.')
+                            error: `cassette ${chatId} agotada: ${idx + 1} request(s) vs ${cassette.turns.length} grabada(s)`
                         });
                         return;
                     }
-                    text = (found.cassette.response.chunks || []).join('');
+                    counters.set(chatId, idx + 1);
+                    chunks = turn.chunks;
                 }
             } catch (err) {
-                sendJson(500, { error: String(err && err.message) });
+                sendJson(500, { error: String((err && err.message) || err) });
                 return;
             }
 
@@ -130,7 +160,6 @@ export async function createProviderServer(options = {}) {
                 'Cache-Control': 'no-cache',
                 Connection: 'keep-alive'
             });
-            const chunks = chunkText(text);
             const writeNext = (i) => {
                 if (i >= chunks.length) {
                     res.write('data: [DONE]\n\n');
@@ -145,12 +174,15 @@ export async function createProviderServer(options = {}) {
     });
 
     await new Promise((resolve) => server.listen(options.port ?? 4010, '127.0.0.1', resolve));
-    const port = server.address().port;
     return {
         server,
-        port,
-        cassettes,
-        close: () => new Promise((resolve) => server.close(() => resolve()))
+        port: server.address().port,
+        turns,
+        close: () =>
+            new Promise((resolve) => {
+                if (typeof server.closeAllConnections === 'function') server.closeAllConnections();
+                server.close(() => resolve());
+            })
     };
 }
 
@@ -165,8 +197,8 @@ if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
     const { port } = await createProviderServer({
         dir: flag('dir', 'tests/cassettes'),
         port: Number(flag('port', 4010)),
+        chatId: flag('chat', undefined),
         mode: record ? 'record' : 'replay',
-        lenient: args.includes('--lenient'),
         log: (e) => console.error('[fake-provider]', JSON.stringify(e))
     });
     console.log(`fake provider ${record ? 'RECORD' : 'REPLAY'} en http://127.0.0.1:${port}/v1`);

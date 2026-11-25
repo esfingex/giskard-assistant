@@ -16,6 +16,14 @@ if (promptInput) promptInput.value = '';
 
 if (clearCtxBtn) {
     clearCtxBtn.addEventListener('click', () => {
+        // Wave 086: el chat (y su cassette del harness) se van a la basura juntos.
+        const deadTab = _subTabs.find(function (t) {
+            return t.id === _activeTabId;
+        });
+        if (deadTab && deadTab.chatId) {
+            vscode.postMessage({ type: 'chatDeleted', chatId: deadTab.chatId });
+            deadTab.chatId = 'chat-' + Math.random().toString(36).slice(2, 10);
+        }
         vscode.postMessage({ type: 'clearContext' });
     });
 }
@@ -243,6 +251,7 @@ function send(isAutoFollowUp) {
         prompt: prompt,
         model: currentActiveModel,
         tabId: activeTabId,
+        chatId: (curTab && curTab.chatId) || '',
         includeActiveFile: incFileCheckbox ? incFileCheckbox.checked : false,
         contextType: selectedContextType,
         autoFollowUp: !!isAutoFollowUp

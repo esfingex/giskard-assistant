@@ -277,7 +277,8 @@ function createNewSubTab() {
         id: newTabId,
         title: newTitle,
         model: newModel,
-        messagesHtml: welcomeHtml
+        messagesHtml: welcomeHtml,
+        chatId: 'chat-' + Math.random().toString(36).slice(2, 10)
     });
 
     _activeTabId = newTabId;

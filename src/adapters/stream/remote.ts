@@ -179,7 +179,10 @@ export async function streamFromRemoteApi(
             endpoint.url,
             {
                 method: 'POST',
-                headers: endpoint.headers,
+                headers: {
+                    ...endpoint.headers,
+                    ...(ctx.chatId ? { 'X-Chat-Id': ctx.chatId } : {})
+                },
                 body: JSON.stringify(body),
                 signal
             },

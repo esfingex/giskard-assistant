@@ -83,24 +83,26 @@ El `3` final es el contexto de ejecución del frame interno (se descubre con
 - El servidor de modelo puede ser falso (determinista) o real (NIM/OpenRouter),
   según lo que se quiera medir.
 
-## Cassettes de proveedor (patrón @opencode/http-recorder)
+## Cassettes por chat
 
-Grabar la respuesta real una vez y reproducirla determinista, validando además
-que el **request** no cambió. Sin depender de NIM/OpenRouter en cada corrida.
+Una cassette = un chat. La extensión manda `X-Chat-Id` en cada request; el
+proveedor guarda las respuestas de ese chat **en orden** y las reproduce igual.
 
 ```bash
-# 1) grabar (una vez, con la UI real apuntando a este server)
+# grabar (una vez)
 node scripts/uitest/fake-provider.mjs --record --dir tests/cassettes --port 4010
 
-# 2) reproducir (offline, determinista)
+# reproducir offline
 node scripts/uitest/fake-provider.mjs --replay --dir tests/cassettes --port 4010
-
-# 3) mientras el prompt todavía cambia: ignorar el hash, mantener mustContain
-node scripts/uitest/fake-provider.mjs --replay --lenient --dir tests/cassettes
 ```
 
-- Cada cassette guarda `{ request: {model, messagesHash, chars, mustContain}, response: {chunks} }`.
-- En replay, si el hash no coincide responde **409 con el diff** (“cambió el
-  request”): así una regresión de system prompt no pasa en silencio.
-- La API key no se graba nunca (el request se guarda sin headers).
-- Refresh: borrá el cassette y volvé a grabar. No hay overwrite silencioso.
+```json
+{ "chatId": "chat-abc123", "model": "fake-nim", "turns": [ { "chunks": ["..."] } ] }
+```
+
+- **Sin matching por hash**: el turno N del chat se reproduce con el turno N grabado.
+- Si el chat consume más turnos que los grabados → `409 cassette agotada`.
+- **Borrar el chat (🗑️) borra su cassette**, si la extensión corre con
+  `GISKARD_CASSETTE_DIR=tests/cassettes`. En producción esa variable no existe y
+  no se toca nada.
+- Refresh: borrá el chat (o el `.json`) y volvé a grabar.

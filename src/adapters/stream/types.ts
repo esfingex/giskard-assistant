@@ -20,6 +20,8 @@ export interface ModelRuntimeOverrides {
 
 /** Shared streaming context passed by the caller */
 export interface StreamContext {
+    /** Wave 086: id del chat para el harness (header X-Chat-Id). */
+    chatId?: string;
     view: vscode.WebviewView;
     abortController: AbortController;
     /** Accumulated full response text (updated in-place for legacy methods) */
@@ -29,6 +31,8 @@ export interface StreamContext {
 
 /** Contexto extendido para el streaming remoto (callback de diff + estado del host) */
 export interface RemoteStreamContext {
+    /** Wave 086: id del chat (header X-Chat-Id para el harness). */
+    chatId?: string;
     view: vscode.WebviewView;
     abortController: AbortController;
     lastBotResponse: { text: string };

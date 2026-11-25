@@ -11,6 +11,8 @@
  */
 
 import * as vscode from 'vscode';
+import * as fs from 'fs';
+import * as path from 'path';
 import { getPeakInfo } from '../core/providers/deepseekProvider';
 import { recordDiag } from '../core/chatDiagnostics';
 import { appendAppLog } from '../core/appLog';
@@ -75,7 +77,8 @@ export interface ChatRouterDeps {
         includeActiveFile?: boolean,
         contextType?: string,
         tabId?: string,
-        autoFollowUp?: boolean
+        autoFollowUp?: boolean,
+        chatId?: string
     ): Promise<void>;
     store: ConnectionStore;
     adapterCtx(): ConnectionsContext;
@@ -117,7 +120,8 @@ export function setWebviewMessageListener(webview: vscode.Webview, deps: ChatRou
                         data.includeActiveFile,
                         data.contextType,
                         data.tabId,
-                        data.autoFollowUp
+                        data.autoFollowUp,
+                        data.chatId
                     );
                     break;
                 }
@@ -186,6 +190,17 @@ export function setWebviewMessageListener(webview: vscode.Webview, deps: ChatRou
                 case 'saveSettings':
                     await handleSaveSettings(deps.stateCtx(), data.provider, data.baseUrl, data.apiKey);
                     break;
+                case 'chatDeleted': {
+                    // Wave 086: harness — una cassette por chat. Sólo se borra
+                    // si el harness configuró el directorio (nunca en producción).
+                    const dir = process.env.GISKARD_CASSETTE_DIR;
+                    const id = String(data.chatId || '');
+                    if (dir && /^chat-[a-z0-9]+$/.test(id)) {
+                        await fs.promises.unlink(path.join(dir, `${id}.json`)).catch(() => undefined);
+                        appendAppLog(`cassette borrada: ${id}`);
+                    }
+                    break;
+                }
                 case 'getPermissionSettings':
                     sendPermissionSettings(deps.getView());
                     break;
