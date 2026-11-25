@@ -23,6 +23,7 @@ import { isExcludedPath } from '../core/exclusions';
 import { isAllowedProjectRulePath } from '../core/security';
 import { buildChatMessages, trimHistory, ChatMessage } from '../core/contextWindow';
 import { calculateLoopBudget } from '../core/agentBudget';
+import { clampToolRounds, DEFAULT_MAX_TOOL_ROUNDS } from '../core/toolBudget';
 import { runAgentLoopCore, toolTargetOf } from '../core/agentLoopCore';
 import { readGiskardEnvelope } from '../core/httpJson';
 import { executeReadOnlyTool } from './toolHandlers';
@@ -62,8 +63,18 @@ export interface AgentLoopContext {
     getOverrides?(model: string): { numCtx?: number; numPredict?: number } | undefined;
 }
 
-/** Presupuesto de pasos máximo del bucle agéntico */
-const MAX_AGENT_STEPS = 6;
+/**
+ * Fusible de rondas del loop local (wave 054): el MISMO setting que usan el
+ * webview y el Agent Manager. Antes había un `MAX_AGENT_STEPS = 6` que
+ * ignoraba `maxToolRounds` (default 24) y cortaba la exploración local.
+ */
+function resolveMaxAgentSteps(): number {
+    return clampToolRounds(
+        vscode.workspace
+            .getConfiguration('giskard-assistant')
+            .get<number>('maxToolRounds', DEFAULT_MAX_TOOL_ROUNDS)
+    );
+}
 
 // ── Límite de auto-correcciones (Req 3, wave 012) ─────────────────────────────
 let _verifyIterations = 0;
@@ -176,6 +187,8 @@ export async function agentLoopOllama(
 ): Promise<void> {
     const view = ctx.view;
     if (!view) return;
+    // Wave 054: leer el fusible configurado una vez por turno.
+    const maxSteps = resolveMaxAgentSteps();
     ctx.agentState.lastModel = model;
     ctx.agentState.lastOllamaUrl = ollamaUrl;
     // Wave 038: la clave del hilo la decide el host (conoce el proveedor
@@ -239,7 +252,7 @@ export async function agentLoopOllama(
             },
             {
                 initialMessages: buildChatMessages(history, system, userContent, loopBudget),
-                maxSteps: MAX_AGENT_STEPS,
+                maxSteps,
                 budgetTokens: loopBudget
             }
         );
