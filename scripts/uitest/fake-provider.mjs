@@ -46,6 +46,112 @@ export function defaultScenario(messages) {
     return '[TOOL_CALL]' + JSON.stringify({ tool: 'list_dir', args: { path: '.' } }) + '[/END_TOOL]';
 }
 
+/** Flujo completo por NÚMERO DE TURNO (no depende del texto del prompt). */
+export function fullFlowStep(n, scriptContent = PDF_SCRIPT) {
+    if (n === 0) {
+        return (
+            '[TOOL_CALL]' +
+            JSON.stringify({ tool: 'write_file', args: { path: 'pdf_to_txt.py', content: scriptContent } }) +
+            '[/END_TOOL]'
+        );
+    }
+    if (n === 1) {
+        const venv =
+            '[TOOL_CALL]' +
+            JSON.stringify({ tool: 'exec', args: { command: 'python3', args: ['-m', 'venv', '.venv'] } }) +
+            '[/END_TOOL]';
+        const pip =
+            '[TOOL_CALL]' +
+            JSON.stringify({
+                tool: 'exec',
+                args: { command: '.venv/bin/pip', args: ['install', 'pdfplumber'] }
+            }) +
+            '[/END_TOOL]';
+        return venv + pip;
+    }
+    if (n === 2) {
+        return (
+            '[TOOL_CALL]' +
+            JSON.stringify({
+                tool: 'exec',
+                args: {
+                    command: '.venv/bin/python',
+                    args: ['pdf_to_txt.py', 'vademecum_2013.pdf']
+                }
+            }) +
+            '[/END_TOOL]'
+        );
+    }
+    return 'Listo: entorno creado, pdfplumber instalado y el PDF convertido a vademecum_2013.txt.';
+}
+
+/** Flujo completo: crea el script, el venv, instala y ejecuta el script. */
+const PDF_SCRIPT = [
+    '#!/usr/bin/env python3',
+    '\"\"\"Extrae el texto de un PDF a un .txt (pdfplumber).\"\"\"',
+    'import sys',
+    'from pathlib import Path',
+    '',
+    '',
+    'def main():',
+    '    pdf = Path(sys.argv[1] if len(sys.argv) > 1 else "vademecum_2013.pdf")',
+    '    txt = pdf.with_suffix(".txt")',
+    '    import pdfplumber',
+    '',
+    '    pages = []',
+    '    with pdfplumber.open(pdf) as doc:',
+    '        for i, page in enumerate(doc.pages, 1):',
+    '            pages.append("--- Pagina %d ---" % i)',
+    '            pages.append(page.extract_text() or "")',
+    '    txt.write_text("\\n\\n".join(pages), encoding="utf-8")',
+    '    print("Texto guardado en: %s" % txt)',
+    '',
+    '',
+    'if __name__ == "__main__":',
+    '    main()',
+    ''
+].join('\n');
+
+export function fullFlowScenario(messages) {
+    const text = (messages || []).map((m) => String((m && m.content) || '')).join('\n');
+    if (/Texto guardado en:|--- Pagina 1 ---/.test(text)) {
+        return 'Listo: entorno creado, pdfplumber instalado y el PDF convertido a vademecum_2013.txt.';
+    }
+    if (/exec \.venv\/bin\/pip/.test(text)) {
+        return (
+            '[TOOL_CALL]' +
+            JSON.stringify({
+                tool: 'exec',
+                args: {
+                    command: '.venv/bin/python',
+                    args: ['pdf_to_txt.py', 'vademecum_2013.pdf']
+                }
+            }) +
+            '[/END_TOOL]'
+        );
+    }
+    if (/write_file pdf_to_txt\.py/.test(text)) {
+        const venv =
+            '[TOOL_CALL]' +
+            JSON.stringify({ tool: 'exec', args: { command: 'python3', args: ['-m', 'venv', '.venv'] } }) +
+            '[/END_TOOL]';
+        const pip =
+            '[TOOL_CALL]' +
+            JSON.stringify({
+                tool: 'exec',
+                args: { command: '.venv/bin/pip', args: ['install', 'pdfplumber'] }
+            }) +
+            '[/END_TOOL]';
+        return venv + pip;
+    }
+    const content = PDF_SCRIPT;
+    return (
+        '[TOOL_CALL]' +
+        JSON.stringify({ tool: 'write_file', args: { path: 'pdf_to_txt.py', content } }) +
+        '[/END_TOOL]'
+    );
+}
+
 /** Escenario venv: DOS tool calls en un mismo mensaje (venv + pip). */
 export function venvBatchScenario(messages) {
     const text = (messages || []).map((m) => String((m && m.content) || '')).join('\n');
@@ -151,12 +257,31 @@ export async function createProviderServer(options = {}) {
             // un chat nuevo, que tendría otro id).
             const chatId =
                 options.chatId || String(req.headers['x-chat-id'] || 'chat-anon').replace(/[^a-z0-9-]/gi, '');
-            log({ mode, chatId, turn: counters.get(chatId) || 0 });
+            const lastText = String((body.messages || []).slice(-1)[0]?.content || '');
+            try {
+                const fsx = await import('node:fs/promises');
+                await fsx.writeFile('/tmp/opencode/lastreq.txt', lastText);
+            } catch {
+                /* debug best-effort */
+            }
+            log({
+                mode,
+                chatId,
+                turn: counters.get(chatId) || 0,
+                tail: lastText.slice(-160)
+            });
 
             let chunks;
             try {
                 if (mode === 'record') {
-                    const text = await scenario(body.messages || [], body);
+                    let text;
+                    if (options.fullFlow) {
+                        const existing = await readChatCassette(dir, chatId);
+                        const idx = existing ? existing.turns.length : 0;
+                        text = fullFlowStep(idx);
+                    } else {
+                        text = await scenario(body.messages || [], body);
+                    }
                     chunks = chunkText(text);
                     const cassette = (await readChatCassette(dir, chatId)) || {
                         chatId,
@@ -234,6 +359,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
         port: Number(flag('port', 4010)),
         chatId: flag('chat', undefined),
         mode: record ? 'record' : 'replay',
+        fullFlow: args.includes('--full-flow') || flag('scenario', '') === 'full-flow',
         scenario:
             args.includes('--repeat-exec') || flag('scenario', '') === 'repeat-exec'
                 ? repeatExecScenario
@@ -241,7 +367,9 @@ if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
                   ? mcpEchoScenario
                   : args.includes('--venv-batch') || flag('scenario', '') === 'venv-batch'
                     ? venvBatchScenario
-                    : undefined,
+                    : args.includes('--full-flow') || flag('scenario', '') === 'full-flow'
+                      ? fullFlowScenario
+                      : undefined,
         log: (e) => console.error('[fake-provider]', JSON.stringify(e))
     });
     console.log(`fake provider ${record ? 'RECORD' : 'REPLAY'} en http://127.0.0.1:${port}/v1`);
