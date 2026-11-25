@@ -6,17 +6,10 @@ const expr = exprRaw ?? '1';
 const port = process.env.CDP_PORT || 9222;
 const list = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
 const candidates = list.filter(
-    (t) =>
-        (t.type === 'page' || t.type === 'iframe') &&
-        (t.title.includes(match) || t.url.includes(match))
+    (t) => (t.type === 'page' || t.type === 'iframe') && (t.title.includes(match) || t.url.includes(match))
 );
 if (!candidates.length) {
-    console.error(
-        'no target for',
-        match,
-        '\n',
-        list.map((t) => `${t.type}|${t.title}|${t.url}`).join('\n')
-    );
+    console.error('no target for', match, '\n', list.map((t) => `${t.type}|${t.title}|${t.url}`).join('\n'));
     process.exit(2);
 }
 const target = candidates[0];

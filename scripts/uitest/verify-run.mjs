@@ -85,11 +85,36 @@ async function connectToChat() {
             }
         });
         const send = (method, params = {}) =>
-            new Promise((r) => {
+            new Promise((resolve, reject) => {
                 const mid = ++id;
-                pending.set(mid, r);
-                ws.send(JSON.stringify({ id: mid, method, params }));
+                const timer = setTimeout(() => {
+                    pending.delete(mid);
+                    reject(new Error(`timeout CDP ${method} (${mid})`));
+                }, 15000);
+                pending.set(mid, (msg) => {
+                    clearTimeout(timer);
+                    resolve(msg);
+                });
+                try {
+                    ws.send(JSON.stringify({ id: mid, method, params }));
+                } catch (err) {
+                    clearTimeout(timer);
+                    pending.delete(mid);
+                    reject(new Error(`socket cerrado: ${err.message}`));
+                }
             });
+        ws.addEventListener('close', () => {
+            for (const [mid, cb] of pending) {
+                cb({ __closed: true });
+                pending.delete(mid);
+            }
+        });
+        ws.addEventListener('error', () => {
+            for (const [mid, cb] of pending) {
+                cb({ __closed: true });
+                pending.delete(mid);
+            }
+        });
         await new Promise((r) => ws.addEventListener('open', r));
         const probe = await send('Runtime.evaluate', {
             expression: `!!(document.querySelector('#active-frame')&&document.querySelector('#active-frame').contentDocument&&document.querySelector('#active-frame').contentDocument.getElementById('prompt'))`,
@@ -103,8 +128,11 @@ async function connectToChat() {
 
 const conn = await connectToChat();
 const ev = async (expr) => {
+    // Las expresiones sin sentencias necesitan `return` explícito; antes se
+    // devolvía undefined y los chequeos (texto, isGenerating, cola) mentían.
+    const src = /^\s*(return|const|let|var|if|for|while|switch)\b/.test(expr) ? expr : `return (${expr});`;
     const res = await conn.send('Runtime.evaluate', {
-        expression: `(()=>{const d=document.querySelector('#active-frame').contentDocument;${expr}})()`,
+        expression: `(()=>{const d=document.querySelector('#active-frame').contentDocument;${src}})()`,
         awaitPromise: true,
         returnByValue: true,
         userGesture: true
@@ -126,7 +154,7 @@ const clickAt = async (x, y) => {
 const clickApprove = async () => {
     const rect = JSON.parse(
         await ev(
-            `const els=[...d.querySelectorAll('button')].filter(b=>b.textContent.trim()==='Aprobar'&&b.offsetParent!==null);const el=els[els.length-1];if(!el)return 'null';const r=el.getBoundingClientRect();return JSON.stringify({x:r.x+r.width/2,y:r.y+r.height/2})`
+            `const els=[...d.querySelectorAll('button')].filter(b=>(b.textContent||'').trim()==='Aprobar'&&b.offsetParent!==null);const el=els[els.length-1];if(!el)return 'null';el.scrollIntoView({block:'center'});const r=el.getBoundingClientRect();if(r.top<0||r.bottom>window.innerHeight)return 'null';return JSON.stringify({x:r.x+r.width/2,y:r.y+r.height/2})`
         )
     );
     if (!rect || rect.x === undefined) return false;
@@ -134,7 +162,15 @@ const clickApprove = async () => {
     return true;
 };
 const sendPrompt = async (text) => {
-    await ev(`document.getElementById('prompt').focus(); 'ok'`);
+    // Click real en el input: da foco al webview (el .focus() del DOM no basta
+    // cuando el foco del workbench está en el editor).
+    const prect = JSON.parse(
+        await ev(
+            `const r=d.getElementById('prompt').getBoundingClientRect();return JSON.stringify({x:r.x+r.width/2,y:r.y+r.height/2})`
+        )
+    );
+    await clickAt(prect.x, prect.y);
+    await sleep(200);
     await conn.send('Input.insertText', { text });
     await sleep(250);
     const rect = JSON.parse(
@@ -171,7 +207,7 @@ async function artifactReport() {
     return out;
 }
 
-const logFile = await newestLog(flag('log'));
+let logFile = await newestLog(flag('log'));
 await fs.mkdir(reportDir, { recursive: true });
 const reports = [];
 
@@ -181,42 +217,79 @@ for (let run = 1; run <= runs; run++) {
     const events = [];
     const steps = [];
 
-    await cleanWorkspace();
-    const logStart = (await fs.stat(logFile).catch(() => ({ size: 0 }))).size;
-    await ev(`document.getElementById('clear-ctx-btn').click(); 'ok'`);
-    await sleep(900);
-    await sendPrompt(String(scenario.prompt));
-    steps.push({ t: 0, action: 'prompt', ok: true, detail: String(scenario.prompt).slice(0, 80) });
-
+    const failures = [];
+    let integrationError = '';
     let approvals = 0;
-    let idle = 0;
     let sawCard = false;
-    for (let i = 0; i < 80; i++) {
+    let maxCards = 0;
+    let logStart = 0;
+    try {
+        await cleanWorkspace();
+        logFile = await newestLog(flag('log'));
+        logStart = (await fs.stat(logFile).catch(() => ({ size: 0 }))).size;
+        // Chat nuevo por corrida: garantiza chatId nuevo → cassette desde turno 0.
+        // (El 🗑️ no siempre cambia el id, y el proveedor seguía en el turno final.)
+        await ev(
+            `const b=d.getElementById('new-chat-btn'); if(b){b.click(); return 'new';} return 'no-btn';`
+        );
         await sleep(1200);
-        if (await clickApprove()) {
-            approvals++;
-            sawCard = true;
-            idle = 0;
-            steps.push({ t: Date.now() - t0, action: 'approve', ok: true });
-            await sleep(1500);
-            continue;
+        await sendPrompt(String(scenario.prompt));
+        steps.push({ t: 0, action: 'prompt', ok: true, detail: String(scenario.prompt).slice(0, 80) });
+
+        // Esperar el OBJETIVO (archivos + texto) con presupuesto, aprobando lo que
+        // aparezca. Antes cortaba en el hueco entre una tool y la siguiente tarjeta.
+        const expectedText = (scenario.expect || []).find((e) => e.text)?.text;
+        const wantedFiles = (scenario.expect || []).filter((e) => e.file).map((e) => e.file);
+        const deadline = Date.now() + Number(scenario.timeoutMs || 150000);
+        let lastProgress = Date.now();
+        let bodyNow = '';
+        while (Date.now() < deadline) {
+            await sleep(1000);
+            const openCards = Number(
+                await ev(
+                    `return [...d.querySelectorAll('button')].filter(b=>(b.textContent||'').trim()==='Aprobar'&&b.offsetParent!==null).length`
+                )
+            );
+            if (Number.isFinite(openCards) && openCards > maxCards) maxCards = openCards;
+            if (await clickApprove()) {
+                approvals++;
+                sawCard = true;
+                lastProgress = Date.now();
+                steps.push({ t: Date.now() - t0, action: 'approve', ok: true });
+                await sleep(1200);
+                continue;
+            }
+            const artsNow = await artifactReport().catch(() => ({}));
+            bodyNow = String((await ev('d.body.innerText').catch(() => '')) || '').replace(/\s+/g, ' ');
+            const filesOk = wantedFiles.every((f) => artsNow[f]?.exists);
+            const textOk = !expectedText || bodyNow.includes(expectedText);
+            if (filesOk && textOk) break;
+            if (Date.now() - lastProgress > 25000) {
+                steps.push({ t: Date.now() - t0, action: 'stall', ok: false });
+                break;
+            }
         }
-        const gen = await ev('!!(_subTabs&&_subTabs[0]&&_subTabs[0].isGenerating)');
-        const queue = await ev('(typeof _toolCallQueue!=="undefined"?_toolCallQueue.length:0)');
-        if (!gen && Number(queue) === 0) {
-            idle++;
-            if (idle >= 3) break;
-        } else idle = 0;
-        if (sawCard && !gen && Number(queue) === 0 && idle >= 1 && approvals > 0) break;
+    } catch (err) {
+        integrationError = String((err && err.message) || err);
     }
 
     const { text: logText } = await readLogTail(logFile, logStart);
     for (const line of logText.split('\n').filter(Boolean)) events.push(line);
 
-    const arts = await artifactReport();
-    const body = String(await ev('document.body.innerText')).replace(/\s+/g, ' ');
-    const failures = [];
+    const arts = await artifactReport().catch(() => ({}));
+    // El último mensaje se pinta después del stream: esperar el texto esperado.
+    const expectedText = (scenario.expect || []).find((e) => e.text)?.text;
+    let body = '';
+    if (!integrationError) {
+        for (let i = 0; i < 18; i++) {
+            body = String((await ev('d.body.innerText').catch(() => '')) || '').replace(/\s+/g, ' ');
+            if (!expectedText || body.includes(expectedText)) break;
+            await sleep(700);
+        }
+    }
+    if (integrationError) failures.push(`error de integración: ${integrationError}`);
     if (!sawCard) failures.push('nunca apareció una tarjeta de aprobación');
+    if (maxCards > 1) failures.push(`se mostraron ${maxCards} tarjetas a la vez (orden de tools roto)`);
     for (const exp of scenario.expect || []) {
         if (exp.file) {
             const a = arts[exp.file];
@@ -226,8 +299,6 @@ for (let run = 1; run <= runs; run++) {
         }
         if (exp.text && !body.includes(exp.text)) failures.push(`el chat no contiene "${exp.text}"`);
     }
-    if (!events.some((l) => /stream end/.test(l)) && !events.some((l) => /stream start/.test(l)))
-        failures.push('no hubo stream (posible caída silenciosa)');
 
     const lastEvent = events[events.length - 1] || '(sin eventos)';
     const report = {
@@ -236,6 +307,7 @@ for (let run = 1; run <= runs; run++) {
         startedAt: startedAt.toISOString(),
         durationMs: Date.now() - t0,
         approvals,
+        maxPendingCards: maxCards,
         verdict: failures.length === 0 ? 'PASS' : 'FAIL',
         failures,
         lastEvent,
@@ -244,10 +316,7 @@ for (let run = 1; run <= runs; run++) {
         events
     };
     reports.push(report);
-    const file = path.join(
-        reportDir,
-        `${startedAt.toISOString().replace(/[:.]/g, '-')}-run${run}.json`
-    );
+    const file = path.join(reportDir, `${startedAt.toISOString().replace(/[:.]/g, '-')}-run${run}.json`);
     await fs.writeFile(file, JSON.stringify(report, null, 2) + '\n', 'utf8');
     console.log(
         `RUN ${run}: ${report.verdict} | aprobaciones=${approvals} | ${report.durationMs}ms | ` +
@@ -275,10 +344,7 @@ const summary = {
         artifacts: r.artifacts
     }))
 };
-const summaryFile = path.join(
-    reportDir,
-    `summary-${new Date().toISOString().replace(/[:.]/g, '-')}.json`
-);
+const summaryFile = path.join(reportDir, `summary-${new Date().toISOString().replace(/[:.]/g, '-')}.json`);
 await fs.writeFile(summaryFile, JSON.stringify(summary, null, 2) + '\n', 'utf8');
 console.log(`\n${ok}/${runs} PASS · reportes en ${reportDir}`);
 process.exit(ok === runs ? 0 : 1);

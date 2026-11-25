@@ -278,6 +278,7 @@ export async function createProviderServer(options = {}) {
                     if (options.fullFlow) {
                         const existing = await readChatCassette(dir, chatId);
                         const idx = existing ? existing.turns.length : 0;
+                        log({ mode: 'record', chatId, step: idx });
                         text = fullFlowStep(idx);
                     } else {
                         text = await scenario(body.messages || [], body);

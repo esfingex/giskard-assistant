@@ -69,7 +69,7 @@ if (mode === 'send') {
         await ev(
             `const els=[...d.querySelectorAll('button,a,div[role=button],span[role=button]')].filter(e=>(e.textContent||'').trim()===${JSON.stringify(
                 payload
-            )} && e.offsetParent!==null);const el=els[els.length-1];if(!el)return 'null';const r=el.getBoundingClientRect();return JSON.stringify({x:r.x+r.width/2,y:r.y+r.height/2,txt:(el.textContent||'').trim().slice(0,40)})`
+            )} && e.offsetParent!==null);const el=els[els.length-1];if(!el)return 'null';el.scrollIntoView({block:'center'});const r=el.getBoundingClientRect();if(r.top<0||r.bottom>window.innerHeight)return 'null';return JSON.stringify({x:r.x+r.width/2,y:r.y+r.height/2,txt:(el.textContent||'').trim().slice(0,40)})`
         )
     );
     console.log('click', rect);

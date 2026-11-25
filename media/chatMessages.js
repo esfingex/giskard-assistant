@@ -45,6 +45,9 @@ function flushToolBatch() {
     // Wave 089: mientras queden tools del batch sin ejecutar, no se re-prompt.
     // Antes el resultado del `venv` disparaba un follow-up con el `pip` todavía
     // esperando aprobación, y el modelo repetía el batch entero.
+    // Wave 092: una tarjeta abierta espera TU decisión; un follow-up ahora
+    // abriría una segunda tarjeta y rompería el orden (visto en vivo).
+    if (typeof _pendingApproval !== 'undefined' && _pendingApproval) return;
     if (typeof _toolSeqBusy !== 'undefined' && _toolSeqBusy) return;
     if (typeof _toolCallQueue !== 'undefined' && _toolCallQueue && _toolCallQueue.length > 0) return;
     // Wave 069: no abrir un stream nuevo mientras la pestaña activa ya está

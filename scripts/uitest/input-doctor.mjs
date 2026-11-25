@@ -61,7 +61,8 @@ try {
 add('/dev/uinput accesible', uinputPerm, uinputOwner);
 
 // Miembro en /etc/group pero la sesión no lo tiene → hace falta re-login.
-const inGroupFile = (sh(`getent group input`).stdout || '').includes(`:${process.env.USER || 'esfingex'}`) ||
+const inGroupFile =
+    (sh(`getent group input`).stdout || '').includes(`:${process.env.USER || 'esfingex'}`) ||
     (sh(`id -nG ${process.env.USER || 'esfingex'}`).stdout || '').split(/\s+/).includes('input');
 add(
     'usuario en grupo input',
@@ -77,7 +78,12 @@ if (!uinputPerm && !groups.includes('input') && inGroupFile) {
 }
 add('ydotool instalado', have('ydotool'), have('ydotool') ? sh('command -v ydotool').stdout.trim() : 'falta');
 add('ydotoold instalado', have('ydotoold'), have('ydotoold') ? 'ok' : 'falta');
-add('dotool instalado (opcional)', have('dotool'), have('dotool') ? sh('command -v dotool').stdout.trim() : 'alternativa a ydotool', true);
+add(
+    'dotool instalado (opcional)',
+    have('dotool'),
+    have('dotool') ? sh('command -v dotool').stdout.trim() : 'alternativa a ydotool',
+    true
+);
 
 const sock = `${process.env.XDG_RUNTIME_DIR || '/run/user/' + process.getuid()}/.ydotool_socket`;
 const sockOk = await fs
@@ -95,7 +101,9 @@ for (const r of rows)
 
 const canDesktop = uinputPerm && (have('ydotool') || have('dotool'));
 console.log('\nResultado:');
-console.log(`  CDP (chat de VS Code): ${cdpPort ? 'LISTO en ' + cdpPort : 'sin ventana con debugging (usá --port)'}`);
+console.log(
+    `  CDP (chat de VS Code): ${cdpPort ? 'LISTO en ' + cdpPort : 'sin ventana con debugging (usá --port)'}`
+);
 console.log(`  Input de escritorio (otras apps): ${canDesktop ? 'LISTO' : 'FALTA setup'}`);
 
 if (!canDesktop) {

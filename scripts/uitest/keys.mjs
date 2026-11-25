@@ -55,6 +55,52 @@ if (mode === 'palette') {
     await send('Input.insertText', { text });
     await sleep(700);
     await key('Enter', 'Enter', 0, 13);
+} else if (mode === 'key') {
+    // combos tipo "ctrl+shift+tab"
+    const parts = String(text || '')
+        .toLowerCase()
+        .split('+');
+    const k = parts.pop();
+    let mods = 0;
+    if (parts.includes('ctrl')) mods |= 2;
+    if (parts.includes('alt')) mods |= 1;
+    if (parts.includes('shift')) mods |= 8;
+    const map = {
+        tab: ['Tab', 'Tab', 9],
+        escape: ['Escape', 'Escape', 27],
+        enter: ['Enter', 'Enter', 13],
+        pageup: ['PageUp', 'PageUp', 33],
+        pagedown: ['PageDown', 'PageDown', 34]
+    };
+    const [key, code, vk] = map[k] || [k, k, k.toUpperCase().charCodeAt(0)];
+    await send('Input.dispatchKeyEvent', {
+        type: 'keyDown',
+        key,
+        code,
+        modifiers: mods,
+        windowsVirtualKeyCode: vk,
+        nativeVirtualKeyCode: vk
+    });
+    await send('Input.dispatchKeyEvent', {
+        type: 'keyUp',
+        key,
+        code,
+        modifiers: mods,
+        windowsVirtualKeyCode: vk,
+        nativeVirtualKeyCode: vk
+    });
+} else if (mode === 'click') {
+    const x = Number(rest[0] ?? text);
+    const y = Number(rest[1]);
+    for (const type of ['mousePressed', 'mouseReleased'])
+        await send('Input.dispatchMouseEvent', {
+            type,
+            x: Number.isFinite(x) ? x : 0,
+            y: Number.isFinite(y) ? y : 0,
+            button: 'left',
+            clickCount: 1,
+            buttons: type === 'mousePressed' ? 1 : 0
+        });
 } else if (mode === 'enter') {
     await key('Enter', 'Enter', 0, 13);
 } else if (mode === 'type') {
