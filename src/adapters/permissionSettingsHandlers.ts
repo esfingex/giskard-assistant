@@ -14,6 +14,8 @@ import { appendAppLog } from '../core/appLog';
 const SECTION = 'giskard-assistant';
 
 export interface PermissionSettings {
+    /** Wave 078: sin Workspace Trust las escrituras están bloqueadas. */
+    trusted?: boolean;
     toolPermissions: 'ask' | 'auto';
     workspaceSandbox: boolean;
     toolApprovalTimeout: number;
@@ -27,6 +29,7 @@ function config(): vscode.WorkspaceConfiguration {
 export function readPermissionSettings(): PermissionSettings {
     const cfg = config();
     return {
+        trusted: vscode.workspace.isTrusted,
         toolPermissions: cfg.get<'ask' | 'auto'>('toolPermissions', 'ask') === 'auto' ? 'auto' : 'ask',
         workspaceSandbox: cfg.get<boolean>('workspaceSandbox', true),
         toolApprovalTimeout: Math.max(

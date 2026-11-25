@@ -189,6 +189,13 @@ export function setWebviewMessageListener(webview: vscode.Webview, deps: ChatRou
                 case 'getPermissionSettings':
                     sendPermissionSettings(deps.getView());
                     break;
+                case 'requestWorkspaceTrust':
+                    // Wave 078: sin trust las tools de efecto no escriben.
+                    // El API tipado no está en @types/vscode: se usa el comando
+                    // estable del workbench (abre el diálogo de confianza).
+                    await vscode.commands.executeCommand('workbench.trust.manage').then(undefined, () => {});
+                    sendPermissionSettings(deps.getView());
+                    break;
                 case 'savePermissionSettings':
                     await handleSavePermissionSettings(deps.getView(), data);
                     break;

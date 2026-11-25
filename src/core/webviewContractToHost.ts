@@ -280,6 +280,8 @@ export interface CopyToClipboardMessage {
 
 /** Union of all messages the webview may bubble up to the extension host. */
 export type WebviewToHostMessage =
+    /** Wave 078: la tuerca pide habilitar Workspace Trust. */
+    | { type: 'requestWorkspaceTrust' }
     | SendPromptMessage
     | StopGenerationMessage
     | OpenSettingsMessage

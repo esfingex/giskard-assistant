@@ -17,6 +17,11 @@
     const status = document.getElementById('perm-status');
     const saveBtn = document.getElementById('perm-save');
     const closeBtn = document.getElementById('perm-close');
+    const trustWarning = document.getElementById('perm-trust-warning');
+    const trustRow = document.getElementById('perm-trust-row');
+    const trustBtn = document.getElementById('perm-trust');
+    // Wave 078: sin Workspace Trust nada se escribe; se avisa en la tuerca.
+    let _permTrusted = true;
     if (!gear || !panel) return;
 
     function rootsList() {
@@ -27,6 +32,8 @@
     }
 
     function paintWarning() {
+        if (trustWarning) trustWarning.hidden = _permTrusted;
+        if (trustRow) trustRow.hidden = _permTrusted;
         const messages = [];
         if (toolMode.value === 'auto') {
             messages.push('⚠️ Automático: no se pedirá aprobación para escribir ni ejecutar.');
@@ -49,6 +56,7 @@
         sandbox.checked = Boolean(message.workspaceSandbox);
         timeout.value = Number(message.toolApprovalTimeout) || 0;
         roots.value = (Array.isArray(message.allowedWriteRoots) ? message.allowedWriteRoots : []).join('\n');
+        _permTrusted = message.trusted !== false;
         // chatState.js define estos globales; sincronizarlos evita esperar refresh.
         if (typeof _toolPermissionMode !== 'undefined') {
             _toolPermissionMode = toolMode.value === 'auto' ? 'auto' : 'ask';
@@ -120,6 +128,10 @@
     });
     if (closeBtn) closeBtn.addEventListener('click', () => panel.classList.remove('open'));
     if (saveBtn) saveBtn.addEventListener('click', save);
+    if (trustBtn)
+        trustBtn.addEventListener('click', () => {
+            vscode.postMessage({ type: 'requestWorkspaceTrust' });
+        });
     toolMode.addEventListener('change', paintWarning);
     sandbox.addEventListener('change', paintWarning);
     roots.addEventListener('input', paintWarning);

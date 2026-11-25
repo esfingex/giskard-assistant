@@ -72,6 +72,8 @@ export interface ToolPermissionModeMessage {
 /** Wave 065: estado completo de permisos para la tuerca del chat. */
 export interface PermissionSettingsMessage {
     type: 'permissionSettings';
+    /** Wave 078: false = Restricted Mode, las escrituras están bloqueadas. */
+    trusted?: boolean;
     toolPermissions: 'ask' | 'auto';
     workspaceSandbox: boolean;
     toolApprovalTimeout: number;

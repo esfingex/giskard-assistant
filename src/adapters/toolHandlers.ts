@@ -100,10 +100,15 @@ export async function handleToolWriteFile(
 ) {
     if (!view) return;
     if (!vscode.workspace.isTrusted) {
+        // Wave 078: antes salía sin dejar rastro — el operador veía "APROBADA"
+        // y ningún archivo, sin pista de que era Workspace Trust.
+        appendAppLog(`write_file BLOQUEADO: workspace no confiable (${targetPath})`);
         view.webview.postMessage({
             type: 'toolWriteFileResult',
             id,
-            error: 'Workspace no confiable: las escrituras están deshabilitadas hasta que confíes en la carpeta (Workspace Trust).',
+            error:
+                'Workspace no confiable (Restricted Mode): las escrituras están deshabilitadas. ' +
+                'Habilitalo con el botón de la tuerca ⚙️ o con "Workspaces: Manage Workspace Trust" y volvé a intentar.',
             path: targetPath
         });
         return;

@@ -421,6 +421,14 @@ export function getHtmlForWebview(extensionUri: vscode.Uri, webview: vscode.Webv
             <div class="perm-hint">
                 Las raíces extra se resuelven con realpath y no pueden ser rutas sensibles.
             </div>
+            <div class="perm-warning" id="perm-trust-warning" hidden>
+                ⛔ Workspace en <b>Restricted Mode</b>: las escrituras y la ejecución están
+                bloqueadas hasta que confíes en la carpeta. Los permisos que guardes acá
+                quedan forzados a los valores seguros.
+            </div>
+            <div class="giskard-btn-row" id="perm-trust-row" hidden>
+                <button id="perm-trust" class="giskard-btn giskard-btn-secondary">Habilitar workspace</button>
+            </div>
             <div class="perm-warning" id="perm-warning"></div>
             <div class="perm-status" id="perm-status" role="status" aria-live="polite"></div>
             <div class="giskard-btn-row">
