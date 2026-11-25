@@ -226,9 +226,7 @@ export async function handleToolReadFile(
         }
         const window = readLineWindow(doc.getText(), startLine, endLine, maxChars);
         if (window.endLine < window.startLine) {
-            throw new Error(
-                `Rango fuera del archivo '${targetPath}' (total_lines=${window.totalLines}).`
-            );
+            throw new Error(`Rango fuera del archivo '${targetPath}' (total_lines=${window.totalLines}).`);
         }
         view.webview.postMessage({
             type: 'toolReadFileResult',
@@ -370,7 +368,11 @@ export async function handleToolEditFile(
         for (;;) {
             const at = rel.indexOf(oldText, searchFrom);
             if (at === -1) break;
-            edit.replace(doc.uri, new vscode.Range(doc.positionAt(at), doc.positionAt(at + oldText.length)), newText);
+            edit.replace(
+                doc.uri,
+                new vscode.Range(doc.positionAt(at), doc.positionAt(at + oldText.length)),
+                newText
+            );
             ranges++;
             searchFrom = at + oldText.length;
             if (!replaceAll) break;
@@ -413,13 +415,20 @@ export async function handleToolExec(
         return;
     }
     try {
-        // Wave 028: res.json() crudo convertía cualquier cuerpo no-JSON del
-        // backend (proxy, error, HTML) en un SyntaxError crudo dentro de la
-        // pill. El helper verifica ok/CT y reporta status + preview real.
+        // Wave 058: /exec corre en el cwd del backend; sin cwd explícito,
+        // npm/cargo buscan el proyecto equivocado. Igual que autoVerify,
+        // mandamos la raíz del workspace abierto.
+        // Wave 028: readGiskardEnvelope evita el SyntaxError crudo de res.json()
+        // cuando el backend/proxy devuelve HTML o texto.
+        const folder = vscode.workspace.workspaceFolders?.[0];
         const res = await fetchWithTimeout(`${getConnectorUrl()}/exec`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'X-Client-Id': getClientId() },
-            body: JSON.stringify({ command, args })
+            body: JSON.stringify({
+                command,
+                args,
+                ...(folder?.uri.fsPath ? { cwd: folder.uri.fsPath } : {})
+            })
         });
         const data = await readGiskardEnvelope(res);
         if (!data.success) throw new Error(String(data.error || 'Error ejecutando comando'));
@@ -472,9 +481,7 @@ export async function handleToolSearch(view: vscode.WebviewView | undefined, que
         if (!query || !query.trim()) throw new Error('Query de búsqueda vacía');
         const q = query.trim().toLowerCase();
         const candidates = (await vscode.workspace.findFiles('**/*', toolExcludeGlob(), 400)).filter(
-            (uri) =>
-                !isExcludedUri(uri) &&
-                !isSensitivePath(vscode.workspace.asRelativePath(uri, false))
+            (uri) => !isExcludedUri(uri) && !isSensitivePath(vscode.workspace.asRelativePath(uri, false))
         );
         const results: string[] = [];
         for (const uri of candidates.slice(0, 200)) {
@@ -505,9 +512,7 @@ export async function handleToolGlob(view: vscode.WebviewView | undefined, patte
     if (!view) return;
     try {
         const matches = (await vscode.workspace.findFiles(pattern || '**/*', toolExcludeGlob(), 100)).filter(
-            (uri) =>
-                !isExcludedUri(uri) &&
-                !isSensitivePath(vscode.workspace.asRelativePath(uri, false))
+            (uri) => !isExcludedUri(uri) && !isSensitivePath(vscode.workspace.asRelativePath(uri, false))
         );
         const files: string[] = [];
         for (const uri of matches) {
@@ -653,9 +658,7 @@ export async function executeReadOnlyTool(
         if (action === 'search') {
             const q = (call.query || '').toLowerCase();
             const candidates = (await vscode.workspace.findFiles('**/*', toolExcludeGlob(), 400)).filter(
-                (uri) =>
-                    !isExcludedUri(uri) &&
-                    !isSensitivePath(vscode.workspace.asRelativePath(uri, false))
+                (uri) => !isExcludedUri(uri) && !isSensitivePath(vscode.workspace.asRelativePath(uri, false))
             );
             const results: string[] = [];
             for (const uri of candidates.slice(0, 200)) {
@@ -683,9 +686,7 @@ export async function executeReadOnlyTool(
             const matches = (
                 await vscode.workspace.findFiles(call.pattern || '**/*', toolExcludeGlob(), 100)
             ).filter(
-                (uri) =>
-                    !isExcludedUri(uri) &&
-                    !isSensitivePath(vscode.workspace.asRelativePath(uri, false))
+                (uri) => !isExcludedUri(uri) && !isSensitivePath(vscode.workspace.asRelativePath(uri, false))
             );
             const files: string[] = [];
             for (const uri of matches) {

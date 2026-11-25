@@ -6,6 +6,7 @@
 import * as vscode from 'vscode';
 import type { ConnectionStore } from './connectionStore';
 import { DEFAULT_EXCLUSIONS } from './constants';
+import { selectConnectorUrl } from './connectorUrl';
 
 /** Mandatory client identifier per Giskard architecture spec */
 export const CLIENT_ID = 'vscode-assistant';
@@ -20,24 +21,14 @@ export function setConnectionStore(store: ConnectionStore): void {
 
 /** Returns the active backend URL — from ConnectionStore if set, else VS Code config fallback */
 export function getConnectorUrl(): string {
-    if (_store) {
-        const connections = _store.getAll();
-        // Los endpoints REST (/exec, /memory, /list, /llm/stream…) viven en
-        // giskard-sys. Antes se devolvía la PRIMERA conexión activa, que podía
-        // ser un proveedor remoto (NVIDIA/OpenRouter) y romper todo el backend.
-        const giskard = connections.find(
-            (c) => c.isActive && (c.tag === 'giskard-sys' || /:3500(?:\/|$)/.test(c.url))
-        );
-        if (giskard) return giskard.url.replace(/\/$/, '');
-
-        const anyGiskard = connections.find((c) => c.tag === 'giskard-sys' || /:3500(?:\/|$)/.test(c.url));
-        if (anyGiskard) return anyGiskard.url.replace(/\/$/, '');
-
-        const active = _store.getActive();
-        if (active) return active.url.replace(/\/$/, '');
-    }
     const config = vscode.workspace.getConfiguration('giskard-assistant');
-    return config.get<string>('connectorUrl') || 'http://localhost:3500';
+    const configured = config.get<string>('connectorUrl') || 'http://localhost:3500';
+    if (_store) {
+        // Wave 058: nunca caer a un proveedor remoto activo. /exec y /memory
+        // solo existen en giskard-sys; si no hay conector, va el configurado.
+        return selectConnectorUrl(_store.getAll(), configured);
+    }
+    return configured.replace(/\/+$/, '');
 }
 
 /** Returns the mandatory X-Client-Id header value */
@@ -59,11 +50,7 @@ export function getExclusionPatterns(): string[] {
                     // `when` dinámico no se evalúa: la exclusión aplica
                     // SIEMPRE (fail-safe, dirección hacia el agente).
                     if (enabled === true) return true;
-                    return (
-                        typeof enabled === 'object' &&
-                        enabled !== null &&
-                        !Array.isArray(enabled)
-                    );
+                    return typeof enabled === 'object' && enabled !== null && !Array.isArray(enabled);
                 })
                 .map(([pattern]) => pattern);
         } catch {
