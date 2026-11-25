@@ -9,7 +9,8 @@
 import * as vscode from 'vscode';
 import { ConnectionStore } from '../core/connectionStore';
 import { checkHealth, fetchWaveCurrent, fetchWorkspaceList } from '../core/api';
-import { createNewChatPanelTab, GiskardChatWebviewProvider } from './chatWebview';
+import { GiskardChatWebviewProvider } from './chatWebview';
+import { createNewChatPanelTab } from './chatPanel';
 import { revertLastAiEdit } from './diffHandlers';
 import { delegateToOpenCode } from '../core/opencodeDelegation';
 

@@ -28,7 +28,6 @@ import {
 } from './streamManager';
 import { HostToWebviewMessage } from '../core/webviewContract';
 import { DiffContext, maybeAutoTriggerDiff } from './diffHandlers';
-import { KnowledgeContext } from './knowledgeHandlers';
 import { ChatStateContext, sendModelsList } from './chatStateHandlers';
 import { ChatRouterDeps, setWebviewMessageListener } from './messageRouter';
 import { PromptHost, handlePrompt } from './promptHandlers';
@@ -82,7 +81,7 @@ export class GiskardChatWebviewProvider implements vscode.WebviewViewProvider {
 
         webviewView.webview.html = await getHtmlForWebview(this._extensionUri, webviewView.webview);
 
-        this._setWebviewMessageListener(webviewView.webview);
+        setWebviewMessageListener(webviewView.webview, this._routerDeps());
 
         await this.refreshState();
     }
@@ -97,7 +96,7 @@ export class GiskardChatWebviewProvider implements vscode.WebviewViewProvider {
         };
 
         panel.webview.html = await getHtmlForWebview(this._extensionUri, panel.webview);
-        this._setWebviewMessageListener(panel.webview);
+        setWebviewMessageListener(panel.webview, this._routerDeps());
 
         panel.onDidDispose(() => {
             if (this._activeAbortController) {
@@ -180,7 +179,7 @@ export class GiskardChatWebviewProvider implements vscode.WebviewViewProvider {
             stateCtx: () => this._stateCtx(),
             diffCtx: () => this._diffCtx(),
             agentCtx: () => this._agentCtx(),
-            knowledgeCtx: () => this._knowledgeCtx()
+            knowledgeCtx: () => ({ view: this._view, store: this._store })
         };
     }
 
@@ -194,11 +193,6 @@ export class GiskardChatWebviewProvider implements vscode.WebviewViewProvider {
             postMessage: (m) => this.postMessage(m),
             extensionContext: this._context
         };
-    }
-
-    /** Contexto para el adapter de conocimiento (decomposition wave 5) */
-    private _knowledgeCtx(): KnowledgeContext {
-        return { view: this._view, store: this._store };
     }
 
     /** Contexto para el adapter de diffs (decomposition wave 4) */
@@ -319,7 +313,7 @@ export class GiskardChatWebviewProvider implements vscode.WebviewViewProvider {
                     customOllamaUrl,
                     tabId
                 ),
-            resolveGiskardSysOllama: (url) => this._resolveGiskardSysOllama(url)
+            resolveGiskardSysOllama: (url) => resolveGiskardSysOllama(url)
         };
     }
 
@@ -497,32 +491,4 @@ export class GiskardChatWebviewProvider implements vscode.WebviewViewProvider {
      * Cacheada 60s para no golpear el conector en cada mensaje.
      * Delegada a streamManager.ts.
      */
-    private async _resolveGiskardSysOllama(connectorUrl: string): Promise<string | null> {
-        return await resolveGiskardSysOllama(connectorUrl);
-    }
-
-    private _setWebviewMessageListener(webview: vscode.Webview) {
-        setWebviewMessageListener(webview, this._routerDeps());
-    }
-}
-
-let _chatTabCounter = 1;
-
-export function createNewChatPanelTab(
-    context: vscode.ExtensionContext,
-    store: ConnectionStore,
-    title?: string
-) {
-    _chatTabCounter++;
-    const panelTitle = title || `GISKARD #${_chatTabCounter}`;
-    const panel = vscode.window.createWebviewPanel('giskard-chat-tab', panelTitle, vscode.ViewColumn.Beside, {
-        enableScripts: true,
-        retainContextWhenHidden: true,
-        localResourceRoots: [context.extensionUri]
-    });
-
-    panel.iconPath = vscode.Uri.joinPath(context.extensionUri, 'giskard.svg');
-
-    const provider = new GiskardChatWebviewProvider(context.extensionUri, store);
-    provider.attachPanel(panel);
 }

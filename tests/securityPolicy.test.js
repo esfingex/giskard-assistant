@@ -70,7 +70,7 @@ test('tools de efecto: Workspace Trust y secretos se validan en el host', () => 
 });
 
 test('reglas de proyecto: realpath + política antes de leer (wave 052)', () => {
-    const src = read('src/adapters/agentLoop.ts');
+    const src = read('src/adapters/agentLoopProject.ts');
     // Sin realpath, un AGENTS.md symlink a ~/.ssh viajaba al modelo remoto.
     assert.match(src, /root\.scheme !== 'file'/);
     assert.match(src, /realpath\(root\.fsPath\)/);
@@ -79,7 +79,7 @@ test('reglas de proyecto: realpath + política antes de leer (wave 052)', () => 
 });
 
 test('artefactos: bloqueo por segmento, no por substring (wave 052)', () => {
-    const src = read('src/adapters/toolHandlers.ts');
+    const src = read('src/adapters/toolWorkspace.ts');
     assert.match(src, /isBlockedWorkspacePath\(cleanPath\)/);
     assert.doesNotMatch(src, /includes\('out\/'\)/);
 });

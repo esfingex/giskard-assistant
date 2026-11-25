@@ -8,60 +8,25 @@
 
 import * as vscode from 'vscode';
 import { resolveApiKeyForTag } from './connectionStoreApiKeys';
+import { getModelOverrides, removeModelOverrides, saveModelOverrides } from './connectionStoreModels';
+import { findActiveLocal, findActiveRemote } from './connectionStoreQueries';
 
-export interface Connection {
-    id: number;
-    name: string;
-    type: 'local' | 'remote';
-    url: string;
-    tag: string;
-    secretRef: string | null;
-    isActive: boolean;
-    createdAt: string;
-}
-
-export interface McpTool {
-    id: string;
-    name: string;
-    description: string;
-    enabled: boolean;
-}
-
-export interface McpServer {
-    id: number;
-    name: string;
-    type: 'docker' | 'stdio' | 'url';
-    commandOrUrl: string;
-    isActive: boolean;
-    tools?: McpTool[];
-    createdAt: string;
-}
-
-/** Modelo que el proveedor rechazó para la cuenta/API key actual (p. ej. NIM 404). */
-export interface UnavailableModelEntry {
-    model: string;
-    reason: string;
-    /** ISO timestamp del primer bloqueo (se conserva al re-marcar). */
-    at: string;
-}
+import type { Connection, McpServer, McpTool, UnavailableModelEntry } from './connectionStoreTypes';
+export type { Connection, McpServer, McpTool, UnavailableModelEntry } from './connectionStoreTypes';
 
 import {
     CONNECTIONS_KEY as STORAGE_KEY,
     MCP_SERVERS_KEY as MCP_STORAGE_KEY,
     EXCLUSION_PATTERNS_KEY as EXCLUSION_STORAGE_KEY,
-    MODEL_OVERRIDES_KEY as MODEL_OVERRIDES_STORAGE_KEY,
     INITIALIZED_KEY,
     ACTIVE_CHAT_MODEL_KEY,
     ENABLED_CHAT_MODELS_KEY,
     UNAVAILABLE_CHAT_MODELS_KEY,
     SECRET_REF_PREFIX,
-    REMOTE_PROVIDER_TAGS,
-    LOCAL_PROVIDER_TAGS,
     DEFAULT_EXCLUSIONS
 } from './constants';
 import { GISKARD_SYS_DEFAULT_URL } from './providers';
 import type { ModelSettings } from './modelCapabilities';
-import { DEFAULT_MODEL_SETTINGS } from './modelCapabilities';
 
 // Compat: los consumidores siguen importando estos símbolos desde connectionStore
 export { DEFAULT_MODEL_SETTINGS, getModelCapabilities } from './modelCapabilities';
@@ -382,20 +347,12 @@ export class ConnectionStore {
 
     /** Get active remote connection profile */
     getActiveRemote(): Connection | null {
-        const list = this._getRawList();
-        return (
-            list.find((c) => c.isActive && (c.type === 'remote' || REMOTE_PROVIDER_TAGS.includes(c.tag))) ||
-            null
-        );
+        return findActiveRemote(this._getRawList());
     }
 
     /** Get active local connection profile (giskard-sys or ollama) */
     getActiveLocal(): Connection | null {
-        const list = this._getRawList();
-        return (
-            list.find((c) => c.isActive && (c.type === 'local' || LOCAL_PROVIDER_TAGS.includes(c.tag))) ||
-            null
-        );
+        return findActiveLocal(this._getRawList());
     }
 
     /** Get the primary active connection, or null */
@@ -518,36 +475,19 @@ export class ConnectionStore {
         await this.context.globalState.update(EXCLUSION_STORAGE_KEY, clean);
     }
 
-    // ── Model Overrides Storage ─────────────────────────────────────────────
+    // ── Model Overrides Storage (wave 061: persistencia en connectionStoreModels) ──
 
     getModelOverrides(modelName: string): ModelSettings {
-        const allMap = this.context.globalState.get<Record<string, ModelSettings>>(
-            MODEL_OVERRIDES_STORAGE_KEY,
-            {}
-        );
-        return allMap[modelName] || { ...DEFAULT_MODEL_SETTINGS };
+        return getModelOverrides(this.context, modelName);
     }
 
     async saveModelOverrides(modelName: string, settings: Partial<ModelSettings>): Promise<void> {
-        const allMap = this.context.globalState.get<Record<string, ModelSettings>>(
-            MODEL_OVERRIDES_STORAGE_KEY,
-            {}
-        );
-        const current = allMap[modelName] || { ...DEFAULT_MODEL_SETTINGS };
-        allMap[modelName] = { ...current, ...settings };
-        await this.context.globalState.update(MODEL_OVERRIDES_STORAGE_KEY, allMap);
+        return saveModelOverrides(this.context, modelName, settings);
     }
 
     /** Delete stored hyperparameter overrides for a specific model name */
     async removeModelOverrides(modelName: string): Promise<void> {
-        const allMap = this.context.globalState.get<Record<string, ModelSettings>>(
-            MODEL_OVERRIDES_STORAGE_KEY,
-            {}
-        );
-        if (allMap[modelName]) {
-            delete allMap[modelName];
-            await this.context.globalState.update(MODEL_OVERRIDES_STORAGE_KEY, allMap);
-        }
+        return removeModelOverrides(this.context, modelName);
     }
 
     dispose(): void {

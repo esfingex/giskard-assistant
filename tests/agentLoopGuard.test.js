@@ -21,7 +21,7 @@ vm.createContext(sandbox);
 
 // Orden real de carga (htmlShell): chatUtils -> chatState -> chatMessages
 // (chatTools.js solo aporta parseToolCalls para el fixture del test 3)
-for (const file of ['chatUtils.js', 'chatState.js', 'chatMessages.js', 'chatTools.js']) {
+for (const file of ['chatUtils.js', 'chatState.js', 'chatToolFollowUp.js', 'chatMessages.js', 'chatTools.js']) {
     vm.runInContext(fs.readFileSync(path.join(root, 'media', file), 'utf8'), sandbox);
 }
 

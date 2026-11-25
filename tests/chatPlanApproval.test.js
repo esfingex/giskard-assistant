@@ -90,7 +90,7 @@ const sandbox = {
     setTimeout
 };
 vm.createContext(sandbox);
-for (const file of ['chatUtils.js', 'chatMessages.js', 'chatState.js', 'chatView.js']) {
+for (const file of ['chatUtils.js', 'chatState.js', 'chatToolFollowUp.js', 'chatMessages.js', 'chatView.js']) {
     vm.runInContext(fs.readFileSync(path.join(root, 'media', file), 'utf8'), sandbox);
 }
 

@@ -33,7 +33,9 @@ function readAll(dir, filter, acc = []) {
     return acc;
 }
 
-const contractSrc = fs.readFileSync(path.join(root, 'src/core/webviewContract.ts'), 'utf8');
+const contractSrc =
+    fs.readFileSync(path.join(root, 'src/core/webviewContract.ts'), 'utf8') +
+    fs.readFileSync(path.join(root, 'src/core/webviewContractToHost.ts'), 'utf8');
 const contractTypes = new Set(
     [...contractSrc.matchAll(/type:\s*'([a-zA-Z]+)'/g)].map(m => m[1])
 );
