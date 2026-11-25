@@ -8,13 +8,13 @@ const vm = require('node:vm');
 
 const sandbox = {
     acquireVsCodeApi: () => ({ postMessage: () => {} }),
-    console,
+    console
 };
 vm.createContext(sandbox);
 
 // wave E: el código se dividió en chatUtils + chatTools + chatMarkdown
 // (mismo scope global compartido; se cargan en orden como en htmlShell).
-for (const file of ['chatUtils.js', 'chatTools.js', 'chatMarkdown.js']) {
+for (const file of ['chatUtils.js', 'chatToolParser.js', 'chatTools.js', 'chatMarkdown.js']) {
     const part = fs.readFileSync(path.join(__dirname, '..', 'media', file), 'utf8');
     vm.runInContext(part, sandbox);
 }
@@ -29,7 +29,8 @@ const escapeHtml = sandbox.escapeHtml;
 // ─── parseToolCalls ───────────────────────────────────────────────────────────
 
 test('parseToolCalls: ambos formatos se parsean', () => {
-    const text = 'Normal [TOOL_CALL] {"action":"read_file","path":"a.ts"} [/END_TOOL] ' +
+    const text =
+        'Normal [TOOL_CALL] {"action":"read_file","path":"a.ts"} [/END_TOOL] ' +
         'y luego <tool_call>{"action":"list_dir","path":"src"}</tool_call>.';
     const { cleanText, toolCalls } = parseToolCalls(text);
     assert.equal(toolCalls.length, 2);
@@ -47,7 +48,8 @@ test('parseToolCalls: delimitadores mezclados NO matchean', () => {
 });
 
 test('parseToolCalls: JSON invalido se descarta sin romper', () => {
-    const text = '<tool_call>no es json</tool_call> y [TOOL_CALL] {"action":"glob","pattern":"**/*.ts"} [/END_TOOL]';
+    const text =
+        '<tool_call>no es json</tool_call> y [TOOL_CALL] {"action":"glob","pattern":"**/*.ts"} [/END_TOOL]';
     const { toolCalls } = parseToolCalls(text);
     assert.equal(toolCalls.length, 1);
     assert.equal(toolCalls[0].action, 'glob');
@@ -71,6 +73,29 @@ test('wave 057: parseToolCalls conserva start_line/end_line (snake y camel)', ()
     ).toolCalls[0];
     assert.equal(b.startLine, 3);
     assert.equal(b.endLine, 9);
+});
+
+test('wave 068: tool_call SIN cierre se parsea si el JSON está completo', () => {
+    const content = 'print({"x": 1})\nif __name__ == "__main__":\n    main()\n';
+    const raw =
+        '<tool_call>' + JSON.stringify({ tool: 'write_file', args: { path: 'pdf_to_text.py', content } });
+    const { cleanText, toolCalls } = parseToolCalls(raw);
+    assert.equal(toolCalls.length, 1);
+    assert.equal(toolCalls[0].action, 'write_file');
+    assert.equal(toolCalls[0].path, 'pdf_to_text.py');
+    assert.ok(toolCalls[0].content.includes('if __name__ == "__main__"'));
+    assert.ok(!cleanText.includes('<tool_call>'), 'el tag no debe quedar visible');
+});
+
+test('wave 068: sobre JSON truncado por una llave se repara', () => {
+    const content = 'print("hola")\n';
+    const json = JSON.stringify({ tool: 'write_file', args: { path: 'x.py', content } });
+    const raw = '<tool_call>' + json.slice(0, -1); // falta una } de cierre
+    const { toolCalls } = parseToolCalls(raw);
+    assert.equal(toolCalls.length, 1);
+    assert.equal(toolCalls[0].action, 'write_file');
+    assert.equal(toolCalls[0].path, 'x.py');
+    assert.equal(toolCalls[0].content, content);
 });
 
 test('parseToolCalls: JSON suelto se parsea y se oculta del texto visible', () => {
@@ -210,8 +235,5 @@ test('escapeHtml: escapa entidades', () => {
 test('escapeHtml: escapa comillas para atributos HTML (wave 044)', () => {
     assert.equal(escapeHtml('a"b'), 'a&quot;b');
     assert.equal(escapeHtml("a'b"), 'a&#39;b');
-    assert.equal(
-        escapeHtml('" onmouseover="alert(1)'),
-        '&quot; onmouseover=&quot;alert(1)'
-    );
+    assert.equal(escapeHtml('" onmouseover="alert(1)'), '&quot; onmouseover=&quot;alert(1)');
 });

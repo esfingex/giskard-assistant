@@ -54,7 +54,7 @@ function sandboxFor() {
         }
     };
     vm.createContext(sandbox);
-    for (const file of ['chatUtils.js', 'chatTools.js']) {
+    for (const file of ['chatUtils.js', 'chatToolParser.js', 'chatTools.js']) {
         vm.runInContext(fs.readFileSync(path.join(root, 'media', file), 'utf8'), sandbox);
     }
     return { sandbox, posted, feedback, records };
@@ -71,9 +71,7 @@ const CALL = [
 
 test('alias: action edit normaliza a edit_file y cae en la tarjeta', () => {
     const { sandbox, records } = sandboxFor();
-    sandbox.dispatchToolCalls([
-        { action: 'edit', path: 'src/a.ts', old_text: 'a', new_text: 'b' }
-    ]);
+    sandbox.dispatchToolCalls([{ action: 'edit', path: 'src/a.ts', old_text: 'a', new_text: 'b' }]);
     const card = records[records.length - 1];
     assert.match(String(card.className), /giskard-card/);
     assert.match(String(card.innerHTML), /Editar archivo/);
@@ -93,11 +91,7 @@ test('aprobar: el postMessage llega con oldText/newText al host', () => {
     assert.equal(msg.path, 'src/extension.ts');
     assert.equal(msg.oldText, "console.log('v4.2.0');");
     assert.equal(msg.newText, "console.log('v4.8.0');");
-    assert.deepEqual(
-        feedback.length,
-        0,
-        'aprobado = sin feedback de error'
-    );
+    assert.deepEqual(feedback.length, 0, 'aprobado = sin feedback de error');
 });
 
 test('descartar: nada sale al host y el modelo recibe el rechazo', () => {

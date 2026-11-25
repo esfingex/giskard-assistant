@@ -62,7 +62,7 @@ function sandboxFor() {
     // queueToolFeedback vive en chatToolResults.js (cargado después en el
     // real); acá va el fake para ver qué llega al modelo.
     sandbox.queueToolFeedback = (label, content) => feedback.push({ label, content });
-    for (const file of ['chatUtils.js', 'chatTools.js']) {
+    for (const file of ['chatUtils.js', 'chatToolParser.js', 'chatTools.js']) {
         vm.runInContext(fs.readFileSync(path.join(root, 'media', file), 'utf8'), sandbox);
     }
     return { sandbox, records: sandbox.records };

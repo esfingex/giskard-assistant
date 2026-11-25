@@ -35,7 +35,7 @@ const sandbox = {
     }
 };
 vm.createContext(sandbox);
-for (const file of ['chatUtils.js', 'chatTools.js']) {
+for (const file of ['chatUtils.js', 'chatToolParser.js', 'chatTools.js']) {
     vm.runInContext(fs.readFileSync(path.join(root, 'media', file), 'utf8'), sandbox);
 }
 
@@ -67,8 +67,7 @@ test('dispatchToolCalls: list_dir no lanza y envía toolListDir al host', () => 
 // se despachaba dos veces, la primera sin `action` y caía en el default.
 
 test('parseToolCalls: forma tool/args dentro de tag se normaliza una sola vez', () => {
-    const text =
-        'Revisando [TOOL_CALL] {"tool":"list_dir","args":{"path":"src"}} [/END_TOOL] ahora.';
+    const text = 'Revisando [TOOL_CALL] {"tool":"list_dir","args":{"path":"src"}} [/END_TOOL] ahora.';
     const { cleanText, toolCalls } = sandbox.parseToolCalls(text);
     assert.equal(toolCalls.length, 1, 'no debe duplicarse el mismo tool call');
     assert.equal(toolCalls[0].action, 'list_dir');

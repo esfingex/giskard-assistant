@@ -11,6 +11,9 @@ export function getHtmlForWebview(extensionUri: vscode.Uri, webview: vscode.Webv
     const markedUri = webview.asWebviewUri(vscode.Uri.joinPath(extensionUri, 'media', 'marked.min.js'));
     const highlightUri = webview.asWebviewUri(vscode.Uri.joinPath(extensionUri, 'media', 'highlight.min.js'));
     const chatUtilsUri = webview.asWebviewUri(vscode.Uri.joinPath(extensionUri, 'media', 'chatUtils.js'));
+    const chatToolParserUri = webview.asWebviewUri(
+        vscode.Uri.joinPath(extensionUri, 'media', 'chatToolParser.js')
+    );
     const chatToolsUri = webview.asWebviewUri(vscode.Uri.joinPath(extensionUri, 'media', 'chatTools.js'));
     const chatMarkdownUri = webview.asWebviewUri(
         vscode.Uri.joinPath(extensionUri, 'media', 'chatMarkdown.js')
@@ -469,6 +472,7 @@ export function getHtmlForWebview(extensionUri: vscode.Uri, webview: vscode.Webv
     <script src="${markedUri}"></script>
     <script src="${highlightUri}"></script>
     <script src="${chatUtilsUri}"></script>
+    <script src="${chatToolParserUri}"></script>
     <script src="${chatToolsUri}"></script>
     <script src="${chatMarkdownUri}"></script>
     <script src="${chatStateUri}"></script>

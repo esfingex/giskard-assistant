@@ -36,7 +36,13 @@ function makeElement(tag) {
             return [];
         },
         addEventListener() {},
-        classList: { add() {}, remove() {}, contains() { return false; } }
+        classList: {
+            add() {},
+            remove() {},
+            contains() {
+                return false;
+            }
+        }
     };
 }
 
@@ -70,7 +76,18 @@ function sandboxFor() {
         sentPrompts.push({ auto: isAuto, text: String(promptInput.value || '') });
     };
     sandbox.setGenerationState = function () {};
-    for (const file of ['chatUtils.js', 'chatTools.js', 'chatMarkdown.js', 'chatState.js', 'chatToolFollowUp.js', 'chatModelPicker.js', 'chatTabs.js', 'chatMessages.js', 'chatStreamHandlers.js']) {
+    for (const file of [
+        'chatUtils.js',
+        'chatToolParser.js',
+        'chatTools.js',
+        'chatMarkdown.js',
+        'chatState.js',
+        'chatToolFollowUp.js',
+        'chatModelPicker.js',
+        'chatTabs.js',
+        'chatMessages.js',
+        'chatStreamHandlers.js'
+    ]) {
         vm.runInContext(fs.readFileSync(path.join(root, 'media', file), 'utf8'), sandbox);
     }
     // _lastUserPrompt se declara con let en chatState.js: asignar DESPUÉS de

@@ -26,6 +26,7 @@ for (const file of [
     'chatState.js',
     'chatToolFollowUp.js',
     'chatMessages.js',
+    'chatToolParser.js',
     'chatTools.js'
 ]) {
     vm.runInContext(fs.readFileSync(path.join(root, 'media', file), 'utf8'), sandbox);
