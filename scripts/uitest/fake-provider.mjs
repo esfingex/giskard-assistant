@@ -46,6 +46,26 @@ export function defaultScenario(messages) {
     return '[TOOL_CALL]' + JSON.stringify({ tool: 'list_dir', args: { path: '.' } }) + '[/END_TOOL]';
 }
 
+/** Escenario venv: DOS tool calls en un mismo mensaje (venv + pip). */
+export function venvBatchScenario(messages) {
+    const text = (messages || []).map((m) => String((m && m.content) || '')).join('\n');
+    if (/exec OK: \.venv\/bin\/pip|requirement already satisfied|Successfully installed/i.test(text)) {
+        return 'Listo: entorno .venv creado y pdfplumber instalado.';
+    }
+    const venv =
+        '[TOOL_CALL]' +
+        JSON.stringify({ tool: 'exec', args: { command: 'python3', args: ['-m', 'venv', '.venv'] } }) +
+        '[/END_TOOL]';
+    const pip =
+        '[TOOL_CALL]' +
+        JSON.stringify({
+            tool: 'exec',
+            args: { command: '.venv/bin/pip', args: ['install', 'pdfplumber'] }
+        }) +
+        '[/END_TOOL]';
+    return venv + pip;
+}
+
 /** Escenario MCP: llama a la tool `echo` del servidor falso. */
 export function mcpEchoScenario(messages) {
     const text = (messages || []).map((m) => String((m && m.content) || '')).join('\n');
@@ -219,7 +239,9 @@ if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
                 ? repeatExecScenario
                 : args.includes('--mcp-echo') || flag('scenario', '') === 'mcp-echo'
                   ? mcpEchoScenario
-                  : undefined,
+                  : args.includes('--venv-batch') || flag('scenario', '') === 'venv-batch'
+                    ? venvBatchScenario
+                    : undefined,
         log: (e) => console.error('[fake-provider]', JSON.stringify(e))
     });
     console.log(`fake provider ${record ? 'RECORD' : 'REPLAY'} en http://127.0.0.1:${port}/v1`);

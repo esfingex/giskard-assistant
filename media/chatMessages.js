@@ -42,6 +42,11 @@ function flushToolBatch() {
         _readFilesBatch = [];
         return;
     }
+    // Wave 089: mientras queden tools del batch sin ejecutar, no se re-prompt.
+    // Antes el resultado del `venv` disparaba un follow-up con el `pip` todavía
+    // esperando aprobación, y el modelo repetía el batch entero.
+    if (typeof _toolSeqBusy !== 'undefined' && _toolSeqBusy) return;
+    if (typeof _toolCallQueue !== 'undefined' && _toolCallQueue && _toolCallQueue.length > 0) return;
     // Wave 069: no abrir un stream nuevo mientras la pestaña activa ya está
     // generando. Los resultados quedan en cola y streamComplete los reintenta.
     if (typeof _subTabs !== 'undefined' && Array.isArray(_subTabs)) {

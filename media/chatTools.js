@@ -124,7 +124,62 @@ function appendActivityPill(html, icon) {
 }
 
 function dispatchToolCalls(toolCalls) {
-    for (const rawCall of toolCalls) {
+    if (!Array.isArray(toolCalls) || toolCalls.length === 0) return;
+    // Recuperación: si quedó "ocupada" sin fusible (p. ej. un harness sin
+    // timers), un batch nuevo no debe quedarse esperando para siempre.
+    if (_toolSeqBusy && !_toolSeqTimer) _toolSeqBusy = false;
+    _toolSeqFuseRetries = 0;
+    _toolCallQueue = (_toolCallQueue || []).concat(toolCalls);
+    runNextQueuedTool();
+}
+
+/** Ejecuta la próxima tool de la cola y espera su resultado. */
+function runNextQueuedTool() {
+    if (_toolSeqBusy) return;
+    const next = (_toolCallQueue || []).shift();
+    if (!next) return;
+    _toolSeqBusy = true;
+    executeToolCall(next);
+    scheduleQueueFuse();
+}
+
+/**
+ * Fusible de la cola: si un resultado nunca llega, avanza la próxima tool.
+ * NO avanza mientras hay una tarjeta de aprobación esperando decisión —
+ * antes eso disparaba el `pip` antes de que existiera el venv.
+ */
+function scheduleQueueFuse() {
+    if (typeof setTimeout !== 'function') return; // harness sin timers
+    if (_toolSeqTimer && typeof clearTimeout === 'function') clearTimeout(_toolSeqTimer);
+    _toolSeqTimer = setTimeout(function () {
+        if (typeof _pendingApproval !== 'undefined' && _pendingApproval) {
+            // Sigue esperando la tarjeta. Tope de reprogramaciones para no
+            // recursar sin fin en harnesses con timers inmediatos.
+            _toolSeqFuseRetries = (_toolSeqFuseRetries || 0) + 1;
+            if (_toolSeqFuseRetries > 480) return;
+            scheduleQueueFuse();
+            return;
+        }
+        _toolSeqFuseRetries = 0;
+        _toolSeqBusy = false;
+        runNextQueuedTool();
+    }, 45000);
+}
+
+/** Cualquier resultado de tool libera la cola (lo llama chatToolResults). */
+function resumeToolQueue() {
+    if (typeof _toolSeqBusy === 'undefined' || !_toolSeqBusy) return;
+    _toolSeqBusy = false;
+    if (_toolSeqTimer && typeof clearTimeout === 'function') clearTimeout(_toolSeqTimer);
+    runNextQueuedTool();
+}
+
+function executeToolCall(rawCall) {
+    if (!rawCall) {
+        resumeToolQueue();
+        return;
+    }
+    {
         const call = normalizeToolCall(rawCall);
         const action = canonicalToolAction(call.action);
         const args = call.args || call;
@@ -159,6 +214,7 @@ function dispatchToolCalls(toolCalls) {
                     '⛔'
                 );
                 if (typeof _readFilesBatch !== 'undefined') _readFilesBatch = [];
+                resumeToolQueue();
                 return;
             }
             const turnResults = typeof _turnToolResults === 'undefined' ? [] : _turnToolResults;
@@ -177,7 +233,10 @@ function dispatchToolCalls(toolCalls) {
                     '</b> ya se ejecutó con los mismos argumentos: no se repite. Se le pide al modelo que avance.',
                 '🔁'
             );
-            if (typeof queueToolFeedback !== 'function') return;
+            if (typeof queueToolFeedback !== 'function') {
+                resumeToolQueue();
+                return;
+            }
             queueToolFeedback(
                 'repetida:' + action,
                 'La tool ' +
@@ -380,64 +439,8 @@ function dispatchToolCalls(toolCalls) {
                 break;
             }
             default: {
-                // Wave 088: si la acción es una tool MCP habilitada, se invoca
-                // de verdad (con tarjeta). Antes se respondía "no soportada".
-                var mcpTool = (typeof _mcpServersCache !== 'undefined' ? _mcpServersCache : [])
-                    .filter(function (s) {
-                        return !s || s.isActive !== false;
-                    })
-                    .reduce(function (acc, s) {
-                        (s.tools || []).forEach(function (t) {
-                            if (t && t.enabled) {
-                                acc.push({ server: s.name, name: t.name, desc: t.description });
-                            }
-                        });
-                        return acc;
-                    }, [])
-                    .filter(function (t) {
-                        return String(t.name) === String(action);
-                    })[0];
-                if (mcpTool) {
-                    var mcpArgs =
-                        (call && call.argsObject) ||
-                        (rawCall &&
-                        rawCall.args &&
-                        typeof rawCall.args === 'object' &&
-                        !Array.isArray(rawCall.args)
-                            ? rawCall.args
-                            : {});
-                    var runMcp = function () {
-                        appendSystemMessage(
-                            '🧩 Ejecutando tool MCP <code>' + escapeHtml(action) + '</code>…',
-                            '🧩'
-                        );
-                        vscode.postMessage({
-                            type: 'toolMcpCall',
-                            tool: action,
-                            args: mcpArgs,
-                            id: Date.now()
-                        });
-                    };
-                    if (_toolPermissionMode === 'auto') {
-                        runMcp();
-                        break;
-                    }
-                    showToolApprovalCard(
-                        'Ejecutar tool MCP: <code>' + escapeHtml(action) + '</code>',
-                        'Servidor: <code>' +
-                            escapeHtml(mcpTool.server) +
-                            '</code><br>' +
-                            escapeHtml(mcpTool.desc || ''),
-                        runMcp,
-                        function () {
-                            if (typeof queueToolFeedback === 'function') {
-                                queueToolFeedback(
-                                    'mcp ' + action,
-                                    'ERROR: el usuario descartó la tool MCP ' + action
-                                );
-                            }
-                        }
-                    );
+                // Wave 088: si es una tool MCP habilitada, la maneja chatMcpTool.
+                if (typeof tryMcpToolCall === 'function' && tryMcpToolCall(action, call, rawCall)) {
                     break;
                 }
                 // Wave 080: el modelo llamaba tools de MCP (mcp_localhost_exec)

@@ -182,3 +182,64 @@ test('wave 087: al segundo bloqueo se corta el turno (no realimenta el bucle)', 
     assert.equal(nudges.length, 1, 'el segundo bloqueo NO realimenta');
     assert.equal(posted.filter((m) => m.type === 'toolExec').length, 2);
 });
+
+test('wave 089: dos tools en un batch se ejecutan en orden (no en paralelo)', () => {
+    const el = () => ({
+        style: {},
+        classList: { add() {}, remove() {} },
+        appendChild() {},
+        querySelector: () => null,
+        removeAttribute() {},
+        setAttribute() {},
+        children: []
+    });
+    const messages = el();
+    const posted = [];
+    const sb = {
+        console,
+        acquireVsCodeApi: () => ({ postMessage: (m) => posted.push(m) }),
+        document: {
+            getElementById: (id) => (id === 'messages' ? messages : null),
+            createElement: el,
+            addEventListener() {},
+            body: { contains: () => true }
+        },
+        window: { addEventListener() {} },
+        // timers inertes: el fusible de 60s no debe liberar la cola
+        setTimeout: () => 0,
+        clearTimeout() {},
+        _toolPermissionMode: 'auto',
+        _toolApprovalTimeout: 0,
+        _pendingApproval: false,
+        _readFileTimer: null,
+        _turnToolResults: [],
+        _readFilesBatch: [],
+        _lastUserPrompt: 'prepara el entorno',
+        queueToolFeedback: () => {},
+        flushToolBatch: () => {}
+    };
+    vm.createContext(sb);
+    for (const f of ['chatUtils.js', 'chatToolParser.js', 'chatTools.js']) {
+        vm.runInContext(fs.readFileSync(path.join(root, 'media', f), 'utf8'), sb);
+        if (f === 'chatTools.js') {
+            vm.runInContext(
+                `function resumeToolQueue(){ if (typeof _toolSeqBusy!=='undefined'){ _toolSeqBusy=false; runNextQueuedTool(); } }`,
+                sb
+            );
+        }
+    }
+    vm.runInContext(
+        `dispatchToolCalls([
+            {action:'exec', command:'python3 -m venv .venv', args:[]},
+            {action:'exec', command:'.venv/bin/pip install pdfplumber', args:[]}
+        ])`,
+        sb
+    );
+    assert.equal(posted.filter((m) => m.type === 'toolExec').length, 1, 'sólo el primero arranca');
+    assert.match(String(posted[0].command), /python3/);
+    // simula el resultado del primero
+    vm.runInContext('resumeToolQueue()', sb);
+    const execs = posted.filter((m) => m.type === 'toolExec');
+    assert.equal(execs.length, 2, 'el segundo arranca recién con el resultado del primero');
+    assert.match(String(execs[1].command), /\.venv\/bin\/pip/);
+});

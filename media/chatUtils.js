@@ -55,6 +55,11 @@ let _toolBatchDeferred = false;
 let _turnToolCalls = [];
 // Wave 088: servidores MCP activos (para rutear tool calls que no son nuestras).
 let _mcpServersCache = [];
+// Wave 089: las tools de un mismo batch se ejecutan EN ORDEN. Antes se
+// disparaban en paralelo y `pip` corría antes de que existiera el venv.
+let _toolCallQueue = [];
+let _toolSeqBusy = false;
+let _toolSeqTimer = null;
 
 /** Clave estable de una tool call: acción + argumentos relevantes. */
 /**
