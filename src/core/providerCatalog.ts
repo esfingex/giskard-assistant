@@ -160,7 +160,12 @@ export function findCatalogEntry(tag: string): ProviderCatalogEntry | undefined 
 }
 
 /** Versión serializable para inyectar en el webview (htmlShell → connectionsView) */
-export function serializeProviderCatalog(): Array<{ tag: string; name: string; url: string; type: ProviderConnType }> {
+export function serializeProviderCatalog(): Array<{
+    tag: string;
+    name: string;
+    url: string;
+    type: ProviderConnType;
+}> {
     return [...PROVIDER_CATALOG, CUSTOM_PROVIDER_ENTRY].map((e) => ({
         tag: e.tag,
         name: e.name,

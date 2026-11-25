@@ -41,7 +41,7 @@
     "size": "node scripts/check-file-size.mjs",
     "eval": "node evals/run.mjs",
     "eval:stub": "node evals/run.mjs --stub",
-    "verify": "npm run compile && npm run lint && npm run size && npm run eval:stub && npm test",
+    "verify": "npm run compile && npm run format:check && npm run lint && npm run size && npm run eval:stub && npm test",
     "package": "npm run compile && npx --yes @vscode/vsce package --no-dependencies",
     "lint": "eslint src/",
     "lint:fix": "eslint src/ --fix",

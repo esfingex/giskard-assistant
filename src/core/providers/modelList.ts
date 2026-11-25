@@ -30,15 +30,10 @@ export async function fetchModelsFromEndpoint(
         if (!res || !res.ok) return [];
 
         const data = (await res.json().catch(() => null)) as
-            | (ProviderModelsResponse & { models?: Array<{ name?: string; id?: string }> })
-            | null;
+            (ProviderModelsResponse & { models?: Array<{ name?: string; id?: string }> }) | null;
         if (!data) return [];
 
-        const list = Array.isArray(data.data)
-            ? data.data
-            : Array.isArray(data.models)
-              ? data.models
-              : [];
+        const list = Array.isArray(data.data) ? data.data : Array.isArray(data.models) ? data.models : [];
         const seen = new Set<string>();
         const models: string[] = [];
         for (const item of list) {

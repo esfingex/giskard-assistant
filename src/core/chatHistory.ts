@@ -23,9 +23,10 @@ export function buildTabHistoryKey(
         String(providerTag || '')
             .trim()
             .toLowerCase() || 'unknown';
-    const mdl = String(model || '')
-        .trim()
-        .toLowerCase() || 'unknown';
+    const mdl =
+        String(model || '')
+            .trim()
+            .toLowerCase() || 'unknown';
     return `${tab}::${mdl}::${provider}`;
 }
 
@@ -34,10 +35,7 @@ export function buildTabHistoryKey(
  * `historyKey` (wave 038) manda; sin él se conserva la continuidad por
  * pestaña. Evita que un camino use la clave aislada y otro `tabId` pelado.
  */
-export function resolveHistoryKey(
-    historyKey: string | undefined,
-    tabId: string | undefined
-): string {
+export function resolveHistoryKey(historyKey: string | undefined, tabId: string | undefined): string {
     const explicit = (historyKey && String(historyKey).trim()) || '';
     if (explicit) return explicit;
     return (tabId && String(tabId).trim()) || '_main';

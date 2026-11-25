@@ -140,7 +140,13 @@ function handleStreamControlMessage(message) {
                 }
                 if (botDiv) {
                     botDiv.removeAttribute('data-streaming');
-                    updateBotMessageDisplay(botDiv, displayText, message.model || targetTab.model, false, false);
+                    updateBotMessageDisplay(
+                        botDiv,
+                        displayText,
+                        message.model || targetTab.model,
+                        false,
+                        false
+                    );
                     addMessageCopyButton(botDiv, stripThinking(displayText) || answerOnly);
                     targetTab.messagesHtml = tempContainer.innerHTML;
                 }
@@ -284,7 +290,13 @@ function handleStreamControlMessage(message) {
                 }
                 if (botDiv) {
                     botDiv.removeAttribute('data-streaming');
-                    updateBotMessageDisplay(botDiv, formattedErr, message.model || targetTab.model, false, false);
+                    updateBotMessageDisplay(
+                        botDiv,
+                        formattedErr,
+                        message.model || targetTab.model,
+                        false,
+                        false
+                    );
                     targetTab.messagesHtml = tempContainer.innerHTML;
                 }
             }

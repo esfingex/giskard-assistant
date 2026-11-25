@@ -28,7 +28,12 @@ export function applyTextReplacement(
     replaceAll = false
 ): TextReplacementResult {
     if (!oldText || !oldText.length) {
-        return { newContent: content, occurrences: 0, ok: false, error: 'old_text vacío — prove el bloque exacto a reemplazar' };
+        return {
+            newContent: content,
+            occurrences: 0,
+            ok: false,
+            error: 'old_text vacío — prove el bloque exacto a reemplazar'
+        };
     }
     if (oldText === newText) {
         return {

@@ -26,7 +26,10 @@ function nowStamp(): string {
 
 export function appendAppLog(line: string): void {
     if (!sink) return;
-    const clean = String(line || '').replace(/\s+/g, ' ').trim().slice(0, 300);
+    const clean = String(line || '')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, 300);
     if (!clean) return;
     sink(`[${nowStamp()}] ${clean}`);
 }

@@ -58,8 +58,7 @@ export class GiskardInlineCompletionProvider implements vscode.InlineCompletionI
 
             const baseUrl = activeConn.url.replace(/\/$/, '');
             const isOllama = activeConn.tag === 'ollama' || /:11434(?:\/|$)/.test(baseUrl);
-            const isGiskardSys =
-                activeConn.tag === 'giskard-sys' || /:3500(?:\/|$)/.test(baseUrl);
+            const isGiskardSys = activeConn.tag === 'giskard-sys' || /:3500(?:\/|$)/.test(baseUrl);
             const allowRemote = config.get<boolean>('inlineCompletionAllowRemote', false);
             // Remoto = opt-in explícito; en workspace no confiable, solo local.
             if (!isOllama && !isGiskardSys && !allowRemote) return null;
@@ -78,12 +77,7 @@ export class GiskardInlineCompletionProvider implements vscode.InlineCompletionI
             if (text && text.trim()) {
                 const cleanText = text.replace(/^```[a-z]*\n?/i, '').replace(/\n?```$/i, '');
                 if (cleanText.trim()) {
-                    return [
-                        new vscode.InlineCompletionItem(
-                            cleanText,
-                            new vscode.Range(position, position)
-                        )
-                    ];
+                    return [new vscode.InlineCompletionItem(cleanText, new vscode.Range(position, position))];
                 }
             }
         } catch {

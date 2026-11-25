@@ -362,14 +362,7 @@ export async function handlePrompt(
         try {
             // Una sola implementación de stream giskard-sys (streamManager):
             // antes este archivo duplicaba el parser SSE y el manejo de headers.
-            await streamFromGiskardSys(
-                streamCtx,
-                connectorUrl,
-                fullPrompt,
-                targetModel,
-                tabId,
-                prompt
-            );
+            await streamFromGiskardSys(streamCtx, connectorUrl, fullPrompt, targetModel, tabId, prompt);
             const answerText = lastBotResponse.text;
             host.agentState.lastBotResponse = answerText;
             clearAgentActivity();

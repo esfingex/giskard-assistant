@@ -84,11 +84,7 @@ export function addRun(
     return run;
 }
 
-export function updateRun(
-    state: AgentRunState,
-    id: string,
-    patch: Partial<AgentRun>
-): AgentRun | null {
+export function updateRun(state: AgentRunState, id: string, patch: Partial<AgentRun>): AgentRun | null {
     const runs = state.get();
     const idx = runs.findIndex((r) => r.id === id);
     if (idx === -1) return null;

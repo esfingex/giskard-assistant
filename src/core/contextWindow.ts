@@ -39,11 +39,7 @@ export function messagesTokenCost(messages: ChatMessage[]): number {
  * Se usa para conservar la cabecera del sistema y la pregunta del usuario a la
  * vez que se elimina el contexto intermedio que ya no cabe.
  */
-export function sliceTextByTokens(
-    text: string,
-    maxTokens: number,
-    from: 'start' | 'end' = 'start'
-): string {
+export function sliceTextByTokens(text: string, maxTokens: number, from: 'start' | 'end' = 'start'): string {
     if (!text || maxTokens <= 0) return '';
     if (estimateTokens(text) <= maxTokens) return text;
 

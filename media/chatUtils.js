@@ -50,7 +50,6 @@ let _lastUserPrompt = ''; // saved to allow re-injection after file reads
 let _toolCallDepth = 0; // anti-loop: limit re-injection to 1 level
 let _pendingApproval = false;
 
-
 function applyTheme(theme) {
     const root = document.documentElement;
     if (theme === 'cyan_accent') {
@@ -66,7 +65,6 @@ function applyTheme(theme) {
         localStorage.setItem('giskard_theme', theme);
     } catch {}
 }
-
 
 /** Real source/editor file extensions — avoids mistaking versions (v1.0.0) or package names for paths */
 const SOURCE_FILE_EXT_RE =
@@ -211,11 +209,7 @@ function attachCodeBlockActions(container) {
 
         const langLabel = document.createElement('span');
         langLabel.className = isShellCommand ? 'code-lang code-lang-shell' : 'code-lang';
-        langLabel.textContent = detectedPath
-            ? `▶ ${detectedPath}`
-            : isShellCommand
-              ? '▶ Shell'
-              : '▶ Código';
+        langLabel.textContent = detectedPath ? `▶ ${detectedPath}` : isShellCommand ? '▶ Shell' : '▶ Código';
 
         const btnGroup = document.createElement('div');
         btnGroup.className = 'code-toolbar-actions';

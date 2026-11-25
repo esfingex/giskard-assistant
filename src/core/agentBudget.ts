@@ -40,10 +40,7 @@ export function calculateLoopBudget(
     defaultNumPredict: number
 ): LoopBudget {
     const numCtx = Math.min(overrides?.numCtx || getModelMaxContextWindow(model), LOOP_NUM_CTX_CAP);
-    const predictBudget = Math.min(
-        overrides?.numPredict || defaultNumPredict,
-        Math.max(512, numCtx - 2048)
-    );
+    const predictBudget = Math.min(overrides?.numPredict || defaultNumPredict, Math.max(512, numCtx - 2048));
     const margin = Math.min(2000, Math.max(256, Math.floor(numCtx * 0.05)));
     return {
         numCtx,

@@ -176,20 +176,13 @@ export class ConnectionStore {
         const raw = this.context.globalState.get<string[]>(ENABLED_CHAT_MODELS_KEY) || [];
         const blocked = new Set(this.getUnavailableModels().map((e) => e.model));
         return raw.filter(
-            (m) =>
-                typeof m === 'string' &&
-                m.trim().length > 0 &&
-                m !== '[object Object]' &&
-                !blocked.has(m)
+            (m) => typeof m === 'string' && m.trim().length > 0 && m !== '[object Object]' && !blocked.has(m)
         );
     }
 
     /** Modelos que el proveedor rechazó para la cuenta actual (persistente). */
     getUnavailableModels(): UnavailableModelEntry[] {
-        const raw = this.context.globalState.get<UnavailableModelEntry[]>(
-            UNAVAILABLE_CHAT_MODELS_KEY,
-            []
-        );
+        const raw = this.context.globalState.get<UnavailableModelEntry[]>(UNAVAILABLE_CHAT_MODELS_KEY, []);
         if (!Array.isArray(raw)) return [];
         return raw.filter((e) => e && typeof e.model === 'string' && e.model.trim().length > 0);
     }
@@ -391,11 +384,8 @@ export class ConnectionStore {
     getActiveRemote(): Connection | null {
         const list = this._getRawList();
         return (
-            list.find(
-                (c) =>
-                    c.isActive &&
-                    (c.type === 'remote' || REMOTE_PROVIDER_TAGS.includes(c.tag))
-            ) || null
+            list.find((c) => c.isActive && (c.type === 'remote' || REMOTE_PROVIDER_TAGS.includes(c.tag))) ||
+            null
         );
     }
 
@@ -403,9 +393,8 @@ export class ConnectionStore {
     getActiveLocal(): Connection | null {
         const list = this._getRawList();
         return (
-            list.find(
-                (c) => c.isActive && (c.type === 'local' || LOCAL_PROVIDER_TAGS.includes(c.tag))
-            ) || null
+            list.find((c) => c.isActive && (c.type === 'local' || LOCAL_PROVIDER_TAGS.includes(c.tag))) ||
+            null
         );
     }
 
@@ -427,9 +416,7 @@ export class ConnectionStore {
     }
 
     /** API key fail-closed: tag exacto; solo sin tag cae a la conexión activa. */
-    async getAnyRemoteApiKey(
-        providerTag?: string
-    ): Promise<{ apiKey: string; url?: string } | null> {
+    async getAnyRemoteApiKey(providerTag?: string): Promise<{ apiKey: string; url?: string } | null> {
         return await resolveApiKeyForTag(
             this._getRawList(),
             this.getActive(),

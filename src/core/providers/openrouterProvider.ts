@@ -85,9 +85,7 @@ export async function fetchOpenRouterModels(
  * Subconjunto de modelos gratuitos del catálogo activo (ids con sufijo `:free`).
  * Útil para probar sin gastar crédito — no interfiere con la conexión principal.
  */
-export async function fetchOpenRouterFreeModels(
-    baseUrl: string = OPENROUTER_DEFAULT_URL
-): Promise<string[]> {
+export async function fetchOpenRouterFreeModels(baseUrl: string = OPENROUTER_DEFAULT_URL): Promise<string[]> {
     const all = await fetchOpenRouterModels(baseUrl);
     return all.filter((id) => id.toLowerCase().endsWith(':free'));
 }

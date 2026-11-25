@@ -71,10 +71,7 @@ function handleToolResultMessage(message) {
                         ' entradas',
                     '📂'
                 );
-                recordToolResult(
-                    message.path + ' (listado)',
-                    message.listing || '(vacío)'
-                );
+                recordToolResult(message.path + ' (listado)', message.listing || '(vacío)');
                 if (_readFileTimer) clearTimeout(_readFileTimer);
                 _readFileTimer = setTimeout(function () {
                     flushToolBatch();
@@ -85,10 +82,7 @@ function handleToolResultMessage(message) {
         case 'toolSearchResult':
             if (message.error) {
                 appendActivityPill('❌ Error buscando: ' + escapeHtml(message.error), '❌');
-                queueToolFeedback(
-                    'search ' + (message.query || ''),
-                    'ERROR buscando: ' + message.error
-                );
+                queueToolFeedback('search ' + (message.query || ''), 'ERROR buscando: ' + message.error);
             } else {
                 var sFiles = Array.isArray(message.files) ? message.files : [];
                 appendActivityPill(
@@ -109,10 +103,7 @@ function handleToolResultMessage(message) {
         case 'toolGlobResult':
             if (message.error) {
                 appendActivityPill('❌ Error en glob: ' + escapeHtml(message.error), '❌');
-                queueToolFeedback(
-                    'glob ' + (message.pattern || '**/*'),
-                    'ERROR en glob: ' + message.error
-                );
+                queueToolFeedback('glob ' + (message.pattern || '**/*'), 'ERROR en glob: ' + message.error);
             } else {
                 var gFiles = Array.isArray(message.files) ? message.files : [];
                 appendActivityPill(
@@ -157,7 +148,13 @@ function handleToolResultMessage(message) {
 
         case 'toolEditFileResult':
             if (message.error) {
-                appendActivityPill('Error editando <code>' + escapeHtml(message.path) + '</code>: ' + escapeHtml(message.error), '❌');
+                appendActivityPill(
+                    'Error editando <code>' +
+                        escapeHtml(message.path) +
+                        '</code>: ' +
+                        escapeHtml(message.error),
+                    '❌'
+                );
                 queueToolFeedback(
                     'edit_file ' + (message.path || ''),
                     'ERROR editando el archivo: ' + message.error

@@ -386,9 +386,7 @@ export class GiskardChatWebviewProvider implements vscode.WebviewViewProvider {
                         await this._store.markModelUnavailable(mdl, reason);
                         EventBus.instance.fire('modelsUpdated');
                         await this.refreshState();
-                        console.warn(
-                            `[Giskard] Modelo bloqueado para la cuenta (${reason}): ${mdl}`
-                        );
+                        console.warn(`[Giskard] Modelo bloqueado para la cuenta (${reason}): ${mdl}`);
                     } catch {
                         /* best-effort — el error visible ya se muestra en el chat */
                     }

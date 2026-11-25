@@ -62,7 +62,11 @@ export class AgentRunTreeItem extends vscode.TreeItem {
         );
         this.iconPath = new vscode.ThemeIcon(STATUS_ICON[run.status]);
         this.contextValue = run.status === 'done' ? 'agentRunDone' : 'agentRun';
-        this.command = { command: 'giskard-assistant.openAgentRunOutput', title: 'Ver salida', arguments: [this] };
+        this.command = {
+            command: 'giskard-assistant.openAgentRunOutput',
+            title: 'Ver salida',
+            arguments: [this]
+        };
     }
 }
 
@@ -143,8 +147,7 @@ export class AgentRunner {
         if (!target.isRemoteConnection || !target.resolvedRemoteUrl) {
             finish({
                 status: 'error',
-                error:
-                    'El bucle agéntico del Agent Manager corre con tools read-only del workspace sobre una conexión REMOTA (los locales siguen siendo single-thread). Activa una conexión remota y elige uno de sus modelos.'
+                error: 'El bucle agéntico del Agent Manager corre con tools read-only del workspace sobre una conexión REMOTA (los locales siguen siendo single-thread). Activa una conexión remota y elige uno de sus modelos.'
             });
             return;
         }
@@ -158,11 +161,7 @@ export class AgentRunner {
 
         const ac = new AbortController();
         this._aborts.set(run.id, ac);
-        const endpoint = resolveChatEndpoint(
-            target.resolvedRemoteUrl,
-            target.apiKey,
-            target.targetTag
-        );
+        const endpoint = resolveChatEndpoint(target.resolvedRemoteUrl, target.apiKey, target.targetTag);
         const overrides = this.store.getModelOverrides(run.model);
 
         // Fusible de rondas: el mismo setting del chat (wave 022/023). El
@@ -217,8 +216,9 @@ export class AgentRunner {
                             ),
                         onBlockingTools: (actions) =>
                             channel.appendLine(
-                                `[ℹ️] Herramientas de escritura no disponibles en Agent Manager: ${actions
-                                    .join(', ')}. Los cambios quedan como bloques de código en la respuesta.`
+                                `[ℹ️] Herramientas de escritura no disponibles en Agent Manager: ${actions.join(
+                                    ', '
+                                )}. Los cambios quedan como bloques de código en la respuesta.`
                             ),
                         onToolStart: (call) => channel.appendLine(`🔧 ${call.action} ${toolTargetOf(call)}…`),
                         onToolResult: (call, res) =>
@@ -246,8 +246,7 @@ export class AgentRunner {
                 channel.appendLine(`\n❌ Stream vacío dentro del bucle del agente`);
                 finish({
                     status: 'error',
-                    error:
-                        'El modelo no devolvió ninguna respuesta en un paso del bucle (stream vacío). Reintenta o usa un modelo más grande.'
+                    error: 'El modelo no devolvió ninguna respuesta en un paso del bucle (stream vacío). Reintenta o usa un modelo más grande.'
                 });
                 return;
             }
@@ -264,7 +263,7 @@ export class AgentRunner {
             // Salida guardada (recortada) para encadenar el siguiente paso del ciclo
             finish({ status: 'done', output: (result.finalReply || '').slice(0, AGENT_OUTPUT_CAP) });
         } catch (err: any) {
-            if (ac.signal.aborted){
+            if (ac.signal.aborted) {
                 channel.appendLine(`\n⛔ Cancelado por el usuario`);
                 finish({ status: 'cancelled' });
             } else {
@@ -392,7 +391,9 @@ export class AgentRunner {
                     }
                     if (inReasoning) {
                         inReasoning = false;
-                        channel.appendLine(`\n── fin razonamiento (${reasoningAcc.length} chars) ──\n💬 Respuesta:`);
+                        channel.appendLine(
+                            `\n── fin razonamiento (${reasoningAcc.length} chars) ──\n💬 Respuesta:`
+                        );
                     }
                     acc += tok;
                     channel.append(tok);

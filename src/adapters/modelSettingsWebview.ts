@@ -62,9 +62,7 @@ export class GiskardModelSettingsWebviewProvider implements vscode.WebviewViewPr
             localResourceRoots: [this.extensionUri]
         };
 
-        webviewView.webview.html = this._getHtmlForWebview(
-            crypto.randomBytes(16).toString('base64')
-        );
+        webviewView.webview.html = this._getHtmlForWebview(crypto.randomBytes(16).toString('base64'));
 
         webviewView.webview.onDidReceiveMessage(async (message) => {
             switch (message.command) {

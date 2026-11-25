@@ -91,7 +91,10 @@ export async function streamFromGiskardSys(
                 return;
             }
             if (delta.content || delta.reasoning) {
-                emitter.push(delta.content || delta.reasoning || '', Boolean(delta.reasoning && !delta.content));
+                emitter.push(
+                    delta.content || delta.reasoning || '',
+                    Boolean(delta.reasoning && !delta.content)
+                );
                 return;
             }
 

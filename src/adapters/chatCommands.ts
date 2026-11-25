@@ -29,7 +29,9 @@ export function registerChatCommands(ctx: ChatCommandsContext): vscode.Disposabl
         vscode.commands.registerCommand('giskard-assistant.editAssistantInstructions', async () => {
             const folders = vscode.workspace.workspaceFolders;
             if (!folders || folders.length === 0) {
-                vscode.window.showWarningMessage('Abre un workspace para editar las instrucciones del asistente.');
+                vscode.window.showWarningMessage(
+                    'Abre un workspace para editar las instrucciones del asistente.'
+                );
                 return;
             }
             const fileUri = vscode.Uri.joinPath(folders[0].uri, '.giskard', 'instructions.md');

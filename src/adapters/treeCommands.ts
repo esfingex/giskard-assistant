@@ -184,7 +184,9 @@ export function registerTreeCommands(ctx: TreeCommandsContext): vscode.Disposabl
             modelSettingsProvider.refresh();
             await provider.refreshState();
             EventBus.instance.fire('modelsUpdated');
-            vscode.window.showInformationMessage('🧹 Lista de modelos habilitados vaciada — escoge de nuevo en el árbol.');
+            vscode.window.showInformationMessage(
+                '🧹 Lista de modelos habilitados vaciada — escoge de nuevo en el árbol.'
+            );
         }),
         // Wave 019: desbloqueo explícito de los modelos marcados como no
         // disponibles (404 de cuenta). Tras renovar la API key o si el

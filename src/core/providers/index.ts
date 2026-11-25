@@ -70,11 +70,7 @@ export async function fetchModelsForProvider(
     }
 
     // 5b. OpenCode Models / Go (OpenAI-compatible; catálogo público con contexto)
-    if (
-        cleanTag === 'opencode' ||
-        cleanTag === 'opencode-go' ||
-        cleanUrl.includes('opencode.ai/inference')
-    ) {
+    if (cleanTag === 'opencode' || cleanTag === 'opencode-go' || cleanUrl.includes('opencode.ai/inference')) {
         return await fetchOpenCodeModels(url, apiKey, {
             includeFree: cleanTag === 'opencode-go'
         });

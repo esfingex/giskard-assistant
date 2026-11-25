@@ -17,11 +17,7 @@ import {
     type ChatMessage
 } from '../../core/contextWindow';
 import { recordDiag, setDiagnosticsEnabled } from '../../core/chatDiagnostics';
-import {
-    buildChatRequestBody,
-    parseChatSseData,
-    resolveChatEndpoint
-} from '../../core/chatTransport';
+import { buildChatRequestBody, parseChatSseData, resolveChatEndpoint } from '../../core/chatTransport';
 import { resolveHistoryKey } from '../../core/chatHistory';
 import { clearAgentActivity } from '../statusBar';
 import { fetchWithRetry } from './http';
@@ -78,9 +74,7 @@ export async function streamFromRemoteApi(
 
     // Memoria conversacional: el chat remoto reenvía el historial del tab
     // (antes mandaba un solo mensaje user — amnesia total entre turnos).
-    const priorHistory = ctx.getTabHistory
-        ? ctx.getTabHistory(resolveHistoryKey(ctx.historyKey, tabId))
-        : [];
+    const priorHistory = ctx.getTabHistory ? ctx.getTabHistory(resolveHistoryKey(ctx.historyKey, tabId)) : [];
     let history = trimHistory(priorHistory, Math.floor(promptBudget * 0.55));
     const questionTokens = estimateTokens(fullPrompt);
     if (messagesTokenCost(history) + questionTokens > promptBudget) {
@@ -195,11 +189,7 @@ export async function streamFromRemoteApi(
                           ? parsed.error.detail
                           : '';
                 errText =
-                    parsed?.error?.message ||
-                    parsed?.message ||
-                    detail ||
-                    parsed?.error?.type ||
-                    errText;
+                    parsed?.error?.message || parsed?.message || detail || parsed?.error?.type || errText;
             } catch {
                 /* texto plano */
             }
@@ -224,8 +214,8 @@ export async function streamFromRemoteApi(
                 );
                 throw new Error(
                     `El modelo '${model}' no está disponible para la cuenta o la API key actual (HTTP 404 "not found for account").\n\n` +
-                    `🧹 Quedó bloqueado: no volverá a aparecer en el picker ni en el árbol, así que no se reintentará por accidente.\n` +
-                    `💡 Si el proveedor lo reactiva o generas una API key nueva, ejecuta el comando "Giskard: Reactivar modelos no disponibles" y vuelve a habilitarlo. Mientras tanto, elige otro modelo del catálogo.`
+                        `🧹 Quedó bloqueado: no volverá a aparecer en el picker ni en el árbol, así que no se reintentará por accidente.\n` +
+                        `💡 Si el proveedor lo reactiva o generas una API key nueva, ejecuta el comando "Giskard: Reactivar modelos no disponibles" y vuelve a habilitarlo. Mientras tanto, elige otro modelo del catálogo.`
                 );
             }
             throw new Error(`API Remota (${endpoint.url}) respondió HTTP ${response.status}: ${errText}`);
@@ -374,13 +364,14 @@ export async function streamFromRemoteApi(
         recordDiag({
             kind: err?.name === 'AbortError' ? 'info' : 'error',
             model,
-            detail: (err?.name === 'AbortError'
-                ? idleTimedOut
-                    ? 'stream estancado (watchdog de inactividad)'
-                    : timedOut
-                      ? 'timeout esperando el primer token'
-                      : 'cancelado por el usuario'
-                : String(err?.message || err).slice(0, 200))
+            detail:
+                err?.name === 'AbortError'
+                    ? idleTimedOut
+                        ? 'stream estancado (watchdog de inactividad)'
+                        : timedOut
+                          ? 'timeout esperando el primer token'
+                          : 'cancelado por el usuario'
+                    : String(err?.message || err).slice(0, 200)
         });
 
         if (err?.name === 'AbortError') {
@@ -452,4 +443,3 @@ export async function streamFromRemoteApi(
         ctx.clearAbort();
     }
 }
-

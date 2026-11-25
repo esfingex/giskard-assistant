@@ -9,10 +9,7 @@
  */
 
 import * as vscode from 'vscode';
-import {
-    formatDiagnostics,
-    setDiagnosticsEnabled
-} from '../core/chatDiagnostics';
+import { formatDiagnostics, setDiagnosticsEnabled } from '../core/chatDiagnostics';
 import { appendAppLog, setAppLogSink } from '../core/appLog';
 
 export function registerDiagnosticsCommands(context: vscode.ExtensionContext): vscode.Disposable[] {
@@ -36,8 +33,12 @@ export function registerDiagnosticsCommands(context: vscode.ExtensionContext): v
             channel.clear();
             channel.appendLine('🔍 Giskard Diagnostics — snapshot de configuración efectiva\n');
             channel.appendLine(`diagnostics: ${on}`);
-            channel.appendLine(`maxToolRounds: ${config.get<number>('maxToolRounds', 24)} (fusible de rondas)`);
-            channel.appendLine(`maxToolContextTokens: ${config.get<number>('maxToolContextTokens', 0)} (0 = auto)`);
+            channel.appendLine(
+                `maxToolRounds: ${config.get<number>('maxToolRounds', 24)} (fusible de rondas)`
+            );
+            channel.appendLine(
+                `maxToolContextTokens: ${config.get<number>('maxToolContextTokens', 0)} (0 = auto)`
+            );
             channel.appendLine(`toolPermissions: ${config.get<string>('toolPermissions', 'ask')}`);
             channel.appendLine(`workspaceSandbox: ${config.get<boolean>('workspaceSandbox', true)}`);
             channel.appendLine('');

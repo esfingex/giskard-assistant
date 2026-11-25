@@ -223,7 +223,8 @@ window.addEventListener('message', (event) => {
             }
             if (Array.isArray(message.localModels)) {
                 message.localModels.forEach((m) => {
-                    if (m && !_modelProviderMap[cleanModelName(m)]) _modelProviderMap[cleanModelName(m)] = 'OLLAMA';
+                    if (m && !_modelProviderMap[cleanModelName(m)])
+                        _modelProviderMap[cleanModelName(m)] = 'OLLAMA';
                 });
             }
 

@@ -131,7 +131,11 @@ export function resolveChatEndpoint(baseUrl: string, apiKey: string, tag?: strin
 }
 
 /** Endpoint de listado de modelos para cada contrato. */
-export function resolveModelsEndpoint(baseUrl: string, tag: string | undefined, apiKey: string): ModelsEndpoint {
+export function resolveModelsEndpoint(
+    baseUrl: string,
+    tag: string | undefined,
+    apiKey: string
+): ModelsEndpoint {
     const base = trimBase(baseUrl);
     const key = (apiKey || '').trim();
     const headers: Record<string, string> = { 'Content-Type': 'application/json' };

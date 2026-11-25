@@ -69,7 +69,9 @@ export function summarizeDiag(): string {
     const starts = ring.filter((e) => e.kind === 'start').length;
     const ends = ring.filter((e) => e.kind === 'end');
     const errors = ring.filter((e) => e.kind === 'error').length;
-    const ttfs = ring.filter((e) => e.kind === 'firstToken' && typeof e.ms === 'number').map((e) => e.ms as number);
+    const ttfs = ring
+        .filter((e) => e.kind === 'firstToken' && typeof e.ms === 'number')
+        .map((e) => e.ms as number);
     const ttfbAvg = ttfs.length ? Math.round(ttfs.reduce((a, b) => a + b, 0) / ttfs.length) : null;
     const durations = ends.filter((e) => typeof e.ms === 'number' && (e.ms as number) > 0);
     const chars = durations.reduce((sum, e) => {

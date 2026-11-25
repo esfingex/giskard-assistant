@@ -65,4 +65,3 @@ export function createThinkingEmitter(view: vscode.WebviewView, model: string, t
         }
     };
 }
-

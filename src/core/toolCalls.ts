@@ -30,7 +30,8 @@ function optionalLine(value: unknown): number | undefined {
 }
 
 /** Fase 2: host-side tool call parser — mirrors media/chatUtils.js parseToolCalls for the agent loop */
-export function extractToolCalls(text: string): HostToolCall[] {    const calls: HostToolCall[] = [];
+export function extractToolCalls(text: string): HostToolCall[] {
+    const calls: HostToolCall[] = [];
     if (!text) return calls;
 
     // 1. Standard [TOOL_CALL] ... [/END_TOOL]
@@ -53,9 +54,7 @@ export function extractToolCalls(text: string): HostToolCall[] {    const calls:
                     startLine: optionalLine(
                         args.start_line ?? args.startLine ?? obj.start_line ?? obj.startLine
                     ),
-                    endLine: optionalLine(
-                        args.end_line ?? args.endLine ?? obj.end_line ?? obj.endLine
-                    )
+                    endLine: optionalLine(args.end_line ?? args.endLine ?? obj.end_line ?? obj.endLine)
                 });
             }
         } catch {
@@ -128,14 +127,8 @@ export function extractToolCalls(text: string): HostToolCall[] {    const calls:
  * `opencode_delegate` entra acá porque la sesión se crea con permisos de
  * solo lectura (wave 056): no escribe ni ejecuta shell en el workspace.
  */
-export const READ_ONLY_ACTIONS = [
-    'read_file',
-    'list_dir',
-    'search',
-    'glob',
-    'opencode_delegate'
-] as const;
+export const READ_ONLY_ACTIONS = ['read_file', 'list_dir', 'search', 'glob', 'opencode_delegate'] as const;
 
 export function isReadOnlyAction(action: string | undefined): boolean {
-    return READ_ONLY_ACTIONS.includes(((action || '').toLowerCase()) as (typeof READ_ONLY_ACTIONS)[number]);
+    return READ_ONLY_ACTIONS.includes((action || '').toLowerCase() as (typeof READ_ONLY_ACTIONS)[number]);
 }

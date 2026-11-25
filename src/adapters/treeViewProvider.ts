@@ -197,10 +197,7 @@ export class GiskardLocalModelsTreeProvider implements vscode.TreeDataProvider<G
                             models: []
                         }
                     );
-                    item.iconPath = new vscode.ThemeIcon(
-                        'server',
-                        new vscode.ThemeColor('disabled')
-                    );
+                    item.iconPath = new vscode.ThemeIcon('server', new vscode.ThemeColor('disabled'));
                     filteredGroups.push(item);
                 }
             }

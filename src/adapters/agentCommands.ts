@@ -139,7 +139,9 @@ export function registerAgentCommands(ctx: AgentCommandsContext): vscode.Disposa
             const prev = tree.getRunById(id);
             if (!prev) return;
             if (!prev.output) {
-                vscode.window.showWarningMessage('Este run no tiene salida guardada (termina un run completo primero).');
+                vscode.window.showWarningMessage(
+                    'Este run no tiene salida guardada (termina un run completo primero).'
+                );
                 return;
             }
 
@@ -177,8 +179,7 @@ export function registerAgentCommands(ctx: AgentCommandsContext): vscode.Disposa
 
             const task =
                 `Contexto — salida del run anterior "${prev.name}" (${prev.model}):
-\n${prev.output}\n\nInstrucción: ${step.instr}` +
-                (extra && extra.trim() ? `\nExtras: ${extra.trim()}` : '');
+\n${prev.output}\n\nInstrucción: ${step.instr}` + (extra && extra.trim() ? `\nExtras: ${extra.trim()}` : '');
 
             const shortName = `${AGENT_ROLES[step.role].emoji} ${prev.name} → ${step.role}`;
             const run = addRun(makeAgentRunState(context), {
@@ -188,7 +189,9 @@ export function registerAgentCommands(ctx: AgentCommandsContext): vscode.Disposa
                 role: step.role
             });
             tree.refresh();
-            vscode.window.showInformationMessage(`🛰️ Ciclo continúa: "${shortName}" lanzado (${prev.model}).`);
+            vscode.window.showInformationMessage(
+                `🛰️ Ciclo continúa: "${shortName}" lanzado (${prev.model}).`
+            );
             void runner.start(run);
         }),
         vscode.commands.registerCommand('giskard-assistant.removeAgentRunTree', async (arg: unknown) => {
@@ -239,9 +242,13 @@ export function registerAgentCommands(ctx: AgentCommandsContext): vscode.Disposa
             ]);
             if (commit.ok) {
                 const hash = (await run('git', ['rev-parse', '--short', 'HEAD'])).out;
-                vscode.window.showInformationMessage(`📍 Checkpoint creado (${hash}) — puedes volver con git.`);
+                vscode.window.showInformationMessage(
+                    `📍 Checkpoint creado (${hash}) — puedes volver con git.`
+                );
             } else if (commit.out.includes('nothing to commit')) {
-                vscode.window.showInformationMessage('📍 Sin cambios que checkpointear — el workspace ya está limpio.');
+                vscode.window.showInformationMessage(
+                    '📍 Sin cambios que checkpointear — el workspace ya está limpio.'
+                );
             } else {
                 vscode.window.showErrorMessage(`Checkpoint falló: ${commit.out}`);
             }

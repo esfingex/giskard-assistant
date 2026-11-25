@@ -56,7 +56,9 @@ function showToolApprovalCard(title, detail, onApprove, onDeny, auditLabel) {
         title +
         '</b><br>' +
         detail +
-        '<div style="opacity:0.75;margin-top:4px;">' + timeoutHint + '</div>' +
+        '<div style="opacity:0.75;margin-top:4px;">' +
+        timeoutHint +
+        '</div>' +
         '</div>';
     const btnApprove = document.createElement('button');
     btnApprove.className = 'giskard-btn giskard-btn-primary';
@@ -93,31 +95,21 @@ function showToolApprovalCard(title, detail, onApprove, onDeny, auditLabel) {
 function normalizeToolCall(call) {
     if (!call || typeof call !== 'object') return { action: '' };
     var rawArgs = call.args;
-    var args =
-        rawArgs && typeof rawArgs === 'object' && !Array.isArray(rawArgs) ? rawArgs : call;
+    var args = rawArgs && typeof rawArgs === 'object' && !Array.isArray(rawArgs) ? rawArgs : call;
     var action = call.action || call.tool || args.action || args.tool || '';
     return {
         action: String(action).trim(),
-        path:
-            call.path ||
-            args.path ||
-            (typeof rawArgs === 'string' ? rawArgs : undefined),
+        path: call.path || args.path || (typeof rawArgs === 'string' ? rawArgs : undefined),
         query: call.query || args.query,
         pattern: call.pattern || args.pattern,
         command: call.command || args.command,
-        args: Array.isArray(rawArgs)
-            ? rawArgs
-            : Array.isArray(args.args)
-              ? args.args
-              : undefined,
+        args: Array.isArray(rawArgs) ? rawArgs : Array.isArray(args.args) ? args.args : undefined,
         content: call.content || args.content,
         startLine: call.start_line ?? call.startLine ?? args.start_line ?? args.startLine,
         endLine: call.end_line ?? call.endLine ?? args.end_line ?? args.endLine,
         oldText: call.old_text || args.old_text || call.oldText || args.oldText,
         newText: call.new_text || args.new_text || call.newText || args.newText,
-        replaceAll: Boolean(
-            call.replace_all || args.replace_all || call.replaceAll || args.replaceAll
-        )
+        replaceAll: Boolean(call.replace_all || args.replace_all || call.replaceAll || args.replaceAll)
     };
 }
 
@@ -217,10 +209,7 @@ function parseToolCalls(text) {
                 const obj = JSON.parse(candidateStr);
                 if (obj && typeof obj === 'object' && (obj.tool || obj.action)) {
                     const call = normalizeToolCall(obj);
-                    if (
-                        call.action &&
-                        (call.path || call.query || call.pattern || call.command)
-                    ) {
+                    if (call.action && (call.path || call.query || call.pattern || call.command)) {
                         toolCalls.push(call);
                         removedRanges.push([idx, endIdx + 1]);
                     }
@@ -291,8 +280,7 @@ function appendActivityPill(html, icon) {
     div.className = 'msg bot activity-pill';
     div.style.cssText =
         'opacity:0.9;border-left:3px solid #38bdf8;padding:3px 8px;font-size:10px;align-self:flex-start;';
-    div.innerHTML =
-        '<span style="color:#38bdf8;font-weight:bold;">' + (icon || '🔧') + '</span> ' + html;
+    div.innerHTML = '<span style="color:#38bdf8;font-weight:bold;">' + (icon || '🔧') + '</span> ' + html;
     messagesDiv.appendChild(div);
     messagesDiv.scrollTop = messagesDiv.scrollHeight;
     return div;
@@ -425,10 +413,7 @@ function dispatchToolCalls(toolCalls) {
                 vscode.postMessage({ type: 'toolSearch', query: call.query || '', id: Date.now() });
                 break;
             case 'glob':
-                appendActivityPill(
-                    'Glob <code>' + escapeHtml(call.pattern || '**/*') + '</code>...',
-                    '🗂️'
-                );
+                appendActivityPill('Glob <code>' + escapeHtml(call.pattern || '**/*') + '</code>...', '🗂️');
                 vscode.postMessage({ type: 'toolGlob', pattern: call.pattern || '**/*', id: Date.now() });
                 break;
             case 'exec': {
@@ -441,7 +426,9 @@ function dispatchToolCalls(toolCalls) {
                 // Modo 'auto': confianza sin tarjeta (setting giskard-assistant.toolPermissions)
                 if (_toolPermissionMode === 'auto') {
                     appendSystemMessage(
-                        '⚡ <b>auto-aprobado</b> (modo sin permisos): <code>' + escapeHtml(cmdStr) + '</code>',
+                        '⚡ <b>auto-aprobado</b> (modo sin permisos): <code>' +
+                            escapeHtml(cmdStr) +
+                            '</code>',
                         '💻'
                     );
                     vscode.postMessage({
@@ -485,9 +472,7 @@ function dispatchToolCalls(toolCalls) {
             }
             default:
                 appendSystemMessage(
-                    '⚠️ Acción de tool no soportada: <code>' +
-                        escapeHtml(action || 'sin acción') +
-                        '</code>',
+                    '⚠️ Acción de tool no soportada: <code>' + escapeHtml(action || 'sin acción') + '</code>',
                     '⚠️'
                 );
         }

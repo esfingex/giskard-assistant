@@ -60,4 +60,3 @@ export interface RemoteStreamContext {
     /** Wave 014: el modelo existe en el catálogo pero la cuenta no tiene acceso — el host lo quita del picker */
     onModelUnavailable?(model: string, reason: string): void;
 }
-

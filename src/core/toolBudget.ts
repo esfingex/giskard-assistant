@@ -7,11 +7,7 @@
  * cuántos tokens puede consumir el contexto acumulado de tools en una ronda.
  */
 
-import {
-    getModelMaxContextWindow,
-    outputTokenBudget,
-    promptTokenBudget
-} from './contextWindow';
+import { getModelMaxContextWindow, outputTokenBudget, promptTokenBudget } from './contextWindow';
 
 /** Fusible anti-bucle: muchas rondas son legítimas, pero un modelo enloquecido no debe correr sin fin. */
 export const DEFAULT_MAX_TOOL_ROUNDS = 24;

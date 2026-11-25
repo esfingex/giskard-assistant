@@ -148,7 +148,8 @@ export async function runGraphify(ctx: KnowledgeContext): Promise<void> {
         } else {
             // Honestidad de mensajes: un fallo (backend caído, timeout) no se
             // anuncia como si se hubiera indexado (era falso positivo pre-wave 021).
-            const reason = '\n⚠️ [Graphify LTM Memory]: No se pudo indexar el grafo (backend no disponible o tiempo agotado).\n';
+            const reason =
+                '\n⚠️ [Graphify LTM Memory]: No se pudo indexar el grafo (backend no disponible o tiempo agotado).\n';
             view.webview.postMessage({ type: 'streamToken', token: reason });
         }
         view.webview.postMessage({ type: 'streamComplete' });

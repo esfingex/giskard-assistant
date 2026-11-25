@@ -93,7 +93,14 @@ export async function runAgentLoopCore(
         const reply = await ctx.streamChat(messages);
         stepsRan = step + 1;
         if (opts.signal?.aborted) {
-            return { finalReply: '', produced: false, stepsExecuted: stepsRan, messages, toolRuns, reason: 'aborted' };
+            return {
+                finalReply: '',
+                produced: false,
+                stepsExecuted: stepsRan,
+                messages,
+                toolRuns,
+                reason: 'aborted'
+            };
         }
 
         if (!reply.trim()) {
@@ -110,7 +117,8 @@ export async function runAgentLoopCore(
         // Paridad chat: el transcript se recorta tras CADA turno.
         messages = trimHistory([...messages, { role: 'assistant', content: reply }], opts.budgetTokens);
 
-        const calls = extractToolCalls(reply);        if (calls.length === 0) {
+        const calls = extractToolCalls(reply);
+        if (calls.length === 0) {
             finalReply = reply;
             produced = true;
             reason = 'done';
@@ -143,7 +151,14 @@ export async function runAgentLoopCore(
 
     const aborted = Boolean(opts.signal?.aborted);
     if (aborted && !produced) {
-        return { finalReply: '', produced: false, stepsExecuted: stepsRan, messages, toolRuns, reason: 'aborted' };
+        return {
+            finalReply: '',
+            produced: false,
+            stepsExecuted: stepsRan,
+            messages,
+            toolRuns,
+            reason: 'aborted'
+        };
     }
 
     // Wave 013 (paridad): presupuesto agotado sin respuesta libre — el último

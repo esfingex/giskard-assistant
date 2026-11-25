@@ -12,10 +12,7 @@ import { ConnectionStore } from '../core/connectionStore';
 import { PROVIDER_CATALOG, CUSTOM_PROVIDER_ENTRY } from '../core/providerCatalog';
 import { GiskardChatWebviewProvider } from './chatWebview';
 import { GiskardModelSettingsWebviewProvider } from './modelSettingsWebview';
-import {
-    GiskardLocalModelsTreeProvider,
-    GiskardRemoteConnsTreeProvider
-} from './treeViewProvider';
+import { GiskardLocalModelsTreeProvider, GiskardRemoteConnsTreeProvider } from './treeViewProvider';
 import { parseItemId } from './commandUtils';
 
 export interface ConnectionCommandsContext {

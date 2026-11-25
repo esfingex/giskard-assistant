@@ -12,11 +12,7 @@ import { fetchLlmModelsGrouped, execCliCommand, getConnectorUrl } from '../core/
 import { fetchOllamaModels } from '../core/providers';
 import { ConnectionModelsGroup } from '../core/api';
 import { HostToWebviewMessage } from '../core/webviewContract';
-import {
-    DEFAULT_MAX_TOOL_ROUNDS,
-    DEFAULT_TOOL_CONTEXT_TOKENS,
-    clampToolRounds
-} from '../core/toolBudget';
+import { DEFAULT_MAX_TOOL_ROUNDS, DEFAULT_TOOL_CONTEXT_TOKENS, clampToolRounds } from '../core/toolBudget';
 
 export interface ChatStateContext {
     view?: vscode.WebviewView;
@@ -78,9 +74,7 @@ export async function sendModelsList(ctx: ChatStateContext): Promise<void> {
     // write/exec; auto = confianza sin tarjeta). Default ask.
     ctx.postMessage({
         type: 'toolPermissionMode',
-        mode: vscode.workspace.isTrusted
-            ? config.get<'ask' | 'auto'>('toolPermissions', 'ask')
-            : 'ask'
+        mode: vscode.workspace.isTrusted ? config.get<'ask' | 'auto'>('toolPermissions', 'ask') : 'ask'
     });
 
     // Presupuesto anti-bucle del webview (wave 022/023): el limite real es la

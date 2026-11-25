@@ -19,7 +19,9 @@ export async function fetchGiskardSysModels(baseUrl: string = GISKARD_SYS_DEFAUL
         ).catch(() => null);
 
         if (res && res.ok) {
-            const data = (await res.json().catch(() => null)) as GiskardResponse<Array<{ name?: string; id?: string }>> | null;
+            const data = (await res.json().catch(() => null)) as GiskardResponse<
+                Array<{ name?: string; id?: string }>
+            > | null;
             if (data && data.success && Array.isArray(data.data) && data.data.length > 0) {
                 return data.data.map((m) => m.name || m.id || String(m));
             }

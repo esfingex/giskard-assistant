@@ -39,8 +39,7 @@ function buildToolFollowUp() {
     var budget = Math.max(512, _toolContextTokens || 16000);
     var header = '[Contexto de tools del turno: archivos y resultados leidos del workspace]\n\n';
     var footer =
-        '\n\nCon base en este contexto, responde a la solicitud original del usuario:\n' +
-        _lastUserPrompt;
+        '\n\nCon base en este contexto, responde a la solicitud original del usuario:\n' + _lastUserPrompt;
     var truncMarker = '\n... [recortado por presupuesto de tokens]';
     var kept = [];
     var omitted = [];
@@ -57,15 +56,13 @@ function buildToolFollowUp() {
         ' resultado(s) omitido(s) por presupuesto de tokens: ' +
         maxPreview +
         '. Si los necesitas, vuelve a pedirlos por ruta.]';
-    var remaining =
-        budget - estimateTokens(header) - estimateTokens(footer) - estimateTokens(maxNote);
+    var remaining = budget - estimateTokens(header) - estimateTokens(footer) - estimateTokens(maxNote);
 
     /** Ensambla header + bloques + nota de omisiones + pregunta original. */
     function assemble(blocks, omittedPaths) {
         var note = '';
         if (omittedPaths.length > 0) {
-            var preview =
-                omittedPaths.slice(0, 10).join(', ') + (omittedPaths.length > 10 ? ', ...' : '');
+            var preview = omittedPaths.slice(0, 10).join(', ') + (omittedPaths.length > 10 ? ', ...' : '');
             note =
                 '\n\n[' +
                 omittedPaths.length +
@@ -408,8 +405,7 @@ function updateBotMessageDisplay(div, fullText, modelName, isStreaming, syncGlob
     const answer = split.answer;
 
     if (!split.hasThinking) {
-        div.innerHTML =
-            modelTagHtml + '<div class="answer-content">' + formatMarkdown(fullText) + '</div>';
+        div.innerHTML = modelTagHtml + '<div class="answer-content">' + formatMarkdown(fullText) + '</div>';
         attachCodeBlockActions(div);
         attachFileClickHandlers(div);
         return;
@@ -418,9 +414,7 @@ function updateBotMessageDisplay(div, fullText, modelName, isStreaming, syncGlob
     // Conserva el estado del toggle y el scroll entre re-renderizados del stream
     const prevDetails = div.querySelector('details.think-box');
     const wasOpen = Boolean(prevDetails && prevDetails.open);
-    const prevScroll = prevDetails
-        ? (prevDetails.querySelector('.think-content') || {}).scrollTop || 0
-        : 0;
+    const prevScroll = prevDetails ? (prevDetails.querySelector('.think-content') || {}).scrollTop || 0 : 0;
     const openAttr = wasOpen ? ' open' : '';
     const label = isStreaming
         ? '💭 Pensamiento (razonando…)'

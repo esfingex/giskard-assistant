@@ -159,9 +159,7 @@ function showModelSwitchCard(newModel, decide) {
         return;
     }
     // Wave 044: la decisión de contexto también queda en el log persistente.
-    postDiag(
-        'tarjeta de cambio de modelo mostrada: ' + newModel + ' (aislamiento de historial activo)'
-    );
+    postDiag('tarjeta de cambio de modelo mostrada: ' + newModel + ' (aislamiento de historial activo)');
     const div = document.createElement('div');
     div.className = 'msg bot system-tool-msg giskard-card';
     div.innerHTML =
@@ -208,7 +206,9 @@ function showModelSwitchCard(newModel, decide) {
         currentBotRawText = '';
         persistChatHistory();
         appendSystemMessage(
-            '🧹 Contexto nuevo para <code>' + escapeHtml(newModel) + '</code> (historial aislado por modelo).',
+            '🧹 Contexto nuevo para <code>' +
+                escapeHtml(newModel) +
+                '</code> (historial aislado por modelo).',
             '🧹'
         );
         finish('here');
@@ -236,10 +236,7 @@ function showModelSwitchCard(newModel, decide) {
     if (_toolApprovalTimeout > 0) {
         setTimeout(function () {
             if (div.parentNode) {
-                postDiag(
-                    'tarjeta de cambio de modelo auto-cancelada por timeout: ' + newModel,
-                    'error'
-                );
+                postDiag('tarjeta de cambio de modelo auto-cancelada por timeout: ' + newModel, 'error');
                 finish('cancel');
             }
         }, _toolApprovalTimeout * 1000);

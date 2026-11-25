@@ -56,14 +56,7 @@ const SENSITIVE_SUFFIXES = [
 ];
 
 /** Carpetas cuyo contenido completo es sensible. */
-const SENSITIVE_SEGMENTS = new Set([
-    '.ssh',
-    '.aws',
-    '.gnupg',
-    '.kube',
-    '.docker',
-    '.git-credentials'
-]);
+const SENSITIVE_SEGMENTS = new Set(['.ssh', '.aws', '.gnupg', '.kube', '.docker', '.git-credentials']);
 
 /**
  * Segmentos de artefactos/dependencias que el agente no lee. Se comparan
@@ -137,9 +130,6 @@ export function isBlockedWorkspacePath(relativePath: string): boolean {
  * deben resolver DENTRO del workspace real y no ser una ruta sensible.
  * El adapter resuelve el realpath (symlinks) antes de llamar aquí.
  */
-export function isAllowedProjectRulePath(
-    workspaceRootReal: string,
-    candidateReal: string
-): boolean {
+export function isAllowedProjectRulePath(workspaceRootReal: string, candidateReal: string): boolean {
     return isPathInside(workspaceRootReal, candidateReal) && !isSensitivePath(candidateReal);
 }

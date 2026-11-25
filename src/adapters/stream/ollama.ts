@@ -224,4 +224,3 @@ export async function streamOllamaChat(
 
     return lastBotResponse.text;
 }
-

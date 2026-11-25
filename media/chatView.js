@@ -249,8 +249,7 @@ function send(isAutoFollowUp) {
 // bloquea. Si hay selección activa, interceptamos y copiamos por el canal
 // confiable del host (copyToClipboard — mismo que usa el botón 📋).
 window.addEventListener('keydown', function (e) {
-    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey &&
-        (e.key === 'c' || e.key === 'C')) {
+    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && (e.key === 'c' || e.key === 'C')) {
         var sel = '';
         try {
             sel = window.getSelection ? String(window.getSelection() || '') : '';
@@ -281,8 +280,7 @@ window.addEventListener('keydown', function (e) {
     if (!jumpBtn || !messagesEl) return;
 
     const refresh = function () {
-        const farFromBottom =
-            messagesEl.scrollHeight - messagesEl.scrollTop - messagesEl.clientHeight > 240;
+        const farFromBottom = messagesEl.scrollHeight - messagesEl.scrollTop - messagesEl.clientHeight > 240;
         jumpBtn.classList.toggle('visible', farFromBottom);
     };
     messagesEl.addEventListener('scroll', refresh, { passive: true });
