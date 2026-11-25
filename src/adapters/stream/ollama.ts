@@ -114,6 +114,10 @@ export async function streamFromOllamaLegacy(
             });
         }
     } finally {
+        // Wave 053: cancelar el reader también en [done]/error/abort.
+        await reader.cancel().catch(() => {
+            /* ya cerrado */
+        });
         // Wave 015: historial/diff solo con la respuesta visible
         lastBotResponse.text = emitter.finish().answer;
     }
@@ -209,6 +213,10 @@ export async function streamOllamaChat(
             });
         }
     } finally {
+        // Wave 053: cancelar el reader también en [done]/error/abort.
+        await reader.cancel().catch(() => {
+            /* ya cerrado */
+        });
         // Wave 015: el loop del agente recibe SOLO la respuesta visible; el
         // razonamiento ya se mostró en el chat como bloque colapsable.
         lastBotResponse.text = emitter.finish().answer;

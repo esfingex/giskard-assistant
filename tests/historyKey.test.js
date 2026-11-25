@@ -39,3 +39,14 @@ test('isolate=true sin datos: fallbacks sanos (unknown), nunca clave vacía', ()
     assert.equal(h.buildTabHistoryKey(undefined, undefined, undefined, true), '_main::unknown::unknown');
     assert.equal(h.buildTabHistoryKey('tab-1', '', '', true), 'tab-1::unknown::unknown');
 });
+
+test('resolveHistoryKey: la clave aislada manda y el abort no cae a tabId (wave 053)', () => {
+    // Con isolateHistoryByModel, el turno guarda/lee con la clave compuesta.
+    assert.equal(h.resolveHistoryKey('tab-1::modelo::proveedor', 'tab-1'), 'tab-1::modelo::proveedor');
+    // Sin clave explícita, continuidad por pestaña (comportamiento histórico).
+    assert.equal(h.resolveHistoryKey(undefined, 'tab-1'), 'tab-1');
+    assert.equal(h.resolveHistoryKey('', 'tab-1'), 'tab-1');
+    // Sin nada: clave base, nunca vacía.
+    assert.equal(h.resolveHistoryKey(undefined, undefined), '_main');
+    assert.equal(h.resolveHistoryKey('   ', '  '), '_main');
+});

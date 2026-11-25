@@ -246,7 +246,11 @@ export async function agentLoopOllama(
 
         // Wave 013/025 (paridad): abort y respuesta vacía cortan sin tocar el
         // historial; done/blocking/budget persisten el turno exactamente igual.
-        if (result.reason === 'aborted' || result.reason === 'empty-reply') return;
+        // Wave 053: también limpian la status bar (antes quedaba "generando").
+        if (result.reason === 'aborted' || result.reason === 'empty-reply') {
+            clearAgentActivity();
+            return;
+        }
 
         const finalReply = result.finalReply;
 
@@ -267,7 +271,10 @@ export async function agentLoopOllama(
         view.webview.postMessage({ type: 'streamComplete', model, tabId, hostManaged: true });
         await ctx.maybeAutoTriggerDiff(userPrompt, finalReply, extractedPath, includeActiveFile);
     } catch (err: any) {
-        if (err.name === 'AbortError') return;
+        if (err.name === 'AbortError') {
+            clearAgentActivity();
+            return;
+        }
         clearAgentActivity();
         if (view) {
             view.webview.postMessage({

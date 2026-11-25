@@ -44,6 +44,8 @@ export async function streamFromGiskardSys(
     );
 
     const emitter = createThinkingEmitter(view, targetModel, tabId);
+    // Wave 053: reader fuera del try para cancelarlo en finally.
+    let reader: ReadableStreamDefaultReader<Uint8Array> | null = null;
     try {
         const response = await fetch(streamUrl, {
             method: 'POST',
@@ -64,11 +66,10 @@ export async function streamFromGiskardSys(
 
         view.webview.postMessage({ type: 'streamStatus', phase: 'connected', isLocal: true, tabId });
 
-        const reader = response.body.getReader();
+        reader = response.body.getReader();
         const decoder = new TextDecoder('utf-8');
         let buffer = '';
         let streamDone = false;
-
         const handleLine = (line: string): void => {
             const trimmed = line.trim();
             if (!trimmed || trimmed.startsWith(':') || !trimmed.startsWith('data:')) return;
@@ -132,6 +133,12 @@ export async function streamFromGiskardSys(
             });
         }
     } finally {
+        // Wave 053: cancelar el reader también en [DONE]/error/abort.
+        if (reader) {
+            await reader.cancel().catch(() => {
+                /* ya cerrado */
+            });
+        }
         // También en abort/error: el caller conserva la respuesta parcial.
         lastBotResponse.text = emitter.finish().answer;
     }

@@ -22,6 +22,7 @@ import {
     parseChatSseData,
     resolveChatEndpoint
 } from '../../core/chatTransport';
+import { resolveHistoryKey } from '../../core/chatHistory';
 import { clearAgentActivity } from '../statusBar';
 import { fetchWithRetry } from './http';
 import { createThinkingEmitter } from './thinking';
@@ -77,7 +78,9 @@ export async function streamFromRemoteApi(
 
     // Memoria conversacional: el chat remoto reenvía el historial del tab
     // (antes mandaba un solo mensaje user — amnesia total entre turnos).
-    const priorHistory = ctx.getTabHistory ? ctx.getTabHistory(ctx.historyKey || tabId) : [];
+    const priorHistory = ctx.getTabHistory
+        ? ctx.getTabHistory(resolveHistoryKey(ctx.historyKey, tabId))
+        : [];
     let history = trimHistory(priorHistory, Math.floor(promptBudget * 0.55));
     const questionTokens = estimateTokens(fullPrompt);
     if (messagesTokenCost(history) + questionTokens > promptBudget) {
@@ -118,6 +121,15 @@ export async function streamFromRemoteApi(
         modelLower.includes('235b') ||
         modelLower.includes('200b');
     const timeoutMs = isLargeModel ? 300000 : 90000;
+    // Wave 053: tras el primer token el timeout de TTFB ya no cubre nada.
+    // Si el proveedor deja de enviar bytes, el chat quedaba colgado para
+    // siempre; este watchdog aborta la lectura y reporta el estancamiento.
+    const idleTimeoutMs =
+        typeof ctx.idleTimeoutMs === 'number' && ctx.idleTimeoutMs > 0
+            ? ctx.idleTimeoutMs
+            : isLargeModel
+              ? 300000
+              : 120000;
 
     // Wave 014: el timeout solo cubre el TIME-TO-FIRST-TOKEN (se cancela al
     // conectar). Para que la espera de cola no parezca cuelgue, latido visible
@@ -147,6 +159,17 @@ export async function streamFromRemoteApi(
     // Wave 032: finish_reason del proveedor ('length'/'max_tokens' = corte
     // por tope de salida — el texto se truncó de verdad y hay que decirlo).
     let lastFinish: string | undefined;
+    // Wave 053: el reader se declara fuera del try para cancelarlo en finally
+    // (antes quedaba vivo tras [DONE], abort o error a mitad de stream).
+    let reader: ReadableStreamDefaultReader<Uint8Array> | null = null;
+    let idleTimer: ReturnType<typeof setTimeout> | null = null;
+    let idleTimedOut = false;
+    const clearIdleTimer = (): void => {
+        if (idleTimer) {
+            clearTimeout(idleTimer);
+            idleTimer = null;
+        }
+    };
 
     try {
         const response = await fetchWithRetry(
@@ -213,17 +236,26 @@ export async function streamFromRemoteApi(
         // timer al conectar dejaba el chat colgado indefinidamente.
 
         view.webview.postMessage({ type: 'streamStatus', phase: 'connected', isLocal: false, tabId });
-        const reader = response.body.getReader();
+        reader = response.body.getReader();
         const decoder = new TextDecoder('utf-8');
         emitter = createThinkingEmitter(view, model, tabId);
         let buffer = '';
         let streamDone = false;
+        const armIdleTimer = (): void => {
+            if (streamDone) return;
+            clearIdleTimer();
+            idleTimer = setTimeout(() => {
+                idleTimedOut = true;
+                ctx.abortController.abort();
+            }, idleTimeoutMs);
+        };
 
         const handleData = (rawData: string): void => {
             const delta = parseChatSseData(endpoint.protocol, rawData);
             if (delta.error) throw new Error(delta.error);
             if (delta.done) {
                 streamDone = true;
+                clearIdleTimer();
                 return;
             }
             if (delta.finish) {
@@ -241,6 +273,8 @@ export async function streamFromRemoteApi(
                     model,
                     ms: Date.now() - queueStartedAt
                 });
+                // El TTFB ya no aplica: desde acá vigila la inactividad.
+                armIdleTimer();
             }
             // Razonamiento y contenido pueden venir en el mismo chunk.
             if (delta.reasoning) emitter!.push(delta.reasoning, true);
@@ -250,6 +284,8 @@ export async function streamFromRemoteApi(
         while (!streamDone) {
             const { done, value } = await reader.read();
             if (done) break;
+            // Cualquier chunk (incluido un keepalive `:`) demuestra vida.
+            if (firstTokenSeen) armIdleTimer();
 
             buffer += decoder.decode(value, { stream: true });
             const lines = buffer.split('\n');
@@ -263,6 +299,15 @@ export async function streamFromRemoteApi(
         }
         if (buffer.trim() && !streamDone && buffer.trim().startsWith('data:')) {
             handleData(buffer.trim().slice(5).trim());
+        }
+
+        // Wave 053: el stream terminó (o el modelo cerró); liberar el reader
+        // antes del diff, que puede disparar auto-verify y tardar minutos.
+        clearIdleTimer();
+        if (reader) {
+            await reader.cancel().catch(() => {
+                /* ya cerrado */
+            });
         }
 
         // Wave 015: cierra el bloque de razonamiento (si quedó abierto) y usa
@@ -309,7 +354,7 @@ export async function streamFromRemoteApi(
         });
 
         ctx.saveTabHistory?.(
-            ctx.historyKey || tabId,
+            resolveHistoryKey(ctx.historyKey, tabId),
             historyUserContent(userPrompt || fullPrompt, ctx.autoFollowUp),
             answerText
         );
@@ -321,6 +366,7 @@ export async function streamFromRemoteApi(
                 /* best-effort: un fallo del diff no debe marcar el stream como error */
             });
     } catch (err: any) {
+        clearIdleTimer();
         const partial = emitter ? emitter.finish().answer : ctx.lastBotResponse.text || '';
         ctx.lastBotResponse.text = partial;
         // Wave 036: el error entra al anillo de diagnóstico (abort del
@@ -329,13 +375,18 @@ export async function streamFromRemoteApi(
             kind: err?.name === 'AbortError' ? 'info' : 'error',
             model,
             detail: (err?.name === 'AbortError'
-                ? 'cancelado por el usuario'
+                ? idleTimedOut
+                    ? 'stream estancado (watchdog de inactividad)'
+                    : timedOut
+                      ? 'timeout esperando el primer token'
+                      : 'cancelado por el usuario'
                 : String(err?.message || err).slice(0, 200))
         });
 
         if (err?.name === 'AbortError') {
             if (timedOut) {
                 const waited = Math.round(timeoutMs / 1000);
+                clearAgentActivity();
                 view.webview.postMessage({
                     type: 'streamError',
                     model,
@@ -347,11 +398,27 @@ export async function streamFromRemoteApi(
                 return;
             }
 
+            // Wave 053: el proveedor dejó de enviar datos tras el primer
+            // token. No es un abort del usuario: se reporta y se conserva lo
+            // parcial (el reader se cancela en finally).
+            if (idleTimedOut) {
+                clearAgentActivity();
+                view.webview.postMessage({
+                    type: 'streamError',
+                    model,
+                    tabId,
+                    error:
+                        `⚠️ '${model}' dejó de enviar datos durante ${Math.max(1, Math.round(idleTimeoutMs / 1000))}s.\n\n` +
+                        `💡 La respuesta parcial quedó en el chat. Reintenta o elige otro modelo; si se repite, revisa la conectividad del proveedor.`
+                });
+                return;
+            }
+
             // Cancelación del usuario: NO es un error. Se conserva la respuesta
             // parcial (si la hubo) y se avisa al webview para cerrar el spinner.
             if (partial.trim()) {
                 ctx.saveTabHistory?.(
-                    tabId,
+                    resolveHistoryKey(ctx.historyKey, tabId),
                     historyUserContent(userPrompt || fullPrompt, ctx.autoFollowUp),
                     partial
                 );
@@ -366,6 +433,7 @@ export async function streamFromRemoteApi(
             return;
         }
 
+        clearAgentActivity();
         view.webview.postMessage({
             type: 'streamError',
             model,
@@ -373,8 +441,14 @@ export async function streamFromRemoteApi(
             error: `Error de API Remota (${model}): ${err?.message || err}`
         });
     } finally {
+        clearIdleTimer();
         clearInterval(heartbeatId); // sin latido colgado tras terminar/abortar
         clearTimeout(timeoutId);
+        if (reader) {
+            await reader.cancel().catch(() => {
+                /* ya cerrado */
+            });
+        }
         ctx.clearAbort();
     }
 }

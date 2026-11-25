@@ -28,3 +28,17 @@ export function buildTabHistoryKey(
         .toLowerCase() || 'unknown';
     return `${tab}::${mdl}::${provider}`;
 }
+
+/**
+ * Clave efectiva para leer/escribir el historial de un turno.
+ * `historyKey` (wave 038) manda; sin él se conserva la continuidad por
+ * pestaña. Evita que un camino use la clave aislada y otro `tabId` pelado.
+ */
+export function resolveHistoryKey(
+    historyKey: string | undefined,
+    tabId: string | undefined
+): string {
+    const explicit = (historyKey && String(historyKey).trim()) || '';
+    if (explicit) return explicit;
+    return (tabId && String(tabId).trim()) || '_main';
+}

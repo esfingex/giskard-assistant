@@ -47,6 +47,11 @@ export interface RemoteStreamContext {
     diagnosticsEnabled?: boolean;
     /** Wave 038: clave de historial (pestaña::modelo::proveedor con aislamiento opt-in). */
     historyKey?: string;
+    /**
+     * Wave 053: watchdog de inactividad tras el primer token. Default:
+     * 120 s (300 s para modelos grandes). Expuesto para tests y overrides.
+     */
+    idleTimeoutMs?: number;
     /** Hiperparámetros guardados en Settings → Modelo. */
     overrides?: ModelRuntimeOverrides;
     /** Historial del tab (para memoria conversacional del chat remoto) */
