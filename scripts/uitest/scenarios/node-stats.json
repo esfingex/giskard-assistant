@@ -1,0 +1,13 @@
+{
+    "name": "node-stats",
+    "description": "Modelo real: crear un script Node que cuente líneas, verificarlo con node --check y ejecutarlo.",
+    "workspace": "/tmp/opencode/node-demo",
+    "prompt": "crea un script stats.mjs que cuente las lineas de vademecum_2013.txt, guarde el resultado en stats.out, verificá la sintaxis con node --check y ejecutalo con node",
+    "clean": ["stats.mjs", "stats.out"],
+    "expect": [
+        { "file": "stats.mjs", "minBytes": 80 },
+        { "file": "stats.out", "minBytes": 1 }
+    ],
+    "lint": [{ "label": "node --check stats.mjs", "cmd": "node", "args": ["--check", "stats.mjs"] }],
+    "timeoutMs": 180000
+}

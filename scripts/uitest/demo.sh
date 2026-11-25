@@ -19,6 +19,15 @@ if [ "$MODE" = "real" ]; then
     # conexión real: no arrancamos proveedor falso
     export SKIP_PROVIDER=1
     export GISKARD_LOG_ROOT=/tmp/opencode/vscode-real/logs
+elif [ "$MODE" = "node" ]; then
+    SCENARIO=scripts/uitest/scenarios/node-stats.json
+    PROFILE_DIR=/tmp/opencode/vscode-real
+    EXT_DIR=/tmp/opencode/vscode-real/ext
+    WORKSPACE=/tmp/opencode/node-demo
+    CDP_PORT=9232
+    export SKIP_PROVIDER=1
+    export GISKARD_LOG_ROOT=/tmp/opencode/vscode-real/logs
+    export SEED_TXT=1
 else
     SCENARIO=scripts/uitest/scenarios/venv-full-flow.json
 fi

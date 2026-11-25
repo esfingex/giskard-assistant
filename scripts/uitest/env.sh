@@ -26,10 +26,18 @@ LOG=/tmp/opencode/uitest-env.log
 say() { echo "[env] $*" | tee -a "$LOG"; }
 
 down() {
-    # cierra SOLO la instancia del harness (perfil propio)
+    # cierra SOLO la instancia del harness (perfil propio) y espera de verdad
     pkill -f "user-data-dir=${PROFILE_DIR}" 2>/dev/null
+    for _ in $(seq 1 12); do
+        pgrep -f "user-data-dir=${PROFILE_DIR}" >/dev/null 2>&1 || break
+        sleep 1
+    done
+    if pgrep -f "user-data-dir=${PROFILE_DIR}" >/dev/null 2>&1; then
+        pkill -9 -f "user-data-dir=${PROFILE_DIR}" 2>/dev/null
+        sleep 2
+    fi
     pkill -f "fake-provider[.]mjs" 2>/dev/null
-    sleep 2
+    sleep 1
     say "ventana y proveedor cerrados"
 }
 
@@ -85,6 +93,10 @@ PY
     say "limpiando artefactos"
     rm -rf "$WORKSPACE/.venv" "$WORKSPACE/venv"
     rm -f "$WORKSPACE"/*.txt "$WORKSPACE"/pdf_to_*.py
+    # Después de limpiar: el insumo del caso Node (si el escenario lo necesita).
+    if [ "${SEED_TXT:-0}" = "1" ]; then
+        printf '%s\n' '--- Pagina 1 ---' 'VADEMECUM 2013' 'Paracetamol 500 mg' '' '--- Pagina 2 ---' 'Amoxicilina 500 mg' > "$WORKSPACE/vademecum_2013.txt"
+    fi
 
     if [ "${SKIP_PROVIDER:-0}" = "1" ]; then
         say "proveedor falso omitido (modo real)"

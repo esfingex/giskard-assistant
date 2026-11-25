@@ -15,6 +15,7 @@
 import { promises as fs } from 'node:fs';
 import * as path from 'node:path';
 import { createHash } from 'node:crypto';
+import { spawn } from 'node:child_process';
 
 const args = process.argv.slice(2);
 const flag = (name, fallback) => {
@@ -372,6 +373,28 @@ for (let run = 1; run <= runs; run++) {
         if (exp.text && !body.includes(exp.text)) failures.push(`el chat no contiene "${exp.text}"`);
     }
 
+    // Chequeo independiente del código (no confiamos en lo que dijo el modelo).
+    const lintResults = [];
+    for (const lint of scenario.lint || []) {
+        const cmd = String(lint.cmd || '');
+        const cargs = (lint.args || []).map(String);
+        const r = await new Promise((resolve) => {
+            const child = spawn(cmd, cargs, { cwd: workspace });
+            let out = '';
+            child.stdout.on('data', (d) => (out += d));
+            child.stderr.on('data', (d) => (out += d));
+            child.on('error', (err) => resolve({ code: -1, out: String(err.message) }));
+            child.on('close', (code) => resolve({ code, out }));
+        });
+        const ok = r.code === 0;
+        lintResults.push({
+            label: lint.label || `${cmd} ${cargs.join(' ')}`,
+            ok,
+            output: String(r.out || '').slice(-800)
+        });
+        if (!ok) failures.push(`lint falló: ${lint.label || cmd} (exit ${r.code})`);
+    }
+
     const lastEvent = events[events.length - 1] || '(sin eventos)';
     const report = {
         scenario: scenario.name || path.basename(scenarioPath),
@@ -379,6 +402,7 @@ for (let run = 1; run <= runs; run++) {
         startedAt: startedAt.toISOString(),
         durationMs: Date.now() - t0,
         approvals,
+        lint: lintResults,
         maxPendingCards: maxCards,
         verdict: failures.length === 0 ? 'PASS' : 'FAIL',
         failures,
