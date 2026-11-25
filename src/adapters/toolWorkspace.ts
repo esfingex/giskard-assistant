@@ -30,6 +30,14 @@ function workspaceSandboxEnabled(): boolean {
     return vscode.workspace.getConfiguration('giskard-assistant').get<boolean>('workspaceSandbox', true);
 }
 
+/** Wave 065: raíces extra permitidas (absolutas, ya saneadas por el handler). */
+function allowedWriteRoots(): string[] {
+    const raw = vscode.workspace.getConfiguration('giskard-assistant').get<string[]>('allowedWriteRoots', []);
+    return (Array.isArray(raw) ? raw : []).filter(
+        (p) => typeof p === 'string' && p.trim() && path.isAbsolute(p)
+    );
+}
+
 /** realpath tolerante: para archivos nuevos resuelve el directorio padre. */
 async function realPathForCandidate(candidate: string): Promise<string> {
     try {
@@ -48,10 +56,17 @@ async function realPathForCandidate(candidate: string): Promise<string> {
  */
 export async function isUriInsideWorkspace(uri: vscode.Uri): Promise<boolean> {
     const folders = vscode.workspace.workspaceFolders;
-    if (!folders || folders.length === 0) return false;
-    const root = await fs.promises.realpath(folders[0].uri.fsPath).catch(() => folders[0].uri.fsPath);
+    const roots = [...(folders || []).map((folder) => folder.uri.fsPath), ...allowedWriteRoots()].filter(
+        (root) => root && !isSensitivePath(root)
+    );
+    if (roots.length === 0) return false;
+
     const candidate = await realPathForCandidate(uri.fsPath);
-    return isPathInside(root, candidate);
+    for (const root of roots) {
+        const realRoot = await fs.promises.realpath(root).catch(() => path.resolve(root));
+        if (isPathInside(realRoot, candidate)) return true;
+    }
+    return false;
 }
 
 /** ¿La URI puede leerse/escribirse según el sandbox del workspace? */
@@ -181,9 +196,9 @@ export function resolveWorkspaceUri(targetPath: string): vscode.Uri | null {
     if (sandbox && raw.split(/[\\/]/).includes('..')) return null;
 
     if (path.isAbsolute(raw)) {
-        const uri = vscode.Uri.file(raw);
-        if (sandbox && !vscode.workspace.getWorkspaceFolder(uri)) return null;
-        return uri;
+        // Wave 065: la decisión de sandbox/realpath se toma en isUriAllowed/
+        // canWriteWorkspacePath (async). Acá solo se construye la URI.
+        return vscode.Uri.file(raw);
     }
 
     return vscode.Uri.joinPath(folders[0].uri, raw.replace(/^\.\//, ''));

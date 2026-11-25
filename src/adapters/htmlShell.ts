@@ -38,6 +38,9 @@ export function getHtmlForWebview(extensionUri: vscode.Uri, webview: vscode.Webv
         vscode.Uri.joinPath(extensionUri, 'media', 'chatToolResults.js')
     );
     const chatViewUri = webview.asWebviewUri(vscode.Uri.joinPath(extensionUri, 'media', 'chatView.js'));
+    const chatPermissionsUri = webview.asWebviewUri(
+        vscode.Uri.joinPath(extensionUri, 'media', 'chatPermissions.js')
+    );
 
     const i18n = loadTranslations(extensionUri);
 
@@ -48,7 +51,7 @@ export function getHtmlForWebview(extensionUri: vscode.Uri, webview: vscode.Webv
     <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src ${webview.cspSource}; connect-src 'none';">
     <style>
         html, body { height: 100%; margin: 0; padding: 0; box-sizing: border-box; overflow: hidden; font-family: var(--vscode-font-family); color: var(--vscode-editor-foreground); background: transparent; }
-        .chat-container { display: flex; flex-direction: column; height: 100%; padding: 8px; box-sizing: border-box; }
+        .chat-container { display: flex; flex-direction: column; height: 100%; padding: 8px; box-sizing: border-box; position: relative; }
         .header { display: flex; gap: 6px; margin-bottom: 6px; align-items: center; flex-shrink: 0; }
         .status-bar { display: flex; justify-content: space-between; align-items: center; font-size: 10px; opacity: 0.8; margin-bottom: 6px; padding: 2px 4px; background: var(--vscode-editor-inactiveSelectionBackground); border-radius: 4px; }
         .offline-badge { display: none; font-size: 9px; font-weight: bold; background: rgba(251,146,60,0.2); color: #fb923c; border: 1px solid rgba(251,146,60,0.4); padding: 1px 5px; border-radius: 3px; }
@@ -155,6 +158,15 @@ export function getHtmlForWebview(extensionUri: vscode.Uri, webview: vscode.Webv
         .btn-clear { color: #f87171; border-color: rgba(248,113,113,0.4); }
         .btn-send { background: var(--vscode-button-background); color: var(--vscode-button-foreground); border: none; cursor: pointer; padding: 5px 12px; font-weight: bold; }
         .btn-settings { background: transparent; border: none; cursor: pointer; font-size: 14px; padding: 2px 4px; }
+        /* Wave 065: tuerca de permisos del agente */
+        .perm-panel { display: none; position: absolute; top: 40px; right: 8px; z-index: 150; width: 300px; max-width: calc(100% - 16px); background: var(--vscode-menu-background); border: 1px solid var(--vscode-menu-border); border-radius: 6px; padding: 10px; box-shadow: 0 4px 16px rgba(0,0,0,0.45); font-size: 11px; flex-direction: column; gap: 8px; }
+        .perm-panel.open { display: flex; }
+        .perm-panel .perm-title { font-weight: 600; }
+        .perm-panel label { display: flex; flex-direction: column; gap: 4px; }
+        .perm-panel .perm-row { flex-direction: row; align-items: center; gap: 6px; }
+        .perm-panel textarea, .perm-panel input[type="number"] { width: 100%; box-sizing: border-box; resize: vertical; }
+        .perm-panel .perm-warning { color: #f59e0b; font-size: 10px; line-height: 1.4; min-height: 0; }
+        .perm-panel .perm-hint { opacity: 0.75; font-size: 10px; line-height: 1.4; }
         .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); backdrop-filter: blur(4px); z-index: 200; justify-content: center; align-items: center; }
         .modal-card { background: var(--vscode-editor-background); border: 1px solid var(--vscode-input-border); padding: 14px; border-radius: 8px; width: 94%; max-width: 520px; max-height: 88vh; resize: both; overflow: auto; min-width: 280px; min-height: 320px; display: flex; flex-direction: column; gap: 8px; box-shadow: 0 8px 32px rgba(0,0,0,0.7); }
         .modal-card h4 { margin: 0; font-size: 12px; }
@@ -368,6 +380,7 @@ export function getHtmlForWebview(extensionUri: vscode.Uri, webview: vscode.Webv
             </div>
             <div style="display: flex; gap: 4px; align-items: center; flex-shrink: 0; margin-left: 6px;">
                 <button class="btn-subtab-add" id="new-chat-btn" title="Nuevo Chat (Pestaña interna)">➕</button>
+                <button class="btn-settings" id="perm-settings-btn" title="Permisos del agente" aria-label="Permisos del agente">⚙️</button>
                 <button class="btn-clear" id="clear-ctx-btn" title="${i18n.status.clearContext}" aria-label="${i18n.status.clearContext}" style="background:transparent; border:none; cursor:pointer; font-size:13px; padding:2px 4px;">🗑️</button>
             </div>
         </div>
@@ -376,6 +389,38 @@ export function getHtmlForWebview(extensionUri: vscode.Uri, webview: vscode.Webv
             <span id="token-counter">${i18n.status.tokens}: 0</span>
             <span class="offline-badge" id="offline-badge">${i18n.status.offline}</span>
             <button class="btn-compress" id="compress-btn" title="${i18n.chat.compress}">${i18n.chat.compress}</button>
+        </div>
+
+        <!-- Wave 065: tuerca de permisos (sin abrir Settings) -->
+        <div class="perm-panel" id="perm-panel" role="dialog" aria-label="Permisos del agente">
+            <div class="perm-title">⚙️ Permisos del agente</div>
+            <label class="perm-row">
+                Tools
+                <select id="perm-tool-mode">
+                    <option value="ask">Preguntar (tarjeta)</option>
+                    <option value="auto">Automático (sin tarjeta)</option>
+                </select>
+            </label>
+            <label class="perm-row">
+                <input type="checkbox" id="perm-sandbox">
+                Solo dentro del workspace
+            </label>
+            <label>
+                Timeout de la tarjeta (segundos, 0 = sin límite)
+                <input type="number" id="perm-timeout" min="0" max="3600" step="5" value="0">
+            </label>
+            <label>
+                Raíces extra permitidas (una por línea)
+                <textarea id="perm-roots" rows="3" placeholder="/home/usuario/otro-proyecto"></textarea>
+            </label>
+            <div class="perm-hint">
+                Las raíces extra se resuelven con realpath y no pueden ser rutas sensibles.
+            </div>
+            <div class="perm-warning" id="perm-warning"></div>
+            <div class="giskard-btn-row">
+                <button id="perm-save" class="giskard-btn giskard-btn-primary">Guardar</button>
+                <button id="perm-close" class="giskard-btn giskard-btn-secondary">Cerrar</button>
+            </div>
         </div>
 
         <div class="messages" id="messages"></div>
@@ -434,6 +479,7 @@ export function getHtmlForWebview(extensionUri: vscode.Uri, webview: vscode.Webv
     <script src="${chatToolResultsUri}"></script>
     <script src="${chatRouterUri}"></script>
     <script src="${chatViewUri}"></script>
+    <script src="${chatPermissionsUri}"></script>
 </body>
 </html>`;
 }

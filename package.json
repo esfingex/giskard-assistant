@@ -30,6 +30,7 @@
         "giskard-assistant.clientToken",
         "giskard-assistant.toolPermissions",
         "giskard-assistant.workspaceSandbox",
+        "giskard-assistant.allowedWriteRoots",
         "giskard-assistant.inlineCompletionAllowRemote",
         "giskard-assistant.opencodeDelegation.enabled"
       ]
@@ -342,6 +343,15 @@
           "scope": "machine",
           "default": true,
           "description": "Sandbox del workspace: las tools del agente (read/write/glob) solo pueden tocar archivos dentro del directorio del workspace. Bloquea rutas absolutas externas y traversal '../'."
+        },
+        "giskard-assistant.allowedWriteRoots": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "scope": "machine",
+          "default": [],
+          "description": "Raíces absolutas extra permitidas para las tools (además del workspace). Se resuelven con realpath y no pueden ser rutas sensibles. Vacío = solo el workspace."
         },
         "giskard-assistant.toolPermissions": {
           "type": "string",

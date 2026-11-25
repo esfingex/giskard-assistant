@@ -93,6 +93,18 @@ export interface SaveSettingsMessage {
     apiKey?: string;
 }
 
+export interface GetPermissionSettingsMessage {
+    type: 'getPermissionSettings';
+}
+
+export interface SavePermissionSettingsMessage {
+    type: 'savePermissionSettings';
+    toolPermissions: 'ask' | 'auto';
+    workspaceSandbox: boolean;
+    toolApprovalTimeout: number;
+    allowedWriteRoots: string[];
+}
+
 export interface ClearContextMessage {
     type: 'clearContext';
 }
@@ -283,6 +295,8 @@ export type WebviewToHostMessage =
     | GetModelsMessage
     | ModelChangedMessage
     | SaveSettingsMessage
+    | GetPermissionSettingsMessage
+    | SavePermissionSettingsMessage
     | ClearContextMessage
     | GetExclusionPatternsMessage
     | SaveExclusionPatternsMessage

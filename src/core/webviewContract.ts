@@ -69,6 +69,15 @@ export interface ToolPermissionModeMessage {
     mode: 'ask' | 'auto';
 }
 
+/** Wave 065: estado completo de permisos para la tuerca del chat. */
+export interface PermissionSettingsMessage {
+    type: 'permissionSettings';
+    toolPermissions: 'ask' | 'auto';
+    workspaceSandbox: boolean;
+    toolApprovalTimeout: number;
+    allowedWriteRoots: string[];
+}
+
 /** Presupuesto anti-bucle del webview: rondas y tokens por turno */
 export interface ToolLoopLimitsMessage {
     type: 'toolLoopLimits';
@@ -272,6 +281,7 @@ export type HostToWebviewMessage =
     | ConnectionTestedMessage
     | ModelsListMessage
     | ToolPermissionModeMessage
+    | PermissionSettingsMessage
     | ToolLoopLimitsMessage
     | SettingsErrorMessage
     | ActionResultMessage

@@ -174,6 +174,11 @@ window.addEventListener('message', (event) => {
         case 'toolPermissionMode':
             _toolPermissionMode = message.mode === 'auto' ? 'auto' : 'ask';
             break;
+        case 'permissionSettings':
+            if (typeof applyPermissionSettings === 'function') {
+                applyPermissionSettings(message);
+            }
+            break;
 
         case 'chatConfig':
             // Wave 039: modo de historial — al cambiar de modelo con aislamiento

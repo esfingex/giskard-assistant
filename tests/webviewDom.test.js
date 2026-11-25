@@ -31,3 +31,17 @@ test('wave 039: jump-to-bottom existe y chatView.js lo cablea al scroll', () => 
     assert.match(chatView, /addEventListener\('scroll'/, 'escucha el scroll de #messages');
     assert.match(chatView, /top:\s*messagesEl\.scrollHeight/, 'el clic lleva al final');
 });
+
+test('wave 065: la tuerca de permisos existe y está cableada', () => {
+    const perms = fs.readFileSync(path.join(root, 'media', 'chatPermissions.js'), 'utf8');
+    const router = fs.readFileSync(path.join(root, 'media', 'chatRouter.js'), 'utf8');
+    assert.match(htmlShell, /id="perm-settings-btn"/);
+    assert.match(htmlShell, /id="perm-panel"/);
+    assert.match(htmlShell, /id="perm-tool-mode"/);
+    assert.match(htmlShell, /id="perm-sandbox"/);
+    assert.match(htmlShell, /id="perm-roots"/);
+    assert.match(perms, /type: 'getPermissionSettings'/);
+    assert.match(perms, /type: 'savePermissionSettings'/);
+    assert.match(perms, /applyPermissionSettings/);
+    assert.match(router, /case 'permissionSettings'/);
+});

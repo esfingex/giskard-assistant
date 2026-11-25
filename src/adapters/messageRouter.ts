@@ -59,6 +59,7 @@ import {
     handleToolGlob
 } from './toolHandlers';
 import { AgentLoopContext } from './agentLoop';
+import { handleSavePermissionSettings, sendPermissionSettings } from './permissionSettingsHandlers';
 
 /** Explicit dependency bag passed by the chat adapter. */
 export interface ChatRouterDeps {
@@ -179,6 +180,12 @@ export function setWebviewMessageListener(webview: vscode.Webview, deps: ChatRou
                     break;
                 case 'saveSettings':
                     await handleSaveSettings(deps.stateCtx(), data.provider, data.baseUrl, data.apiKey);
+                    break;
+                case 'getPermissionSettings':
+                    sendPermissionSettings(deps.getView());
+                    break;
+                case 'savePermissionSettings':
+                    await handleSavePermissionSettings(deps.getView(), data);
                     break;
                 case 'clearContext':
                     deps.abortActive();
