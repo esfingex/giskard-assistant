@@ -34,7 +34,9 @@ function handleToolResultMessage(message) {
                     'ERROR leyendo el archivo: ' + message.error
                 );
             } else {
-                vscode.postMessage({ type: 'openFile', relativePath: message.path });
+                // Wave 073: leer para explorar NO debe abrir el archivo en el
+                // editor (con un barrido de 20 archivos te llena de pestañas).
+                // Sólo write_file / diff abren, que es cuando estás editando.
                 appendActivityPill(
                     'Read 1 file ➔ <code>' +
                         escapeHtml(message.path) +
