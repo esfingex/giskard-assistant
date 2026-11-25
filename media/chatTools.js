@@ -135,13 +135,26 @@ function dispatchToolCalls(toolCalls) {
         // Los harness de test cargan este archivo sin chatState/chatUtils.
         const seenCalls = typeof _turnToolCalls === 'undefined' ? null : _turnToolCalls;
         const callKey = turnToolCallKey(action, call);
-        if (seenCalls && seenCalls.indexOf(callKey) !== -1) {
+        // Wave 081: las tools de efecto pueden fallar y el modelo tiene derecho
+        // a reintentar UNA vez con los mismos argumentos (pip install que falló
+        // por otra razón). Las de lectura se bloquean al segundo intento.
+        const effectful = action === 'exec' || action === 'write_file' || action === 'edit_file';
+        const maxSame = effectful ? 2 : 1;
+        const entry = seenCalls
+            ? seenCalls.filter(function (e) {
+                  return e.key === callKey;
+              })[0] || null
+            : null;
+        if (entry && entry.count >= maxSame) {
             const turnResults = typeof _turnToolResults === 'undefined' ? [] : _turnToolResults;
             const prev = turnResults
                 .slice()
                 .reverse()
                 .find(function (t) {
-                    return String(t.path || '').indexOf(String(call.path || '')) === 0;
+                    return (
+                        String(t.path || '').indexOf('repetida:') !== 0 &&
+                        String(t.path || '').indexOf(String(call.path || '')) === 0
+                    );
                 });
             appendSystemMessage(
                 '🔁 <b>' +
@@ -160,7 +173,10 @@ function dispatchToolCalls(toolCalls) {
             );
             return;
         }
-        if (seenCalls) seenCalls.push(callKey);
+        if (seenCalls) {
+            if (entry) entry.count++;
+            else seenCalls.push({ key: callKey, count: 1 });
+        }
         switch (action) {
             case 'read_file':
                 appendActivityPill('Leyendo <code>' + escapeHtml(call.path) + '</code>...', '📖');
@@ -292,7 +308,15 @@ function dispatchToolCalls(toolCalls) {
                     : Array.isArray(args.args)
                       ? args.args
                       : [];
-                var cmdStr = (call.command || '') + ' ' + cmdArgs.join(' ');
+                // Wave 079: el modelo manda todo en `command` ("python stats.py");
+                // se separa para que el host reciba binario + args.
+                var splitCmd =
+                    typeof splitCommandLine === 'function'
+                        ? splitCommandLine(call.command || '')
+                        : { command: call.command || '', args: [] };
+                var binCmd = splitCmd.command || call.command || '';
+                if (cmdArgs.length === 0 && splitCmd.args.length > 0) cmdArgs = splitCmd.args;
+                var cmdStr = (binCmd + ' ' + cmdArgs.join(' ')).trim();
                 // Modo 'auto': confianza sin tarjeta (setting giskard-assistant.toolPermissions)
                 if (_toolPermissionMode === 'auto') {
                     appendSystemMessage(
@@ -303,7 +327,7 @@ function dispatchToolCalls(toolCalls) {
                     );
                     vscode.postMessage({
                         type: 'toolExec',
-                        command: call.command,
+                        command: binCmd,
                         args: cmdArgs,
                         id: Date.now()
                     });
@@ -312,7 +336,7 @@ function dispatchToolCalls(toolCalls) {
                 // Gate real (wave 012): sin aprobacion NO se ejecuta.
                 showToolApprovalCard(
                     'Ejecutar comando: <code>' + escapeHtml(cmdStr) + '</code>',
-                    'Se ejecutara en el sandbox de giskard-sys (jail de rutas y whitelist).',
+                    'Se ejecuta en el workspace, sin shell (args literales), con timeout.',
                     () => {
                         appendSystemMessage(
                             '✅ Aprobado: ejecutando <code>' + escapeHtml(cmdStr) + '</code>',
@@ -320,7 +344,7 @@ function dispatchToolCalls(toolCalls) {
                         );
                         vscode.postMessage({
                             type: 'toolExec',
-                            command: call.command,
+                            command: binCmd,
                             args: cmdArgs,
                             id: Date.now()
                         });
@@ -340,11 +364,36 @@ function dispatchToolCalls(toolCalls) {
                 );
                 break;
             }
-            default:
+            default: {
+                // Wave 080: el modelo llamaba tools de MCP (mcp_localhost_exec)
+                // que el chat no puede invocar. El mensaje ahora le dice qué sí
+                // puede usar, para que corrija en la siguiente ronda.
+                const supported = 'read_file, write_file, edit_file, list_dir, search, glob, exec, plan';
+                const mcpHint = /^mcp_/i.test(action || '')
+                    ? ' Las tools de MCP todavía no están conectadas al chat: para comandos usá <code>exec</code>.'
+                    : '';
                 appendSystemMessage(
-                    '⚠️ Acción de tool no soportada: <code>' + escapeHtml(action || 'sin acción') + '</code>',
+                    '⚠️ Acción de tool no soportada: <code>' +
+                        escapeHtml(action || 'sin acción') +
+                        '</code>.' +
+                        mcpHint +
+                        ' Disponibles: <code>' +
+                        supported +
+                        '</code>.',
                     '⚠️'
                 );
+                if (typeof queueToolFeedback === 'function') {
+                    queueToolFeedback(
+                        'tool no soportada ' + (action || ''),
+                        'La tool "' +
+                            (action || '') +
+                            '" no existe (o todavía no está conectada) en este cliente. Tools disponibles: ' +
+                            supported +
+                            '. Para ejecutar un comando usá exec con {"command":"<binario>","args":["..."]}.'
+                    );
+                }
+                break;
+            }
         }
     }
 }

@@ -1,13 +1,22 @@
 /**
- * Wave 058 — handleToolExec manda cwd del workspace al /exec.
- * Mockea vscode + fetch; ejercita el handler compilado.
+ * Wave 079 — `exec` corre LOCAL en el workspace.
+ *
+ * Antes se delegaba al `/exec` del connector y su allowlist devolvía
+ * 403 ("Comando no permitido para la IA/Cliente 'vscode-assistant': pip
+ * install pdfplumber"). giskard-sys queda como proveedor de modelos: sus
+ * políticas son para sus propios agentes.
+ *
+ * También cubre el split comando/args: el modelo manda todo en `command`.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
+const vm = require('node:vm');
 const Module = require('node:module');
 
-const workspaceRoot = '/tmp/giskard-exec-workspace';
+const workspaceRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'giskard-exec-'));
 
 const vscodeStub = {
     workspace: {
@@ -38,32 +47,71 @@ Module._load = function (request, parent, isMain) {
     return originalLoad.call(this, request, parent, isMain);
 };
 const handlers = require(path.join(__dirname, '..', 'out', 'adapters', 'toolHandlers.js'));
+const localExec = require(path.join(__dirname, '..', 'out', 'core', 'localExec.js'));
 Module._load = originalLoad;
 
-const originalFetch = global.fetch;
-test.after(() => {
-    global.fetch = originalFetch;
+function viewCollector() {
+    const posted = [];
+    return { posted, view: { webview: { postMessage: (m) => posted.push(m) } } };
+}
+
+test('wave 079: exec corre en el cwd del workspace (sin connector)', async () => {
+    const { posted, view } = viewCollector();
+    await handlers.handleToolExec(view, 'node', ['-e', 'process.stdout.write(process.cwd())'], 7);
+    const msg = posted.pop();
+    assert.equal(msg.type, 'toolExecResult');
+    assert.equal(String(msg.output).trim(), workspaceRoot, 'el cwd es el del workspace');
 });
 
-test('wave 058: handleToolExec manda cwd del workspace', async () => {
-    let captured;
-    global.fetch = async (url, init) => {
-        captured = { url: String(url), body: JSON.parse(String(init.body)) };
-        return {
-            ok: true,
-            status: 200,
-            statusText: 'OK',
-            headers: { get: () => 'application/json' },
-            text: async () => JSON.stringify({ success: true, data: 'ok' })
-        };
+test('wave 079: exit != 0 devuelve error al modelo, no un falso OK', async () => {
+    const { posted, view } = viewCollector();
+    await handlers.handleToolExec(view, 'node', ['-e', 'process.exit(3)'], 8);
+    const msg = posted.pop();
+    assert.match(String(msg.error), /código 3|codigo 3/);
+});
+
+test('wave 079: comando inexistente da un error accionable', async () => {
+    const { posted, view } = viewCollector();
+    await handlers.handleToolExec(view, 'giskard-no-existe-xyz', [], 9);
+    const msg = posted.pop();
+    assert.match(String(msg.error), /No se encontró/);
+});
+
+test('wave 079: "python stats.py" se separa en comando + args', () => {
+    const parsed = localExec.normalizeExec('python stats.py --flag', []);
+    assert.equal(parsed.command, 'python');
+    assert.deepEqual(parsed.args, ['stats.py', '--flag']);
+    assert.equal(parsed.error, undefined);
+});
+
+test('wave 079: comando con metacaracteres de shell se rechaza', () => {
+    const parsed = localExec.normalizeExec('rm;reboot', []);
+    assert.match(String(parsed.error), /metacaracteres/);
+});
+
+test('wave 079: el split del webview y el del host dan lo mismo', () => {
+    const sandbox = {
+        console,
+        acquireVsCodeApi: () => ({ postMessage() {} }),
+        document: { addEventListener() {}, getElementById: () => null },
+        window: { addEventListener() {} }
     };
-
-    const posted = [];
-    const view = { webview: { postMessage: (message) => posted.push(message) } };
-    await handlers.handleToolExec(view, 'npm', ['test'], 7);
-
-    assert.equal(captured.body.command, 'npm');
-    assert.deepEqual(captured.body.args, ['test']);
-    assert.equal(captured.body.cwd, workspaceRoot);
-    assert.equal(posted.pop().output, 'ok');
+    vm.createContext(sandbox);
+    vm.runInContext(
+        fs.readFileSync(path.join(__dirname, '..', 'media', 'chatUtils.js'), 'utf8'),
+        sandbox
+    );
+    const cases = [
+        'python stats.py',
+        'npm run build -- --watch',
+        'git commit -m "mensaje con espacios"',
+        "pytest -k 'no lento'",
+        ''
+    ];
+    for (const input of cases) {
+        const js = sandbox.splitCommandLine(input);
+        const host = localExec.splitCommandLine(input);
+        // objetos de otro realm: comparar serializado
+        assert.equal(JSON.stringify(js), JSON.stringify(host), `divergen en: ${input}`);
+    }
 });

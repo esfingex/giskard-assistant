@@ -49,8 +49,9 @@ test('wave 072: write_file sólo se considera repetida si el contenido es igual'
 
 test('wave 072: el dispatcher corta la repetición y el reset limpia el registro', () => {
     const tools = read('chatTools.js');
-    assert.match(tools, /if \(seenCalls && seenCalls\.indexOf\(callKey\) !== -1\) \{/);
-    assert.match(tools, /if \(seenCalls\) seenCalls\.push\(callKey\);/);
+    assert.match(tools, /if \(entry && entry\.count >= maxSame\) \{/);
+    assert.match(tools, /seenCalls\.push\(\{ key: callKey, count: 1 \}\);/);
+    assert.match(tools, /const maxSame = effectful \? 2 : 1;/);
     assert.match(tools, /NO vuelvas a llamarla\. Continúa con el siguiente paso/);
     assert.match(read('chatMessages.js'), /_turnToolCalls = \[\];/);
     assert.match(read('chatToolFollowUp.js'), /NO las repitas con los mismos argumentos/);

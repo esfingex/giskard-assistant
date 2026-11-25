@@ -5,14 +5,14 @@
 
 import * as vscode from 'vscode';
 import * as path from 'path';
-import { getConnectorUrl, getClientId, fetchWithTimeout, getExclusionPatterns } from '../core/api';
+import { getExclusionPatterns } from '../core/api';
 import { isExcludedPath } from '../core/exclusions';
 import { isSensitivePath } from '../core/security';
 import { isBinaryPath } from '../core/fileKind';
-import { readGiskardEnvelope } from '../core/httpJson';
 import { appendAppLog } from '../core/appLog';
 import { applyTextReplacement } from '../core/textEdits';
 import { formatReadWindow, readLineWindow } from '../core/readWindow';
+import { normalizeExec, resolveExecCwd, runLocalCommand } from '../core/localExec';
 // Ciclo ESM seguro: function declarations hoisted, sin uso a nivel de evaluación de módulo.
 import { applyCodeToDocument } from './toolApply';
 import {
@@ -277,25 +277,31 @@ export async function handleToolExec(
         return;
     }
     try {
-        // Wave 058: /exec corre en el cwd del backend; sin cwd explícito,
-        // npm/cargo buscan el proyecto equivocado. Igual que autoVerify,
-        // mandamos la raíz del workspace abierto.
-        // Wave 028: readGiskardEnvelope evita el SyntaxError crudo de res.json()
-        // cuando el backend/proxy devuelve HTML o texto.
+        // Wave 079: el comando corre LOCAL, en el cwd del workspace. El
+        // connector queda sólo como proveedor de modelos: su allowlist es para
+        // sus propios agentes, no para el chat.
         const folder = vscode.workspace.workspaceFolders?.[0];
-        const res = await fetchWithTimeout(`${getConnectorUrl()}/exec`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'X-Client-Id': getClientId() },
-            body: JSON.stringify({
-                command,
-                args,
-                ...(folder?.uri.fsPath ? { cwd: folder.uri.fsPath } : {})
-            })
+        const normalized = normalizeExec(command, args);
+        if (normalized.error) throw new Error(normalized.error);
+        const bin = normalized.command;
+        const argv = normalized.args;
+        const cfg = vscode.workspace.getConfiguration('giskard-assistant');
+        const timeoutSec = Math.max(1, Math.min(3600, Number(cfg.get<number>('execTimeoutSec', 120)) || 120));
+        const res = await runLocalCommand(bin, argv, {
+            cwd: resolveExecCwd(folder?.uri.fsPath),
+            timeoutMs: timeoutSec * 1000
         });
-        const data = await readGiskardEnvelope(res);
-        if (!data.success) throw new Error(String(data.error || 'Error ejecutando comando'));
-        appendAppLog(`exec OK: ${command} ${args.join(' ')}`.trim());
-        view.webview.postMessage({ type: 'toolExecResult', id, command, output: data.data });
+        const line = `${bin} ${argv.join(' ')}`.trim();
+        if (!res.success) {
+            appendAppLog(`exec ERROR: ${line}: ${res.error || 'falló'}`);
+            // Wave 081: sin la salida el modelo no puede corregir (sólo veía
+            // "Salió con código 1"). Se manda el tail del stdout/stderr.
+            const raw = String(res.output || '').trim();
+            const tail = raw.split('\n').slice(-15).join('\n').slice(-1500);
+            throw new Error((res.error || 'Error ejecutando comando') + (tail ? `\n${tail}` : ''));
+        }
+        appendAppLog(`exec OK: ${line}`);
+        view.webview.postMessage({ type: 'toolExecResult', id, command: bin, output: res.output || '' });
     } catch (err: any) {
         appendAppLog(`exec ERROR: ${command} ${args.join(' ')}: ${err?.message || err}`.trim());
         view.webview.postMessage({ type: 'toolExecResult', id, command, error: err.message });

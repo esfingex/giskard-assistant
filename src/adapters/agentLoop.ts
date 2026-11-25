@@ -16,7 +16,7 @@ import { buildChatMessages, trimHistory, ChatMessage } from '../core/contextWind
 import { calculateLoopBudget } from '../core/agentBudget';
 import { clampToolRounds, DEFAULT_MAX_TOOL_ROUNDS } from '../core/toolBudget';
 import { runAgentLoopCore, toolTargetOf } from '../core/agentLoopCore';
-import { readGiskardEnvelope } from '../core/httpJson';
+import { runLocalCommand } from '../core/localExec';
 import { executeReadOnlyTool } from './toolHandlers';
 import { setAgentActivity, clearAgentActivity } from './statusBar';
 
@@ -293,37 +293,25 @@ export async function autoVerifyAndFix(ctx: AgentLoopContext): Promise<void> {
     });
 
     try {
-        const res = await fetchWithTimeout(
-            `${getConnectorUrl()}/exec`,
-            {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'X-Client-Id': getClientId() },
-                body: JSON.stringify({
-                    command: cmd,
-                    args: ['test'],
-                    // Wave 034: /exec corre en el cwd del backend — sin cwd
-                    // explícito, npm no encontraba package.json ("Missing
-                    // script: test") y el verificador perseguía fallos
-                    // fantasmas hasta techar el límite (flood 🛑).
-                    cwd: root.fsPath
-                })
-            },
-            180000
-        );
-        const data = await readGiskardEnvelope(res);
-        if (!data || !data.success) {
+        // Wave 079: la verificación corre local en el workspace; el connector
+        // no interviene (su allowlist es para sus propios agentes).
+        const res = await runLocalCommand(cmd, ['test'], {
+            cwd: root.fsPath,
+            timeoutMs: 180000
+        });
+        const out: string = res.output || '';
+        if (res.success) {
+            _verifyIterations = 0;
+            view.webview.postMessage({ type: 'streamToken', token: `✅ Tests pasaron.\n`, model, tabId });
+            return;
+        }
+        if (!out.trim()) {
             view.webview.postMessage({
                 type: 'streamToken',
-                token: `⚠️ No se pudieron correr tests: ${(data && data.error) || 'error'}\n`,
+                token: `⚠️ No se pudieron correr tests: ${res.error || 'error'}\n`,
                 model,
                 tabId
             });
-            return;
-        }
-        const out: string = typeof data.data === 'string' ? data.data : '';
-        if (out.includes('EXIT CODE: 0')) {
-            _verifyIterations = 0;
-            view.webview.postMessage({ type: 'streamToken', token: `✅ Tests pasaron.\n`, model, tabId });
             return;
         }
         const tail = out.split('\n').filter(Boolean).slice(-8).join('\n');

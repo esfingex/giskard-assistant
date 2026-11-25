@@ -1,0 +1,174 @@
+/**
+ * Giskard Assistant VSCode Extension — Core: ejecución local de comandos
+ * Copyright (C) 2025-2026 Giskard Project
+ *
+ * Wave 079: la extensión ya no delega `exec` al connector. giskard-sys es
+ * proveedor de modelos y dueño de sus propias políticas; correr un `pip
+ * install` del chat no debería chocar con su allowlist. El comando corre en
+ * el workspace, con cwd explícito, sin shell (args literales) y con timeout.
+ */
+
+import { spawn } from 'child_process';
+import * as path from 'path';
+
+export interface LocalExecResult {
+    success: boolean;
+    output?: string;
+    error?: string;
+}
+
+export interface LocalExecOptions {
+    cwd: string;
+    timeoutMs?: number;
+    maxOutputBytes?: number;
+}
+
+const DEFAULT_TIMEOUT_MS = 120_000;
+const DEFAULT_MAX_OUTPUT = 128 * 1024;
+/** Metacaracteres de shell: con shell:false no se interpretan, pero un
+ *  comando con estos caracteres casi siempre es un error del modelo. */
+const SHELL_META = /[|&;<>()`$\n\r]/;
+
+/**
+ * Separa "python stats.py --flag" en comando + args respetando comillas
+ * simples y dobles. Se usa cuando el modelo manda todo en `command`.
+ */
+export function splitCommandLine(input: string): { command: string; args: string[] } {
+    const text = String(input || '').trim();
+    if (!text) return { command: '', args: [] };
+    const out: string[] = [];
+    let current = '';
+    let quote: '"' | "'" | null = null;
+    for (let i = 0; i < text.length; i++) {
+        const ch = text[i];
+        if (quote) {
+            if (ch === quote) quote = null;
+            else current += ch;
+            continue;
+        }
+        if (ch === '"' || ch === "'") {
+            quote = ch;
+            continue;
+        }
+        if (/\s/.test(ch)) {
+            if (current) {
+                out.push(current);
+                current = '';
+            }
+            continue;
+        }
+        current += ch;
+    }
+    if (current) out.push(current);
+    return { command: out[0] || '', args: out.slice(1) };
+}
+
+/** Normaliza el par command/args que llega del webview. */
+export function normalizeExec(
+    command: string,
+    args: string[]
+): { command: string; args: string[]; error?: string } {
+    let bin = String(command || '').trim();
+    let argv = (Array.isArray(args) ? args : []).map((a) => String(a ?? ''));
+    if (bin && /\s/.test(bin)) {
+        const split = splitCommandLine(bin);
+        bin = split.command;
+        argv = split.args.concat(argv);
+    }
+    if (!bin) return { command: '', args: [], error: 'Comando vacío.' };
+    if (SHELL_META.test(bin) || bin.includes(' '))
+        return {
+            command: bin,
+            args: argv,
+            error: `Comando inválido (metacaracteres de shell): ${bin}`
+        };
+    if (argv.some((a) => a.includes('\0')))
+        return { command: bin, args: argv, error: 'Argumento inválido (NUL).' };
+    return { command: bin, args: argv };
+}
+
+/**
+ * Ejecuta un comando local sin shell. Devuelve stdout+stderr combinado (con
+ * tope) y falla con mensaje claro en ENOENT o timeout.
+ */
+export function runLocalCommand(
+    command: string,
+    args: string[],
+    options: LocalExecOptions
+): Promise<LocalExecResult> {
+    const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+    const maxOutput = options.maxOutputBytes ?? DEFAULT_MAX_OUTPUT;
+    return new Promise((resolve) => {
+        let output = '';
+        let bytes = 0;
+        let truncated = false;
+        let settled = false;
+
+        const finish = (result: LocalExecResult) => {
+            if (settled) return;
+            settled = true;
+            resolve(result);
+        };
+
+        let child;
+        try {
+            child = spawn(command, args, {
+                cwd: options.cwd,
+                shell: false,
+                env: { ...process.env, GIT_TERMINAL_PROMPT: '0' }
+            });
+        } catch (err: any) {
+            finish({ success: false, error: `No se pudo ejecutar '${command}': ${err?.message || err}` });
+            return;
+        }
+
+        const append = (chunk: Buffer) => {
+            if (truncated) return;
+            bytes += chunk.length;
+            if (bytes > maxOutput) {
+                output += chunk.subarray(0, Math.max(0, maxOutput - (bytes - chunk.length))).toString('utf8');
+                output += '\n… [salida recortada]';
+                truncated = true;
+                return;
+            }
+            output += chunk.toString('utf8');
+        };
+
+        child.stdout?.on('data', append);
+        child.stderr?.on('data', append);
+
+        const timer = setTimeout(() => {
+            try {
+                child.kill('SIGKILL');
+            } catch {
+                /* ya terminó */
+            }
+            finish({
+                success: false,
+                output,
+                error: `Timeout: el comando superó ${Math.round(timeoutMs / 1000)}s`
+            });
+        }, timeoutMs);
+
+        child.on('error', (err: any) => {
+            clearTimeout(timer);
+            const hint =
+                err?.code === 'ENOENT'
+                    ? `No se encontró '${command}' en PATH. Instalalo o usá la ruta completa.`
+                    : err?.message || String(err);
+            finish({ success: false, output, error: hint });
+        });
+
+        child.on('close', (code) => {
+            clearTimeout(timer);
+            if (code === 0) finish({ success: true, output });
+            else finish({ success: false, output, error: `Salió con código ${code}` });
+        });
+    });
+}
+
+/** Cwd por defecto: raíz del workspace si existe y es un path válido. */
+export function resolveExecCwd(workspaceRoot: string | undefined): string {
+    if (!workspaceRoot) return process.cwd();
+    return path.resolve(workspaceRoot);
+}

@@ -55,6 +55,41 @@ let _toolBatchDeferred = false;
 let _turnToolCalls = [];
 
 /** Clave estable de una tool call: acción + argumentos relevantes. */
+/**
+ * Wave 079: separa "python stats.py --flag" en comando + args. Espejo de
+ * splitCommandLine() en src/core/localExec.ts (hay un test que compara ambos).
+ * El modelo suele mandar el comando entero en `command`.
+ */
+function splitCommandLine(input) {
+    var text = String(input || '').trim();
+    if (!text) return { command: '', args: [] };
+    var out = [];
+    var current = '';
+    var quote = null;
+    for (var i = 0; i < text.length; i++) {
+        var ch = text[i];
+        if (quote) {
+            if (ch === quote) quote = null;
+            else current += ch;
+            continue;
+        }
+        if (ch === '"' || ch === "'") {
+            quote = ch;
+            continue;
+        }
+        if (/\s/.test(ch)) {
+            if (current) {
+                out.push(current);
+                current = '';
+            }
+            continue;
+        }
+        current += ch;
+    }
+    if (current) out.push(current);
+    return { command: out[0] || '', args: out.slice(1) };
+}
+
 function turnToolCallKey(action, call) {
     const c = call || {};
     return [
