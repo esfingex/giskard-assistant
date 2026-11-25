@@ -251,6 +251,14 @@ export interface ToolCheckMessage {
     path?: string;
 }
 
+/** Wave 104: abrir un diagnóstico en el editor (tarjeta clickeable). */
+export interface OpenDiagnosticMessage {
+    type: 'openDiagnostic';
+    path: string;
+    line?: number;
+    column?: number;
+}
+
 export interface ApprovePlanMessage {
     type: 'approvePlan';
     plan: string;
@@ -331,6 +339,7 @@ export type WebviewToHostMessage =
     | ToolGlobMessage
     | ToolExecMessage
     | ToolCheckMessage
+    | OpenDiagnosticMessage
     | ApprovePlanMessage
     | SaveChatHistoryMessage
     | RestoreChatHistoryMessage

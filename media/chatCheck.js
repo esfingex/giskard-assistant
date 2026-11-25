@@ -11,6 +11,47 @@
  * una escritura exitosa se corre el chequeo sin que el modelo lo pida.
  */
 
+/**
+ * Wave 104: links `archivo:línea:col` de los diagnósticos del editor. Al
+ * hacer clic, el host abre el archivo en esa posición (postMessage).
+ */
+function diagLinksHtml(items) {
+    return (items || [])
+        .slice(0, 5)
+        .map(function (d) {
+            const label =
+                escapeHtml(d.file) + ':' + d.line + ':' + d.column + ' — ' + escapeHtml(d.message || '');
+            return (
+                '<div><a href="#" class="diag-link" data-diag-path="' +
+                escapeHtml(d.file) +
+                '" data-diag-line="' +
+                d.line +
+                '" data-diag-col="' +
+                d.column +
+                '">' +
+                label +
+                '</a></div>'
+            );
+        })
+        .join('');
+}
+
+function wireDiagnosticLinks(div) {
+    if (!div || typeof div.querySelectorAll !== 'function') return;
+    const links = div.querySelectorAll('a.diag-link');
+    for (let i = 0; i < links.length; i++) {
+        links[i].addEventListener('click', function (ev) {
+            ev.preventDefault();
+            vscode.postMessage({
+                type: 'openDiagnostic',
+                path: this.getAttribute('data-diag-path'),
+                line: Number(this.getAttribute('data-diag-line')) || 1,
+                column: Number(this.getAttribute('data-diag-col')) || 1
+            });
+        });
+    }
+}
+
 /** El modelo pidió `check`: se ejecuta host-side (comando fijo detectado). */
 function executeCheckCall(call) {
     const target = call && call.path ? String(call.path) : '';
@@ -34,16 +75,19 @@ function handleToolCheckResult(message) {
         return;
     }
     const detail = String(message.error || message.output || 'falló');
-    appendActivityPill(
+    const links = diagLinksHtml(message.diagnostics);
+    const pill = appendActivityPill(
         '🧪 <b>' +
             escapeHtml(label) +
             '</b>' +
             target +
             ' — FALLÓ:<br><pre style="font-size:9px;margin:4px 0;max-height:120px;overflow:auto;">' +
             escapeHtml(detail) +
-            '</pre>',
+            '</pre>' +
+            links,
         '⛔'
     );
+    wireDiagnosticLinks(pill);
     queueToolFeedback(
         'check ' + label,
         'ERROR: el chequeo falló (' +

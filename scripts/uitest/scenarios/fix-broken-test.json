@@ -18,8 +18,19 @@
             "content": "import test from 'node:test';\nimport assert from 'node:assert/strict';\nimport { writeFileSync, rmSync } from 'fs';\nimport { countLines } from './stats.mjs';\n\ntest('countLines cuenta líneas reales', () => {\n    const fixture = 'fixture.txt';\n    writeFileSync(fixture, 'a\\nb\\nc\\n');\n    try {\n        assert.equal(countLines(fixture), 3);\n    } finally {\n        rmSync(fixture, { force: true });\n    }\n});\n"
         }
     ],
-    "expect": [{ "file": "stats.mjs", "minBytes": 80 }],
-    "lint": [{ "label": "node --test", "cmd": "node", "args": ["--test"] }],
+    "expect": [
+        {
+            "file": "stats.mjs",
+            "minBytes": 80
+        }
+    ],
     "waitForLint": true,
-    "timeoutMs": 300000
+    "timeoutMs": 300000,
+    "verify": [
+        {
+            "label": "node --test",
+            "cmd": "node",
+            "args": ["--test"]
+        }
+    ]
 }

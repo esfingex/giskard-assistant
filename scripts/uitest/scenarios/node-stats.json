@@ -5,9 +5,21 @@
     "prompt": "crea un script stats.mjs que cuente las lineas de vademecum_2013.txt, guarde el resultado en stats.out, verificá la sintaxis con node --check y ejecutalo con node",
     "clean": ["stats.mjs", "stats.out"],
     "expect": [
-        { "file": "stats.mjs", "minBytes": 80 },
-        { "file": "stats.out", "minBytes": 1 }
+        {
+            "file": "stats.mjs",
+            "minBytes": 80
+        },
+        {
+            "file": "stats.out",
+            "minBytes": 1
+        }
     ],
-    "lint": [{ "label": "node --check stats.mjs", "cmd": "node", "args": ["--check", "stats.mjs"] }],
-    "timeoutMs": 180000
+    "timeoutMs": 180000,
+    "verify": [
+        {
+            "label": "node --check stats.mjs",
+            "cmd": "node",
+            "args": ["--check", "stats.mjs"]
+        }
+    ]
 }

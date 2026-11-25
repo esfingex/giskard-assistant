@@ -274,13 +274,23 @@ export interface ToolExecResultMessage {
     command?: string;
 }
 
-/** Wave 100: resultado del chequeo del proyecto (lint/compile) para el modelo. */
+/** Wave 100/104: resultado del chequeo (diagnósticos del editor o comando). */
 export interface ToolCheckResultMessage {
     type: 'toolCheckResult';
     id: number;
     ok: boolean;
     label?: string;
     targetPath?: string;
+    /** De dónde salió el veredicto. */
+    source?: 'diagnostics' | 'command';
+    diagnostics?: Array<{
+        file: string;
+        line: number;
+        column: number;
+        severity: 'error' | 'warning' | 'info' | 'hint';
+        message: string;
+        source?: string;
+    }>;
     output?: string;
     error?: string;
 }

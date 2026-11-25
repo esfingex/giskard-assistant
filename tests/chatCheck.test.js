@@ -118,3 +118,28 @@ test('wave 100: autoCheckAfterWrite sólo dispara con la setting y escritura ok'
     sandbox.handleToolResultMessage({ type: 'toolWriteFileResult', success: false, path: 'a.mjs' });
     assert.equal(posted.filter((m) => m.type === 'toolCheck').length, 0);
 });
+
+test('wave 104: los diagnósticos del editor se muestran como links', () => {
+    messagesDiv.children.length = 0;
+    sandbox.handleToolResultMessage({
+        type: 'toolCheckResult',
+        id: 3,
+        ok: false,
+        label: 'diagnósticos stats.mjs',
+        source: 'diagnostics',
+        diagnostics: [
+            {
+                file: 'stats.mjs',
+                line: 5,
+                column: 12,
+                severity: 'error',
+                message: "Cannot find name 'x'"
+            }
+        ],
+        output: '1 error(es) · 0 warning(s) del editor'
+    });
+    const last = messagesDiv.children[messagesDiv.children.length - 1];
+    assert.match(String(last.innerHTML), /diag-link/);
+    assert.match(String(last.innerHTML), /data-diag-line="5"/);
+    assert.match(String(last.innerHTML), /data-diag-col="12"/);
+});

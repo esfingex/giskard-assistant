@@ -29,6 +29,8 @@ if (!scenarioPath) {
     process.exit(2);
 }
 const scenario = JSON.parse(await fs.readFile(scenarioPath, 'utf8'));
+// Wave 104: `waitForVerify` es el nombre canónico; `waitForLint` queda como alias.
+if (scenario.waitForVerify) scenario.waitForLint = true;
 const runs = Math.max(1, Number(flag('runs', 1)));
 const port = Number(flag('port', process.env.CDP_PORT || 9222));
 const workspace = String(scenario.workspace || '');
@@ -291,10 +293,11 @@ let logFile = await newestLog(flag('log'));
 await fs.mkdir(reportDir, { recursive: true });
 const reports = [];
 
-/** Corre los `scenario.lint` (chequeo independiente) y devuelve el detalle. */
+/** Corre los `scenario.verify` (chequeo independiente) y devuelve el detalle. */
 async function runLintChecks() {
     const results = [];
-    for (const lint of scenario.lint || []) {
+    // `verify` es el nombre canónico (wave 104); `lint` se mantiene como alias.
+    for (const lint of scenario.verify || scenario.lint || []) {
         const cmd = String(lint.cmd || '');
         const cargs = (lint.args || []).map(String);
         const r = await new Promise((resolve) => {

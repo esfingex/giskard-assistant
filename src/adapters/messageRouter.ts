@@ -62,7 +62,7 @@ import {
     handleToolGlob
 } from './toolHandlers';
 import { AgentLoopContext } from './agentLoop';
-import { handleToolCheck } from './toolCheck';
+import { handleToolCheck, handleOpenDiagnostic } from './toolCheck';
 import { handleSavePermissionSettings, sendPermissionSettings } from './permissionSettingsHandlers';
 
 /** Explicit dependency bag passed by the chat adapter. */
@@ -336,6 +336,9 @@ export function setWebviewMessageListener(webview: vscode.Webview, deps: ChatRou
                 case 'toolCheck':
                     setAgentActivity(`chequeando ${data.path || 'el proyecto'}…`);
                     await handleToolCheck(deps.getView(), data.path, data.id);
+                    break;
+                case 'openDiagnostic':
+                    await handleOpenDiagnostic(data.path, data.line, data.column);
                     break;
                 case 'approvePlan':
                     await approvePlan(deps.agentCtx(), data.plan, data.model, data.tabId);

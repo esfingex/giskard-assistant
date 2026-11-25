@@ -1,0 +1,17 @@
+{
+    "name": "fix-static-error",
+    "description": "Wave 104: el error lo detecta el language server del editor (diagnósticos), no un comando del harness. El modelo corrige y re-chequea.",
+    "workspace": "/tmp/opencode/diag-demo",
+    "prompt": "stats.mjs tiene un error de sintaxis. Corré la tool check sobre stats.mjs, leé el diagnóstico del editor, corregí el archivo con edit_file y volvé a chequear hasta que pase.",
+    "clean": ["stats.mjs"],
+    "setup": [
+        {
+            "path": "stats.mjs",
+            "content": "export function countLines(text) {\n    return text.split('\\n'.length;\n}\n"
+        }
+    ],
+    "expect": [{ "file": "stats.mjs", "minBytes": 40 }],
+    "verify": [{ "label": "node --check stats.mjs", "cmd": "node", "args": ["--check", "stats.mjs"] }],
+    "waitForVerify": true,
+    "timeoutMs": 240000
+}
