@@ -70,6 +70,20 @@ function sandboxFor() {
 
 const writeCall = [{ action: 'write_file', path: 'src/nuvo.ts', content: 'export const x = 1;' }];
 
+test('wave 064: alias write/create_file abre la tarjeta de escritura', () => {
+    const { sandbox, records } = sandboxFor();
+    vm.runInContext(
+        'dispatchToolCalls(' +
+            JSON.stringify([{ tool: 'write', args: { path: 'src/nuevo.py', content: 'print(1)' } }]) +
+            ')',
+        sandbox
+    );
+    const card = records[records.length - 1];
+    assert.match(String(card.className), /giskard-card/);
+    assert.match(String(card.innerHTML), /Aprobación requerida/);
+    assert.match(String(card.innerHTML), /nuevo\.py/);
+});
+
 test('write_file en modo gate: tarjeta visible; timeout según setting (default 0 = sin límite)', () => {
     const { sandbox, records } = sandboxFor();
     sandbox._timersRef = [];
@@ -77,7 +91,11 @@ test('write_file en modo gate: tarjeta visible; timeout según setting (default 
     const card = records[records.length - 1];
     assert.match(String(card.className), /giskard-card/, 'la tarjeta es una giskard-card');
     assert.match(String(card.innerHTML), /Aprobación requerida/, 'título visible');
-    assert.match(String(card.innerHTML), /sin límite de tiempo/, 'default (0) = espera indefinida (wave 043)');
+    assert.match(
+        String(card.innerHTML),
+        /sin límite de tiempo/,
+        'default (0) = espera indefinida (wave 043)'
+    );
     assert.equal(sandbox._timersRef.filter((t) => t.ms === 60000).length, 0, 'sin timer de auto-descarte');
     assert.match(String(card.innerHTML), /nuvo\.ts/, 'muestra el path pedido');
 });
