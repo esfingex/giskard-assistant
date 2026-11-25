@@ -40,9 +40,16 @@ test('el header incluye la disciplina de output (wave 035)', () => {
     assert.match(header, /fix THAT/, 'corregir el fallo real, no reiniciar');
 });
 
+test('wave 074: crear un archivo se pide con write_file, no pegando el código', () => {
+    const header = pb.SYSTEM_CAPABILITIES_HEADER;
+    assert.match(header, /TO CREATE OR OVERWRITE A FILE/);
+    assert.match(header, /"tool":"write_file"/);
+    assert.match(header, /do NOT paste the whole file in the chat/);
+});
+
 test('el header conserva el contrato de herramientas (incluye edit_file, wave 033)', () => {
     const header = pb.SYSTEM_CAPABILITIES_HEADER;
-    for (const tool of ['read_file', 'list_dir', 'search', 'glob', 'edit_file']) {
+    for (const tool of ['read_file', 'list_dir', 'search', 'glob', 'edit_file', 'write_file']) {
         assert.ok(header.includes(`"${tool}"`), `la tool ${tool} sigue documentada`);
     }
     assert.match(header, /BYTE-FOR-BYTE/, 'semántica byte-exacto de edit_file documentada');
