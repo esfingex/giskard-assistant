@@ -290,13 +290,18 @@ window.addEventListener('keydown', function (e) {
     if (!jumpBtn || !messagesEl) return;
 
     const refresh = function () {
-        const farFromBottom = messagesEl.scrollHeight - messagesEl.scrollTop - messagesEl.clientHeight > 240;
+        const distance = messagesEl.scrollHeight - messagesEl.scrollTop - messagesEl.clientHeight;
+        const farFromBottom = distance > 240;
         jumpBtn.classList.toggle('visible', farFromBottom);
+        // Wave 076: el autoscroll del stream respeta al que está leyendo arriba.
+        if (distance < 40) _autoFollowStream = true;
+        else if (distance > 120) _autoFollowStream = false;
     };
     messagesEl.addEventListener('scroll', refresh, { passive: true });
     jumpBtn.addEventListener('click', function () {
         messagesEl.scrollTo({ top: messagesEl.scrollHeight, behavior: 'smooth' });
         jumpBtn.classList.remove('visible');
+        _autoFollowStream = true;
     });
     refresh();
 })();

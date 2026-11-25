@@ -380,6 +380,16 @@ function updateBotMessageDisplay(div, fullText, modelName, isStreaming, syncGlob
 let _pendingStreamRender = null;
 let _pendingStreamRenderTimer = null;
 
+/**
+ * Wave 076: baja la barra al fondo sólo si el usuario está siguiendo el
+ * stream. Se llama después de pintar; si se llama antes, el scrollHeight es
+ * el viejo y la barra queda un mensaje atrás.
+ */
+function followStreamScroll() {
+    if (!_autoFollowStream || !messagesDiv) return;
+    messagesDiv.scrollTop = messagesDiv.scrollHeight;
+}
+
 function scheduleStreamRender(div, text, modelName) {
     _pendingStreamRender = { div, text, modelName };
     if (_pendingStreamRenderTimer) return;
@@ -391,6 +401,9 @@ function scheduleStreamRender(div, text, modelName) {
         if (!document.body.contains(pending.div)) return;
         if (!pending.div.hasAttribute('data-streaming')) return;
         updateBotMessageDisplay(pending.div, pending.text, pending.modelName, true);
+        // Wave 076: el scroll va DESPUÉS de pintar. Antes se calculaba con el
+        // scrollHeight viejo y la barra no bajaba mientras llegaban tokens.
+        followStreamScroll();
     }, 50);
 }
 

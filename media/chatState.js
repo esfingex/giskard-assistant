@@ -18,6 +18,9 @@ const activeModelName = document.getElementById('active-model-name');
 const accordionArrow = document.getElementById('accordion-arrow');
 
 const messagesDiv = document.getElementById('messages');
+// Wave 076: seguir el stream sólo si el usuario está abajo. Scroll manual
+// arriba lo desactiva; volver al fondo lo reactiva (histéresis en chatView).
+let _autoFollowStream = true;
 const promptInput = document.getElementById('prompt');
 const sendBtn = document.getElementById('send-btn');
 const incFileCheckbox = document.getElementById('include-file') || document.getElementById('inc-file');

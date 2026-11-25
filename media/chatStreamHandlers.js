@@ -65,9 +65,8 @@ function handleStreamControlMessage(message) {
                 if (!targetTokenDiv && typeof ensureStreamingBotMsgDiv === 'function') {
                     targetTokenDiv = ensureStreamingBotMsgDiv('Pensando…', targetTabId);
                 }
-                const isNearBottom = messagesDiv
-                    ? messagesDiv.scrollHeight - messagesDiv.scrollTop - messagesDiv.clientHeight < 60
-                    : false;
+                // Wave 076: seguir el fondo salvo que el usuario haya subido.
+                const isNearBottom = _autoFollowStream;
 
                 currentBotRawText = targetTab ? targetTab.rawText : currentBotRawText;
                 if (targetTokenDiv) {
