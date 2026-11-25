@@ -31,6 +31,7 @@ import { DiffContext, maybeAutoTriggerDiff } from './diffHandlers';
 import { ChatStateContext, sendModelsList } from './chatStateHandlers';
 import { ChatRouterDeps, setWebviewMessageListener } from './messageRouter';
 import { PromptHost, handlePrompt } from './promptHandlers';
+import { effectiveWebviewView } from './webviewTarget';
 import { ConnectionsContext, sendConnectionsList } from './connectionsHandlers';
 
 export class GiskardChatWebviewProvider implements vscode.WebviewViewProvider {
@@ -112,31 +113,29 @@ export class GiskardChatWebviewProvider implements vscode.WebviewViewProvider {
         return this._view;
     }
 
+    /** Wave 071: sidebar o pestaña de editor (ver webviewTarget.ts). */
+    private get _effectiveView(): vscode.WebviewView | undefined {
+        return effectiveWebviewView(this._view, this._panel);
+    }
+
     public async refreshState() {
         const enabledModels = this._store.getEnabledModels();
         const patterns = this._store.getExclusionPatterns();
 
-        if (this._view) {
-            this._view.webview.postMessage({ type: 'setEnabledModels', enabledModels });
-            this._view.webview.postMessage({ type: 'exclusionPatternsLoaded', patterns });
-        }
-        if (this._panel) {
-            this._panel.webview.postMessage({ type: 'setEnabledModels', enabledModels });
-            this._panel.webview.postMessage({ type: 'exclusionPatternsLoaded', patterns });
+        for (const w of [this._view?.webview, this._panel?.webview]) {
+            if (!w) continue;
+            w.postMessage({ type: 'setEnabledModels', enabledModels });
+            w.postMessage({ type: 'exclusionPatternsLoaded', patterns });
         }
 
         await sendConnectionsList(this._adapterCtx());
         await sendModelsList(this._stateCtx());
-        if (this._view) await sendMcpServersList(this._view, this._store);
+        if (this._effectiveView) await sendMcpServersList(this._effectiveView, this._store);
     }
 
     public postMessage(message: HostToWebviewMessage) {
-        if (this._view) {
-            this._view.webview.postMessage(message);
-        }
-        if (this._panel) {
-            this._panel.webview.postMessage(message);
-        }
+        this._view?.webview.postMessage(message);
+        this._panel?.webview.postMessage(message);
     }
 
     public injectCodeContext(contextBlock: {
@@ -155,7 +154,7 @@ export class GiskardChatWebviewProvider implements vscode.WebviewViewProvider {
     /** Dependencias del router de mensajes (decomposition wave 6b) */
     private _routerDeps(): ChatRouterDeps {
         return {
-            getView: () => this._view,
+            getView: () => this._effectiveView,
             abortActive: () => {
                 if (this._activeAbortController) {
                     this._activeAbortController.abort();
@@ -179,14 +178,14 @@ export class GiskardChatWebviewProvider implements vscode.WebviewViewProvider {
             stateCtx: () => this._stateCtx(),
             diffCtx: () => this._diffCtx(),
             agentCtx: () => this._agentCtx(),
-            knowledgeCtx: () => ({ view: this._view, store: this._store })
+            knowledgeCtx: () => ({ view: this._effectiveView, store: this._store })
         };
     }
 
     /** Contexto para el adapter de estado (decomposition wave 6) */
     private _stateCtx(): ChatStateContext {
         return {
-            view: this._view,
+            view: this._effectiveView,
             panel: this._panel,
             store: this._store,
             modelConnectionMap: this._modelConnectionMap,
@@ -208,7 +207,7 @@ export class GiskardChatWebviewProvider implements vscode.WebviewViewProvider {
     /** Contexto para el adapter del bucle agéntico (decomposition wave 3) */
     private _agentCtx(): AgentLoopContext {
         return {
-            view: this._view,
+            view: this._effectiveView,
             agentState: this._agentState,
             tabHistory: this._tabHistory,
             streamChat: (messages, model, ollamaUrl, tabId) =>
@@ -228,7 +227,7 @@ export class GiskardChatWebviewProvider implements vscode.WebviewViewProvider {
     /** Contexto compartido para los adapters extraídas (decomposition wave 2+) */
     private _adapterCtx(): ConnectionsContext {
         return {
-            view: this._view,
+            view: this._effectiveView,
             panel: this._panel,
             store: this._store,
             postMessage: (m) => this.postMessage(m),
@@ -258,7 +257,7 @@ export class GiskardChatWebviewProvider implements vscode.WebviewViewProvider {
     /** Host para el adapter del orquestador de prompts (wave 9) */
     private _promptHost(): PromptHost {
         return {
-            getView: () => this._view,
+            getView: () => this._effectiveView,
             store: this._store,
             agentState: this._agentState,
             modelConnectionMap: this._modelConnectionMap,
@@ -332,10 +331,10 @@ export class GiskardChatWebviewProvider implements vscode.WebviewViewProvider {
         connectionTag?: string,
         autoFollowUp?: boolean
     ) {
-        if (!this._view) return;
+        if (!this._effectiveView) return;
         this._activeAbortController = new AbortController();
         const ctx: RemoteStreamContext = {
-            view: this._view,
+            view: this._effectiveView,
             abortController: this._activeAbortController,
             lastBotResponse: { text: '' },
             connectionTag,
@@ -411,7 +410,7 @@ export class GiskardChatWebviewProvider implements vscode.WebviewViewProvider {
         customOllamaUrl?: string,
         tabId?: string
     ) {
-        if (!this._view) return;
+        if (!this._effectiveView) return;
 
         this._activeAbortController = new AbortController();
 
@@ -422,7 +421,7 @@ export class GiskardChatWebviewProvider implements vscode.WebviewViewProvider {
         const targetModel = model && !model.startsWith('cli:') ? model : defaultModel;
 
         const ctx: StreamContext = {
-            view: this._view,
+            view: this._effectiveView,
             abortController: this._activeAbortController,
             lastBotResponse: { text: '' },
             overrides: this._store.getModelOverrides(targetModel)
@@ -432,7 +431,7 @@ export class GiskardChatWebviewProvider implements vscode.WebviewViewProvider {
             await streamFromOllamaLegacy(ctx, ollamaBaseUrl, fullPrompt, targetModel, tabId, userPrompt);
             this._agentState.lastBotResponse = ctx.lastBotResponse.text;
             clearAgentActivity();
-            this._view.webview.postMessage({ type: 'streamComplete', model: targetModel, tabId });
+            this._effectiveView?.webview.postMessage({ type: 'streamComplete', model: targetModel, tabId });
             await maybeAutoTriggerDiff(
                 this._diffCtx(),
                 userPrompt || fullPrompt,
@@ -445,7 +444,7 @@ export class GiskardChatWebviewProvider implements vscode.WebviewViewProvider {
                 const partial = ctx.lastBotResponse.text;
                 this._agentState.lastBotResponse = partial;
                 clearAgentActivity();
-                this._view?.webview.postMessage({
+                this._effectiveView?.webview.postMessage({
                     type: 'streamAborted',
                     model: targetModel,
                     tabId,
@@ -453,8 +452,8 @@ export class GiskardChatWebviewProvider implements vscode.WebviewViewProvider {
                 });
                 return;
             }
-            if (this._view) {
-                this._view.webview.postMessage({
+            if (this._effectiveView) {
+                this._effectiveView.webview.postMessage({
                     type: 'streamError',
                     model: targetModel,
                     tabId,
@@ -473,14 +472,14 @@ export class GiskardChatWebviewProvider implements vscode.WebviewViewProvider {
         ollamaUrl: string,
         tabId?: string
     ): Promise<string> {
-        if (!this._view) return '';
+        if (!this._effectiveView) return '';
         // Wave 062: reutilizar el controlador del loop si existe, para que
         // Stop aborte también la llamada al modelo local.
         const controller = this._activeAbortController || new AbortController();
         this._activeAbortController = controller;
 
         const ctx: StreamContext = {
-            view: this._view,
+            view: this._effectiveView,
             abortController: controller,
             lastBotResponse: { text: '' },
             overrides: this._store.getModelOverrides(model)

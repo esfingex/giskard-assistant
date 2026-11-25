@@ -289,6 +289,11 @@
         "icon": "$(robot)"
       },
       {
+        "command": "giskard-assistant.openChatTab",
+        "title": "Giskard Assistant: Open Chat in Editor Tab",
+        "icon": "$(split-horizontal)"
+      },
+      {
         "command": "giskard-assistant.syncState",
         "title": "Giskard Assistant: Synchronize State"
       },
