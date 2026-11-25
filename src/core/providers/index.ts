@@ -8,6 +8,7 @@ import { fetchDeepseekModels } from './deepseekProvider';
 import { fetchKimiModels } from './kimiProvider';
 import { fetchQwenModels } from './qwenProvider';
 import { fetchOpenRouterModels } from './openrouterProvider';
+import { fetchOpenCodeModels } from './opencodeProvider';
 import { fetchGiskardSysModels } from './giskardSysProvider';
 import { fetchOllamaModels } from './ollamaProvider';
 import { fetchOpenAiModels } from './openaiProvider';
@@ -20,6 +21,7 @@ export * from './deepseekProvider';
 export * from './kimiProvider';
 export * from './qwenProvider';
 export * from './openrouterProvider';
+export * from './opencodeProvider';
 export * from './giskardSysProvider';
 export * from './ollamaProvider';
 export * from './openaiProvider';
@@ -65,6 +67,17 @@ export async function fetchModelsForProvider(
     // 5. OpenRouter API (agregador OpenAI-compatible; /models es público)
     if (cleanTag.includes('openrouter') || cleanUrl.includes('openrouter')) {
         return await fetchOpenRouterModels(url, apiKey);
+    }
+
+    // 5b. OpenCode Models / Go (OpenAI-compatible; catálogo público con contexto)
+    if (
+        cleanTag === 'opencode' ||
+        cleanTag === 'opencode-go' ||
+        cleanUrl.includes('opencode.ai/inference')
+    ) {
+        return await fetchOpenCodeModels(url, apiKey, {
+            includeFree: cleanTag === 'opencode-go'
+        });
     }
 
     // 6. Anthropic (x-api-key + /v1/messages) — antes caía al contrato OpenAI.

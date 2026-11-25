@@ -13,6 +13,8 @@ import {
     KIMI_DEFAULT_URL,
     QWEN_DEFAULT_URL,
     OPENROUTER_DEFAULT_URL,
+    OPENCODE_DEFAULT_URL,
+    OPENCODE_GO_DEFAULT_URL,
     GISKARD_SYS_DEFAULT_URL,
     OLLAMA_DEFAULT_URL
 } from './providers';
@@ -73,6 +75,22 @@ export const PROVIDER_CATALOG: ProviderCatalogEntry[] = [
         tag: 'openrouter',
         type: 'remote',
         detail: 'Agregador multi-proveedor: 400+ modelos (Claude, GPT, Gemini, Qwen, DeepSeek, gratis :free)'
+    },
+    {
+        emoji: '🧩',
+        name: 'OpenCode Models (API key)',
+        url: OPENCODE_DEFAULT_URL,
+        tag: 'opencode',
+        type: 'remote',
+        detail: 'Modelos chat-completions pagos de OpenCode; los gratis requieren OpenCode local'
+    },
+    {
+        emoji: '🚀',
+        name: 'OpenCode Go',
+        url: OPENCODE_GO_DEFAULT_URL,
+        tag: 'opencode-go',
+        type: 'remote',
+        detail: 'Modelos Go (suscripción) vía API OpenAI-compatible; incluye free de Go'
     },
     {
         emoji: '⚡',
