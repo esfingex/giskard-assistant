@@ -296,6 +296,7 @@ for (let run = 1; run <= runs; run++) {
     let sawCard = false;
     let maxCards = 0;
     let logStart = 0;
+    let wantedModel = '';
     try {
         await cleanWorkspace();
         logFile = await newestLog(flag('log'));
@@ -306,6 +307,27 @@ for (let run = 1; run <= runs; run++) {
             `const b=d.getElementById('new-chat-btn'); if(b){b.click(); return 'new';} return 'no-btn';`
         );
         await sleep(1200);
+
+        // Modelo por corrida (sin recargar): elegirlo en el picker del chat.
+        wantedModel = String(flag('model', scenario.model || ''));
+        if (wantedModel) {
+            await ev(`const b=d.getElementById('model-picker-btn'); if(b) b.click(); 'ok'`);
+            await sleep(500);
+            const picked = await ev(
+                `const el=[...d.querySelectorAll('[data-model]')].find(e=>e.getAttribute('data-model')===${JSON.stringify(
+                    wantedModel
+                )}); if(!el) return 'no'; el.click(); return 'ok';`
+            );
+            await sleep(600);
+            const label = String(await ev(`return d.getElementById('model-picker-btn').textContent`));
+            steps.push({
+                t: Date.now() - t0,
+                action: 'model',
+                ok: picked === 'ok' && label.includes(wantedModel),
+                detail: wantedModel
+            });
+            if (picked !== 'ok') failures.push(`no pude seleccionar el modelo ${wantedModel}`);
+        }
         await sendPrompt(String(scenario.prompt));
         steps.push({ t: 0, action: 'prompt', ok: true, detail: String(scenario.prompt).slice(0, 80) });
 
@@ -361,6 +383,10 @@ for (let run = 1; run <= runs; run++) {
         }
     }
     if (integrationError) failures.push(`error de integración: ${integrationError}`);
+    // Honestidad de la matriz: el modelo que realmente corrió.
+    const modelUsed = (events.join('\n').match(/model=([^\s]+)/) || [])[1] || '';
+    if (wantedModel && modelUsed && modelUsed !== wantedModel)
+        failures.push(`corrió con ${modelUsed} en vez de ${wantedModel}`);
     if (!sawCard) failures.push('nunca apareció una tarjeta de aprobación');
     if (maxCards > 1) failures.push(`se mostraron ${maxCards} tarjetas a la vez (orden de tools roto)`);
     for (const exp of scenario.expect || []) {
@@ -402,6 +428,8 @@ for (let run = 1; run <= runs; run++) {
         startedAt: startedAt.toISOString(),
         durationMs: Date.now() - t0,
         approvals,
+        modelRequested: wantedModel || '',
+        modelUsed,
         lint: lintResults,
         maxPendingCards: maxCards,
         verdict: failures.length === 0 ? 'PASS' : 'FAIL',
