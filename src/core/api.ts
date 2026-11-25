@@ -148,7 +148,9 @@ export async function fetchWorkspaceList(): Promise<any> {
             },
             15000
         );
-        return res.json();
+        // Wave 063: sin await/catch, un body vacío rechazaba la promesa y
+        // tumbaba la activación completa (SyntaxError de JSON.parse).
+        return await res.json().catch(() => null);
     } catch {
         return null;
     }
@@ -166,7 +168,7 @@ export async function fetchWaveCurrent(workspacePath: string): Promise<any> {
             },
             15000
         );
-        return res.json();
+        return await res.json().catch(() => null);
     } catch {
         return null;
     }
