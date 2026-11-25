@@ -41,6 +41,14 @@ function flushToolBatch() {
         _readFilesBatch = [];
         return;
     }
+    // Wave 069: no abrir un stream nuevo mientras la pestaña activa ya está
+    // generando. Los resultados quedan en cola y streamComplete los reintenta.
+    if (typeof _subTabs !== 'undefined' && Array.isArray(_subTabs)) {
+        const activeTab = _subTabs.find(function (t) {
+            return t.id === _activeTabId;
+        });
+        if (activeTab && activeTab.isGenerating) return;
+    }
     if (_readFilesBatch.length > 0 && _lastUserPrompt) {
         // Fusible anti-bucle (wave 013/023): el limite real es el presupuesto
         // de tokens de buildToolFollowUp; las rondas solo evitan un bucle
