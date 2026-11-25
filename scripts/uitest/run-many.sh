@@ -48,8 +48,16 @@ case "$MODE" in
         CDP_PORT=9234
         export SKIP_PROVIDER=1 GISKARD_LOG_ROOT=/tmp/opencode/vscode-real/logs SEED_TXT=1
         ;;
+    fix)
+        SCENARIO=scripts/uitest/scenarios/fix-broken-test.json
+        PROFILE_DIR=/tmp/opencode/vscode-real
+        EXT_DIR=/tmp/opencode/vscode-real/ext
+        WORKSPACE=/tmp/opencode/fix-demo
+        CDP_PORT=9235
+        export SKIP_PROVIDER=1 GISKARD_LOG_ROOT=/tmp/opencode/vscode-real/logs
+        ;;
     *)
-        echo "modo desconocido: $MODE (fake|real|node|rust|go)"
+        echo "modo desconocido: $MODE (fake|real|node|rust|go|fix)"
         exit 2
         ;;
 esac

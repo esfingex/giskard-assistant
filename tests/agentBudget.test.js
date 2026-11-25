@@ -61,19 +61,19 @@ test('ventana chica: el predict se ajusta a la mitad de la ventana y el budget n
     assert.ok(budget.predictBudget > 0 && budget.predictBudget < 4096);
 });
 
-test('los dos callers documentan sus defaults (chat 8192 / manager 4096)', () => {
+test('el caller del chat documenta su default (8192)', () => {
     const chat = ab.calculateLoopBudget('modelo-a', {}, 8192);
     const manager = ab.calculateLoopBudget('modelo-a', {}, 4096);
     assert.notEqual(chat.predictBudget, manager.predictBudget);
-    assert.match(require('node:fs').readFileSync(path.join(__dirname, '..', 'src', 'adapters', 'agentLoop.ts'), 'utf8'), /calculateLoopBudget\(\s*model,\s*\{[^}]*\},\s*8192\s*\)/m);
-    assert.match(require('node:fs').readFileSync(path.join(__dirname, '..', 'src', 'adapters', 'agentManager.ts'), 'utf8'), /calculateLoopBudget\(\s*run\.model,\s*\{[^}]*\},\s*4096\s*\)/m);
+    assert.match(
+        require('node:fs').readFileSync(path.join(__dirname, '..', 'src', 'adapters', 'agentLoop.ts'), 'utf8'),
+        /calculateLoopBudget\(\s*model,\s*\{[^}]*\},\s*8192\s*\)/m
+    );
 });
 
 test('no queda formula duplicada fuera del core', () => {
     const fs = require('node:fs');
     const loop = fs.readFileSync(path.join(__dirname, '..', 'src', 'adapters', 'agentLoop.ts'), 'utf8');
-    const manager = fs.readFileSync(path.join(__dirname, '..', 'src', 'adapters', 'agentManager.ts'), 'utf8');
     assert.ok(!/numCtx \* 0\.05/.test(loop), 'agentLoop ya no calcula el margen');
-    assert.ok(!/numCtx \* 0\.05/.test(manager), 'agentManager ya no calcula el margen');
-    assert.ok(!/configService/.test(loop) && !/configService/.test(manager), 'el modulo fantasma no existio');
+    assert.ok(!/configService/.test(loop), 'el modulo fantasma no existio');
 });

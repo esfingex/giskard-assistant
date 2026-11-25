@@ -3,7 +3,7 @@
  * Copyright (C) 2025-2026 Giskard Project
  *
  * Wave 029: la fórmula numCtx/predict/margin/loopBudget vivía duplicada en
- * agentLoop.ts y agentManager.ts (y el residuo AI en cuarentena intentó
+ * agentLoop.ts (y el residuo AI en cuarentena intentó
  * unificarla con un configService fantasma). Aca vive UNA vez, pura, con
  * los defaults inyectados por cada adapter. Sin vscode.
  *

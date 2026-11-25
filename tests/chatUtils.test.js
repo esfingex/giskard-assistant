@@ -47,6 +47,49 @@ test('parseToolCalls: delimitadores mezclados NO matchean', () => {
     assert.equal(toolCalls.length, 0);
 });
 
+test('parseToolCalls: check sin path es válido (wave 100)', () => {
+    // El modelo puede pedir el chequeo del proyecto entero; antes el parser
+    // exigía path/query/pattern/command y DESCARTABA la llamada (quedaba el
+    // JSON crudo en el chat y el turno terminaba sin correr nada).
+    const bare = parseToolCalls('Corro el chequeo.{"tool":"check","args":{}}');
+    assert.equal(bare.toolCalls.length, 1);
+    assert.equal(bare.toolCalls[0].action, 'check');
+    assert.ok(!bare.cleanText.includes('"tool"'));
+
+    const tagged = parseToolCalls('<tool_call>{"tool":"check"}</tool_call>');
+    assert.equal(tagged.toolCalls.length, 1);
+    assert.equal(tagged.toolCalls[0].action, 'check');
+
+    // Las tools que SÍ necesitan target siguen descartándose.
+    const bogus = parseToolCalls('{"tool":"read_file","args":{}}');
+    assert.equal(bogus.toolCalls.length, 0);
+});
+
+test('parseToolCalls: formato OpenAI {"name","arguments"} (wave 100)', () => {
+    // Nemotron/GPT-style: es el formato con el que muchos modelos "piensan"
+    // las function calls. Antes se DESCARTABA y el turno terminaba en silencio.
+    const tagged = parseToolCalls('<tool_call>{"name":"check","arguments":{}}</tool_call>');
+    assert.equal(tagged.toolCalls.length, 1);
+    assert.equal(tagged.toolCalls[0].action, 'check');
+
+    const withArgs = parseToolCalls(
+        'Voy a leerlo.<tool_call>{"name":"read_file","arguments":{"path":"stats.mjs"}}</tool_call>'
+    );
+    assert.equal(withArgs.toolCalls.length, 1);
+    assert.equal(withArgs.toolCalls[0].action, 'read_file');
+    assert.equal(withArgs.toolCalls[0].path, 'stats.mjs');
+    assert.equal(withArgs.cleanText, 'Voy a leerlo.');
+
+    // arguments como STRING JSON (algunos proveedores lo serializan así).
+    const asString = parseToolCalls(
+        '<tool_call>{"name":"edit_file","arguments":"{\\"path\\":\\"a.mjs\\",\\"old_text\\":\\"x\\",\\"new_text\\":\\"y\\"}"}</tool_call>'
+    );
+    assert.equal(asString.toolCalls.length, 1);
+    assert.equal(asString.toolCalls[0].action, 'edit_file');
+    assert.equal(asString.toolCalls[0].path, 'a.mjs');
+    assert.equal(asString.toolCalls[0].oldText, 'x');
+});
+
 test('parseToolCalls: JSON invalido se descarta sin romper', () => {
     const text =
         '<tool_call>no es json</tool_call> y [TOOL_CALL] {"action":"glob","pattern":"**/*.ts"} [/END_TOOL]';

@@ -181,7 +181,14 @@ function handleToolResultMessage(message) {
                         (message.path || '') +
                         '. El contenido ya está en disco; podés releerlo si necesitás confirmar.'
                 );
+                // Wave 100: auto-chequeo opcional tras escribir (setting).
+                if (typeof maybeAutoCheckAfterWrite === 'function') maybeAutoCheckAfterWrite(message);
             }
+            break;
+
+        case 'toolCheckResult':
+            // Wave 100: chequeo del proyecto → tarjeta + feedback al modelo.
+            if (typeof handleToolCheckResult === 'function') handleToolCheckResult(message);
             break;
 
         case 'toolEditFileResult':

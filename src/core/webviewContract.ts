@@ -274,6 +274,23 @@ export interface ToolExecResultMessage {
     command?: string;
 }
 
+/** Wave 100: resultado del chequeo del proyecto (lint/compile) para el modelo. */
+export interface ToolCheckResultMessage {
+    type: 'toolCheckResult';
+    id: number;
+    ok: boolean;
+    label?: string;
+    targetPath?: string;
+    output?: string;
+    error?: string;
+}
+
+/** Wave 100: auto-chequeo tras escribir (setting autoCheckAfterWrite). */
+export interface ToolCheckConfigMessage {
+    type: 'toolCheckConfig';
+    autoCheck: boolean;
+}
+
 export interface ToolSearchResultMessage {
     type: 'toolSearchResult';
     id: number;
@@ -326,6 +343,8 @@ export type HostToWebviewMessage =
     | ToolWriteFileResultMessage
     | ToolEditFileResultMessage
     | ToolExecResultMessage
+    | ToolCheckResultMessage
+    | ToolCheckConfigMessage
     | ToolSearchResultMessage
     | ToolGlobResultMessage
     | ToolMcpResultMessage;

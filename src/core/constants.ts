@@ -55,7 +55,6 @@ export const REMOTE_PROVIDER_TAGS = [
 export const LOCAL_PROVIDER_TAGS = ['giskard-sys', 'ollama'];
 
 /** Runs del Agent Manager (AgentRun[]) */
-export const AGENT_RUNS_KEY = 'giskard_agent_runs_v1';
 
 /** Directorios excluidos por defecto (coincide con el botón reset de la UI) */
 export const DEFAULT_EXCLUDE_DIRS = [

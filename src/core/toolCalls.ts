@@ -40,10 +40,19 @@ export function extractToolCalls(text: string): HostToolCall[] {
     while ((m = regex1.exec(text)) !== null) {
         try {
             const obj = JSON.parse(m[1].trim());
-            if (obj && typeof obj === 'object' && (obj.tool || obj.action)) {
-                const args = obj.args || obj;
+            if (obj && typeof obj === 'object' && (obj.tool || obj.action || obj.name)) {
+                let rawArgs = obj.args || obj.arguments;
+                if (typeof rawArgs === 'string' && /^\s*\{/.test(rawArgs)) {
+                    try {
+                        rawArgs = JSON.parse(rawArgs);
+                    } catch {
+                        /* queda como string */
+                    }
+                }
+                const args =
+                    rawArgs && typeof rawArgs === 'object' && !Array.isArray(rawArgs) ? rawArgs : obj;
                 calls.push({
-                    action: obj.tool || obj.action,
+                    action: obj.tool || obj.action || obj.name,
                     path: args.path || obj.path,
                     query: args.query || obj.query,
                     pattern: args.pattern || obj.pattern,
@@ -81,10 +90,19 @@ export function extractToolCalls(text: string): HostToolCall[] {
             if (endIdx !== -1) {
                 try {
                     const obj = JSON.parse(text.substring(idx, endIdx + 1));
-                    if (obj && typeof obj === 'object' && (obj.tool || obj.action)) {
-                        const args = obj.args || obj;
+                    if (obj && typeof obj === 'object' && (obj.tool || obj.action || obj.name)) {
+                        let rawArgs = obj.args || obj.arguments;
+                        if (typeof rawArgs === 'string' && /^\s*\{/.test(rawArgs)) {
+                            try {
+                                rawArgs = JSON.parse(rawArgs);
+                            } catch {
+                                /* queda como string */
+                            }
+                        }
+                        const args =
+                            rawArgs && typeof rawArgs === 'object' && !Array.isArray(rawArgs) ? rawArgs : obj;
                         const call: HostToolCall = {
-                            action: obj.tool || obj.action,
+                            action: obj.tool || obj.action || obj.name,
                             path: args.path || obj.path,
                             query: args.query || obj.query,
                             pattern: args.pattern || obj.pattern,
@@ -99,7 +117,13 @@ export function extractToolCalls(text: string): HostToolCall[] {
                                 args.end_line ?? args.endLine ?? obj.end_line ?? obj.endLine
                             )
                         };
-                        if (call.path || call.query || call.pattern || call.command) {
+                        if (
+                            call.path ||
+                            call.query ||
+                            call.pattern ||
+                            call.command ||
+                            call.action === 'check'
+                        ) {
                             calls.push(call);
                             break;
                         }

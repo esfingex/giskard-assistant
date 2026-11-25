@@ -323,7 +323,13 @@ export async function streamFromRemoteApi(
         // Wave 015: cierra el bloque de razonamiento (si quedó abierto) y usa
         // SOLO la respuesta visible para historial, diff y lastBotResponse.
         const answerText = emitter.finish().answer;
-        appendAppLog(`stream end (${model}): chars=${answerText.length} finish=${lastFinish || 'stop'}`);
+        // Wave 100: auditoría del turno — qué dijo el modelo y si trajo una
+        // tool call (sin esto, un turno sin tools era invisible en el log).
+        const replyPreview = answerText.replace(/\s+/g, ' ').slice(0, 240);
+        const hasTool = /\[TOOL_CALL\]|<tool_call>|"tool"\s*:|"action"\s*:|"name"\s*:/.test(answerText);
+        appendAppLog(
+            `stream end (${model}): chars=${answerText.length} finish=${lastFinish || 'stop'} tools=${hasTool ? 'yes' : 'no'} reply="${replyPreview}"`
+        );
 
         if (!answerText.trim()) {
             // Guard de muerte silenciosa (wave 013): stream vacío sin HTTP error

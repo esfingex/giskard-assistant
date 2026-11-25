@@ -1,0 +1,25 @@
+{
+    "name": "fix-broken-test",
+    "description": "Wave 100: ciclo de corrección real. Un test falla; el modelo corre check, lee el error, corrige con edit_file y vuelve a chequear hasta verde.",
+    "workspace": "/tmp/opencode/fix-demo",
+    "prompt": "En este proyecto hay un test que falla. Corré el chequeo del proyecto con la tool check (sin path), leé el error real, encontrá el bug en stats.mjs, corregilo con edit_file y volvé a correr check hasta que pase. No modifiques stats.test.mjs.",
+    "clean": ["stats.mjs", "stats.test.mjs", "package.json", "fixture.txt", "stats.out"],
+    "setup": [
+        {
+            "path": "package.json",
+            "content": "{\n  \"name\": \"fix-demo\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": { \"lint\": \"node --test\" }\n}\n"
+        },
+        {
+            "path": "stats.mjs",
+            "content": "import { readFileSync } from 'fs';\n\n// BUG: devuelve la cantidad de CARACTERES, no de líneas.\nexport function countLines(path) {\n    const content = readFileSync(path, 'utf8');\n    return content.length;\n}\n"
+        },
+        {
+            "path": "stats.test.mjs",
+            "content": "import test from 'node:test';\nimport assert from 'node:assert/strict';\nimport { writeFileSync, rmSync } from 'fs';\nimport { countLines } from './stats.mjs';\n\ntest('countLines cuenta líneas reales', () => {\n    const fixture = 'fixture.txt';\n    writeFileSync(fixture, 'a\\nb\\nc\\n');\n    try {\n        assert.equal(countLines(fixture), 3);\n    } finally {\n        rmSync(fixture, { force: true });\n    }\n});\n"
+        }
+    ],
+    "expect": [{ "file": "stats.mjs", "minBytes": 80 }],
+    "lint": [{ "label": "node --test", "cmd": "node", "args": ["--test"] }],
+    "waitForLint": true,
+    "timeoutMs": 300000
+}

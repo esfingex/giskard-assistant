@@ -175,6 +175,10 @@ window.addEventListener('message', (event) => {
         case 'toolPermissionMode':
             _toolPermissionMode = message.mode === 'auto' ? 'auto' : 'ask';
             break;
+        case 'toolCheckConfig':
+            // Wave 100: auto-chequeo tras escribir (default off).
+            _autoCheckAfterWrite = Boolean(message.autoCheck);
+            break;
         case 'permissionSettings':
             if (typeof applyPermissionSettings === 'function') {
                 applyPermissionSettings(message);
@@ -269,6 +273,7 @@ window.addEventListener('message', (event) => {
         case 'toolGlobResult':
         case 'toolWriteFileResult':
         case 'toolExecResult':
+        case 'toolCheckResult':
             handleToolResultMessage(message);
             break;
 

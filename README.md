@@ -24,9 +24,6 @@ automatizado en CI.
 - **No garantiza que la tarea se complete.** Es un arnés: la calidad de la
   respuesta depende del modelo que conectes. Modelos chicos o "de razón"
   pueden alucinar análisis, inventar métricas o corromper traducciones.
-- **El Agent Manager no es autónomo:** corre solo modelos remotos y con
-  herramientas de **solo lectura**. Escribir/editar requiere tu aprobación
-  en una tarjeta.
 - **No hay eval automatizada de "lo hizo bien".** Hay 240 tests unitarios y
   una suite E2E manual; ninguna mide éxito de tarea.
 - **El índice del backend (giskard-sys) no excluye `*.log` server-side**;

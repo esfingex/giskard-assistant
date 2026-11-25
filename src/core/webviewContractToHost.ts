@@ -244,6 +244,13 @@ export interface ToolExecMessage {
     approved?: boolean;
 }
 
+/** Wave 100: chequeo del proyecto (lint/compile) pedido por el modelo o auto. */
+export interface ToolCheckMessage {
+    type: 'toolCheck';
+    id: number;
+    path?: string;
+}
+
 export interface ApprovePlanMessage {
     type: 'approvePlan';
     plan: string;
@@ -323,6 +330,7 @@ export type WebviewToHostMessage =
     | ToolSearchMessage
     | ToolGlobMessage
     | ToolExecMessage
+    | ToolCheckMessage
     | ApprovePlanMessage
     | SaveChatHistoryMessage
     | RestoreChatHistoryMessage

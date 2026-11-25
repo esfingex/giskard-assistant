@@ -43,9 +43,7 @@ function makeCtx(scripts, exec) {
         },
         execTool: function (call) {
             execCalls.push(call);
-            const res = exec
-                ? exec(call)
-                : { ok: true, output: 'FILE:' + (call.path || call.query || '') };
+            const res = exec ? exec(call) : { ok: true, output: 'FILE:' + (call.path || call.query || '') };
             return Promise.resolve(res);
         },
         sink: {
@@ -103,7 +101,8 @@ test('tool read-only: se ejecuta, entra como role=tool y el loop continúa', asy
 });
 
 test('dedupe: dos tool calls idénticos en la misma respuesta ejecutan uno solo', async () => {
-    const reply = toolCallText('read_file', { path: 'src/b.ts' }) + toolCallText('read_file', { path: 'src/b.ts' });
+    const reply =
+        toolCallText('read_file', { path: 'src/b.ts' }) + toolCallText('read_file', { path: 'src/b.ts' });
     const setup = makeCtx([reply, 'fin']);
     const res = await core.runAgentLoopCore(setup.ctx, baseOpts());
     assert.equal(res.reason, 'done');
@@ -133,7 +132,10 @@ test('presupuesto agotado: budget sink, produced=false y fallback al último ass
     assert.equal(res.produced, false);
     assert.equal(res.stepsExecuted, 2);
     assert.equal(res.finalReply, s1);
-    assert.ok(setup.events.some((e) => e[0] === 'budget' && e[1] === 2), 'sink budget con maxSteps');
+    assert.ok(
+        setup.events.some((e) => e[0] === 'budget' && e[1] === 2),
+        'sink budget con maxSteps'
+    );
     assert.equal(setup.execCalls.length, 2);
 });
 
@@ -156,7 +158,10 @@ test('abort antes de arrancar: ni un turno y reason aborted', async () => {
     assert.equal(res.reason, 'aborted');
     assert.equal(res.produced, false);
     assert.equal(setup.turns(), 0);
-    assert.ok(setup.events.every((e) => e[0] !== 'budget'), 'no avisa presupuesto en abort');
+    assert.ok(
+        setup.events.every((e) => e[0] !== 'budget'),
+        'no avisa presupuesto en abort'
+    );
 });
 
 test('abort durante la ejecución de tools: corta con reason aborted', async () => {
@@ -173,10 +178,10 @@ test('abort durante la ejecución de tools: corta con reason aborted', async () 
 });
 
 test('presupuesto chico: recorta pero preserva system y la tarea original', async () => {
-    const setup = makeCtx(
-        [toolCallText('read_file', { path: 'big.ts' }), 'ok'],
-        () => ({ ok: true, output: 'X'.repeat(500) })
-    );
+    const setup = makeCtx([toolCallText('read_file', { path: 'big.ts' }), 'ok'], () => ({
+        ok: true,
+        output: 'X'.repeat(500)
+    }));
     const res = await core.runAgentLoopCore(setup.ctx, baseOpts({ budgetTokens: 10 }));
     assert.equal(res.produced, true);
     assert.equal(res.messages[0].role, 'system');
@@ -214,4 +219,15 @@ test('wave 057: extractToolCalls conserva start_line/end_line', () => {
     assert.equal(parsed.length, 1);
     assert.equal(parsed[0].startLine, 10);
     assert.equal(parsed[0].endLine, 20);
+});
+
+test('wave 100: extractToolCalls acepta {"name","arguments"} y check sin target', () => {
+    const openai = toolCalls.extractToolCalls('<tool_call>{"name":"check","arguments":{}}</tool_call>');
+    assert.equal(openai.length, 1);
+    assert.equal(openai[0].action, 'check');
+
+    const withArgs = toolCalls.extractToolCalls('{"name":"read_file","arguments":{"path":"src/a.ts"}}');
+    assert.equal(withArgs.length, 1);
+    assert.equal(withArgs[0].action, 'read_file');
+    assert.equal(withArgs[0].path, 'src/a.ts');
 });

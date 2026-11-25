@@ -208,6 +208,8 @@ function executeToolCall(rawCall) {
                   return e.key === callKey;
               })[0] || null
             : null;
+        // Wave 100: `check` no se registra en el guard (ver abajo), así el
+        // ciclo corregir→re-chequear puede repetirse en el mismo turno.
         if (entry && entry.count >= maxSame) {
             // Wave 087: un bloqueo realimentaba otra ronda y el modelo volvía a
             // pedir lo mismo (22 rondas de pip install en la corrida real).
@@ -255,7 +257,7 @@ function executeToolCall(rawCall) {
             );
             return;
         }
-        if (seenCalls) {
+        if (seenCalls && action !== 'check') {
             if (entry) entry.count++;
             else seenCalls.push({ key: callKey, count: 1 });
         }
@@ -446,6 +448,9 @@ function executeToolCall(rawCall) {
                 );
                 break;
             }
+            case 'check':
+                if (typeof executeCheckCall === 'function') executeCheckCall(call);
+                break;
             default: {
                 // Wave 088: si es una tool MCP habilitada, la maneja chatMcpTool.
                 if (typeof tryMcpToolCall === 'function' && tryMcpToolCall(action, call, rawCall)) {
@@ -454,7 +459,8 @@ function executeToolCall(rawCall) {
                 // Wave 080: el modelo llamaba tools de MCP (mcp_localhost_exec)
                 // que el chat no puede invocar. El mensaje ahora le dice qué sí
                 // puede usar, para que corrija en la siguiente ronda.
-                const supported = 'read_file, write_file, edit_file, list_dir, search, glob, exec, plan';
+                const supported =
+                    'read_file, write_file, edit_file, list_dir, search, glob, exec, check, plan';
                 const mcpHint = /^mcp_/i.test(action || '')
                     ? ' Las tools de MCP todavía no están conectadas al chat: para comandos usá <code>exec</code>.'
                     : '';

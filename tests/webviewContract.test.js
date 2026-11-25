@@ -21,7 +21,12 @@ const root = path.join(__dirname, '..');
 // Despachos internos de tool-calls en chatUtils.js (no son mensajes del host;
 // envían toolSearch/toolGlob/toolExec, cubiertos por el contrato).
 const DEAD_LISTENERS = new Set([
-    'exec', 'glob', 'search'
+    'exec',
+    'glob',
+    'search',
+    // Wave 100: `check` es una acción de tool (dispatch interno), no un
+    // mensaje del host; envía `toolCheck`, cubierto por WebviewToHost.
+    'check'
 ]);
 
 function readAll(dir, filter, acc = []) {

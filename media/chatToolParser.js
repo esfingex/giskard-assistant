@@ -7,9 +7,17 @@
 
 function normalizeToolCall(call) {
     if (!call || typeof call !== 'object') return { action: '' };
-    var rawArgs = call.args;
+    var rawArgs = call.args || call.arguments;
+    // OpenAI-style: {"name":"check","arguments":"{\\"path\\":...}"}
+    if (typeof rawArgs === 'string' && /^\s*\{/.test(rawArgs)) {
+        try {
+            rawArgs = JSON.parse(rawArgs);
+        } catch (e) {
+            /* queda como string (path) */
+        }
+    }
     var args = rawArgs && typeof rawArgs === 'object' && !Array.isArray(rawArgs) ? rawArgs : call;
-    var action = call.action || call.tool || args.action || args.tool || '';
+    var action = call.action || call.tool || call.name || args.action || args.tool || args.name || '';
     return {
         action: String(action).trim(),
         path: call.path || args.path || (typeof rawArgs === 'string' ? rawArgs : undefined),
@@ -294,6 +302,9 @@ function parseToolCalls(text) {
     // 2. Balanced brace JSON tool call parser for nested objects like {"tool":"read_file", "args":{"path":"..."}}
     //    También cubre el JSON suelto {"action":"list_dir","args":{...}} que emiten
     //    algunos modelos: se ejecuta igual y se oculta del texto visible.
+    //    Wave 100: `check` es válido SIN path (chequea el proyecto entero), así
+    //    que no puede exigir target como las demás tools.
+    const NO_TARGET_ACTIONS = ['check'];
     let idx = text.indexOf('{');
     while (idx !== -1) {
         const balanced = extractBalancedJson(text, idx);
@@ -301,9 +312,10 @@ function parseToolCalls(text) {
         if (candidateStr) {
             try {
                 const obj = parseToolJson(candidateStr);
-                if (obj && typeof obj === 'object' && (obj.tool || obj.action)) {
+                if (obj && typeof obj === 'object' && (obj.tool || obj.action || obj.name)) {
                     const call = normalizeToolCall(obj);
-                    if (call.action && (call.path || call.query || call.pattern || call.command)) {
+                    const hasTarget = call.path || call.query || call.pattern || call.command;
+                    if (call.action && (hasTarget || NO_TARGET_ACTIONS.includes(call.action))) {
                         toolCalls.push(call);
                         removedRanges.push([idx, balanced ? idx + balanced.length : text.length]);
                     }

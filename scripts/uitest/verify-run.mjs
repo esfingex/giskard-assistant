@@ -258,6 +258,13 @@ async function cleanWorkspace() {
     for (const entry of scenario.clean || []) {
         await fs.rm(path.join(workspace, entry), { recursive: true, force: true }).catch(() => {});
     }
+    // Wave 100: archivos base del escenario (proyecto con un bug a corregir).
+    for (const item of scenario.setup || []) {
+        if (!item || !item.path) continue;
+        const dest = path.join(workspace, item.path);
+        await fs.mkdir(path.dirname(dest), { recursive: true }).catch(() => {});
+        await fs.writeFile(dest, String(item.content ?? '')).catch(() => {});
+    }
 }
 
 async function artifactReport() {
@@ -283,6 +290,29 @@ async function artifactReport() {
 let logFile = await newestLog(flag('log'));
 await fs.mkdir(reportDir, { recursive: true });
 const reports = [];
+
+/** Corre los `scenario.lint` (chequeo independiente) y devuelve el detalle. */
+async function runLintChecks() {
+    const results = [];
+    for (const lint of scenario.lint || []) {
+        const cmd = String(lint.cmd || '');
+        const cargs = (lint.args || []).map(String);
+        const r = await new Promise((resolve) => {
+            const child = spawn(cmd, cargs, { cwd: workspace });
+            let out = '';
+            child.stdout.on('data', (d) => (out += d));
+            child.stderr.on('data', (d) => (out += d));
+            child.on('error', (err) => resolve({ code: -1, out: String(err.message) }));
+            child.on('close', (code) => resolve({ code, out }));
+        });
+        results.push({
+            label: lint.label || `${cmd} ${cargs.join(' ')}`,
+            ok: r.code === 0,
+            output: String(r.out || '').slice(-800)
+        });
+    }
+    return results;
+}
 
 for (let run = 1; run <= runs; run++) {
     const startedAt = new Date();
@@ -358,7 +388,18 @@ for (let run = 1; run <= runs; run++) {
             bodyNow = String((await ev('d.body.innerText').catch(() => '')) || '').replace(/\s+/g, ' ');
             const filesOk = wantedFiles.every((f) => artsNow[f]?.exists);
             const textOk = !expectedText || bodyNow.includes(expectedText);
-            if (filesOk && textOk) break;
+            // `waitForLint`: el objetivo no es "el archivo existe" sino "el
+            // chequeo independiente da verde" (ciclo de corrección, wave 100).
+            let lintOk = true;
+            if (scenario.waitForLint && filesOk && textOk) {
+                lintOk = (await runLintChecks()).every((l) => l.ok);
+                if (!lintOk) lastProgress = Date.now();
+            }
+            if (filesOk && textOk && lintOk) {
+                await sleep(1500);
+                break;
+            }
+            if (scenario.waitForLint) lastProgress = Date.now();
             if (Date.now() - lastProgress > 25000) {
                 steps.push({ t: Date.now() - t0, action: 'stall', ok: false });
                 break;
@@ -387,7 +428,8 @@ for (let run = 1; run <= runs; run++) {
     const modelUsed = (events.join('\n').match(/model=([^\s]+)/) || [])[1] || '';
     if (wantedModel && modelUsed && modelUsed !== wantedModel)
         failures.push(`corrió con ${modelUsed} en vez de ${wantedModel}`);
-    if (!sawCard) failures.push('nunca apareció una tarjeta de aprobación');
+    if (!sawCard && scenario.requireApprovals !== false)
+        failures.push('nunca apareció una tarjeta de aprobación');
     if (maxCards > 1) failures.push(`se mostraron ${maxCards} tarjetas a la vez (orden de tools roto)`);
     for (const exp of scenario.expect || []) {
         if (exp.file) {
@@ -400,25 +442,9 @@ for (let run = 1; run <= runs; run++) {
     }
 
     // Chequeo independiente del código (no confiamos en lo que dijo el modelo).
-    const lintResults = [];
-    for (const lint of scenario.lint || []) {
-        const cmd = String(lint.cmd || '');
-        const cargs = (lint.args || []).map(String);
-        const r = await new Promise((resolve) => {
-            const child = spawn(cmd, cargs, { cwd: workspace });
-            let out = '';
-            child.stdout.on('data', (d) => (out += d));
-            child.stderr.on('data', (d) => (out += d));
-            child.on('error', (err) => resolve({ code: -1, out: String(err.message) }));
-            child.on('close', (code) => resolve({ code, out }));
-        });
-        const ok = r.code === 0;
-        lintResults.push({
-            label: lint.label || `${cmd} ${cargs.join(' ')}`,
-            ok,
-            output: String(r.out || '').slice(-800)
-        });
-        if (!ok) failures.push(`lint falló: ${lint.label || cmd} (exit ${r.code})`);
+    const lintResults = await runLintChecks();
+    for (const result of lintResults) {
+        if (!result.ok) failures.push(`lint falló: ${result.label}`);
     }
 
     const lastEvent = events[events.length - 1] || '(sin eventos)';

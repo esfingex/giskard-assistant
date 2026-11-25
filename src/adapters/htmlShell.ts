@@ -481,7 +481,7 @@ export function getHtmlForWebview(extensionUri: vscode.Uri, webview: vscode.Webv
     <script src="${highlightUri}"></script>
     <script src="${chatUtilsUri}"></script>
     <script src="${chatToolParserUri}"></script><script src="${webview.asWebviewUri(vscode.Uri.joinPath(extensionUri, 'media', 'chatMcpTool.js'))}"></script>
-    <script src="${chatToolsUri}"></script>
+    <script src="${chatToolsUri}"></script><script src="${webview.asWebviewUri(vscode.Uri.joinPath(extensionUri, 'media', 'chatCheck.js'))}"></script>
     <script src="${chatMarkdownUri}"></script>
     <script src="${chatStateUri}"></script>
     <script src="${chatToolFollowUpUri}"></script>

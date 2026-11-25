@@ -51,3 +51,14 @@ test('wave 065: la tuerca de permisos existe y está cableada', () => {
     assert.match(router, /case 'permissionSettings'/);
     assert.match(router, /applyPermissionError/);
 });
+
+test('wave 100: el router entrega toolCheckResult a los handlers de tools', () => {
+    // Regresión real (fix-broken-test): el host corría el chequeo y posteaba
+    // toolCheckResult, pero el router no lo enrutaba → el resultado se perdía
+    // y la cola de tools quedaba pegada ("Chequeando el proyecto..." eterno).
+    const router = fs.readFileSync(path.join(root, 'media', 'chatRouter.js'), 'utf8');
+    assert.match(router, /case 'toolCheckResult':/);
+    const checkBlock = router.slice(router.indexOf("case 'toolGlobResult':"));
+    assert.match(checkBlock.slice(0, 400), /handleToolResultMessage\(message\)/);
+    assert.match(htmlShell, /'chatCheck\.js'/);
+});

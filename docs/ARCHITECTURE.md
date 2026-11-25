@@ -8,8 +8,8 @@
 
 Extensión de VS Code con: chat multi-pestaña multi-proveedor (Ollama local,
 NVIDIA NIM, OpenAI, DeepSeek, Kimi, Qwen, Gemini, Anthropic, OpenRouter,
-giskard-sys), bucle agéntico host-side con tools read-only, Agent Manager
-(run agénticos remotos en paralelo), Ediciones in-place con diff, contexto de
+giskard-sys), bucle agéntico host-side con tools read-only, Ediciones
+in-place con diff, contexto de
 archivo activo, File Exclusions, y conector opcional al backend
 [giskard-sys](../..) (sandbox `/exec`, memoria nativa, mapa de proyecto).
 
@@ -53,9 +53,9 @@ Webview (media/chatView.js send)
 | Capa | Archivo | Qué decide |
 | :-- | :-- | :-- |
 | Estimador/recortes | `core/contextWindow.ts` | `estimateTokens`, `trimHistory`, `buildChatMessages`, ventana por modelo (`set/getModelMaxContextWindow`) |
-| Presupuesto del bucle | `core/agentBudget.ts` | `calculateLoopBudget(model, overrides, defaultNumPredict)` — UNA fórmula para chat (default 8192) y Agent Manager (4096), cap numCtx 32768 |
+| Presupuesto del bucle | `core/agentBudget.ts` | `calculateLoopBudget(model, overrides, defaultNumPredict)` — UNA fórmula para el chat (default 8192), cap numCtx 32768 |
 | Fusible de rondas | `core/toolBudget.ts` | `clampToolRounds` (`maxToolRounds`, default 24) + `resolveToolContextTokens` (35% remoto / 75% stateless, override `maxToolContextTokens`) |
-| Bucle puro | `core/agentLoopCore.ts` | modelo → tools read-only → modelo con sinks; el chat y Agent Manager son adaptadores |
+| Bucle puro | `core/agentLoopCore.ts` | modelo → tools read-only → modelo con sinks; el adaptador del chat decide el render |
 
 ## Tools del agente
 

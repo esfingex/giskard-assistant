@@ -77,6 +77,13 @@ export async function sendModelsList(ctx: ChatStateContext): Promise<void> {
         mode: vscode.workspace.isTrusted ? config.get<'ask' | 'auto'>('toolPermissions', 'ask') : 'ask'
     });
 
+    // Wave 100: auto-chequeo tras escribir (default off: cada escritura lanza
+    // el chequeo del proyecto y el resultado vuelve al modelo).
+    ctx.postMessage({
+        type: 'toolCheckConfig',
+        autoCheck: config.get<boolean>('autoCheckAfterWrite', false)
+    });
+
     // Presupuesto anti-bucle del webview (wave 022/023): el limite real es la
     // ventana de tokens del modelo; las rondas quedan como fusible. Aqui se
     // publica un default seguro hasta que handlePrompt conozca el modelo activo.

@@ -79,11 +79,6 @@
     "views": {
       "giskard-explorer": [
         {
-          "id": "giskard-agent-runs",
-          "name": "\ud83d\udef0\ufe0f Agent Manager",
-          "icon": "$(rocket)"
-        },
-        {
           "id": "giskard-local-models",
           "name": "Active LLM Models",
           "icon": "$(server-environment)"
@@ -158,31 +153,6 @@
         "title": "\ud83c\udf81 Preset modelos gratis (:free)",
         "icon": "$(star-full)",
         "category": "Giskard"
-      },
-      {
-        "command": "giskard-assistant.addAgentRunTree",
-        "title": "\ud83d\udef0\ufe0f Nuevo Agente (run en paralelo)",
-        "icon": "$(add)"
-      },
-      {
-        "command": "giskard-assistant.chainAgentRun",
-        "title": "\u21aa\ufe0f Continuar el ciclo con este resultado",
-        "icon": "$(arrow-right)"
-      },
-      {
-        "command": "giskard-assistant.cancelAgentRunTree",
-        "title": "Cancelar agente",
-        "icon": "$(debug-stop)"
-      },
-      {
-        "command": "giskard-assistant.removeAgentRunTree",
-        "title": "Eliminar run",
-        "icon": "$(trash)"
-      },
-      {
-        "command": "giskard-assistant.openAgentRunOutput",
-        "title": "Ver salida del agente",
-        "icon": "$(output)"
       },
       {
         "command": "giskard-assistant.createCheckpoint",
@@ -391,6 +361,18 @@
           "maximum": 3600,
           "description": "Segundos antes del auto-descarte de las tarjetas de aprobaci\u00f3n (write_file/edit_file/exec). 0 (default) = la tarjeta espera SIN l\u00edmite hasta que decidas. Si configuras N, se descarta sola a los N segundos y el modelo recibe el rechazo."
         },
+        "giskard-assistant.autoCheckAfterWrite": {
+          "type": "boolean",
+          "default": false,
+          "description": "Chequeo autom\u00e1tico tras cada escritura exitosa: corre el checker del proyecto (node --check, tsc, cargo check, go vet, python ast) y devuelve el resultado real al modelo para que corrija si falla."
+        },
+        "giskard-assistant.checkTimeoutSec": {
+          "type": "number",
+          "default": 180,
+          "minimum": 5,
+          "maximum": 900,
+          "description": "Segundos m\u00e1ximos por chequeo del proyecto (tool check)."
+        },
         "giskard-assistant.diagnostics": {
           "type": "boolean",
           "default": false,
@@ -485,16 +467,6 @@
     "menus": {
       "view/title": [
         {
-          "command": "giskard-assistant.addAgentRunTree",
-          "when": "view == giskard-agent-runs",
-          "group": "navigation@1"
-        },
-        {
-          "command": "giskard-assistant.createCheckpoint",
-          "when": "view == giskard-agent-runs",
-          "group": "navigation@2"
-        },
-        {
           "command": "giskard-assistant.clearEnabledModels",
           "when": "view == giskard-local-models",
           "group": "navigation@5"
@@ -536,26 +508,6 @@
         }
       ],
       "view/item/context": [
-        {
-          "command": "giskard-assistant.chainAgentRun",
-          "when": "view == giskard-agent-runs && viewItem == agentRunDone",
-          "group": "inline@1"
-        },
-        {
-          "command": "giskard-assistant.openAgentRunOutput",
-          "when": "(view == giskard-agent-runs && viewItem == agentRun) || (view == giskard-agent-runs && viewItem == agentRunDone)",
-          "group": "inline@1"
-        },
-        {
-          "command": "giskard-assistant.cancelAgentRunTree",
-          "when": "view == giskard-agent-runs && viewItem == agentRun",
-          "group": "inline@2"
-        },
-        {
-          "command": "giskard-assistant.removeAgentRunTree",
-          "when": "(view == giskard-agent-runs && viewItem == agentRun) || (view == giskard-agent-runs && viewItem == agentRunDone)",
-          "group": "inline@3"
-        },
         {
           "command": "giskard-assistant.testMcpServerTree",
           "when": "view == giskard-mcp-servers && viewItem == mcpServer",

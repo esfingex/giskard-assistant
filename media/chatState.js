@@ -37,6 +37,7 @@ let _modelProviderMap = {}; // modelo → tag de proveedor (badge del picker)
 let _toolPermissionMode = 'ask'; // permisos de tools: 'ask' (tarjeta) | 'auto'
 let _isolateHistory = false; // wave 038: historial aislado por (modelo, proveedor)
 let _toolApprovalTimeout = 0; // wave 043: 0 = la tarjeta espera sin límite (decisión del operador)
+let _autoCheckAfterWrite = false; // wave 100: correr el chequeo del proyecto tras escribir
 
 function cleanModelName(m) {
     if (!m) return '';
