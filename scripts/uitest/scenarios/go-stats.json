@@ -1,0 +1,13 @@
+{
+    "name": "go-stats",
+    "description": "Modelo real: crear main.go que cuente líneas, verificarlo con gofmt y ejecutarlo.",
+    "workspace": "/tmp/opencode/go-demo",
+    "prompt": "crea un programa main.go que cuente las lineas de vademecum_2013.txt, escriba el total en count.out, verifica el formato con gofmt y ejecutalo con go run",
+    "clean": ["main.go", "count.out"],
+    "expect": [
+        { "file": "main.go", "minBytes": 80 },
+        { "file": "count.out", "minBytes": 1 }
+    ],
+    "lint": [{ "label": "gofmt -l -e main.go", "cmd": "gofmt", "args": ["-l", "-e", "main.go"] }],
+    "timeoutMs": 240000
+}

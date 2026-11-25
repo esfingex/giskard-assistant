@@ -1,0 +1,19 @@
+{
+    "name": "rust-stats",
+    "description": "Modelo real: crear main.rs que cuente líneas, verificarlo con rustc y ejecutarlo.",
+    "workspace": "/tmp/opencode/rust-demo",
+    "prompt": "crea un programa main.rs que cuente las lineas de vademecum_2013.txt, escriba el total en count.out, verifica que compila con rustc y ejecutalo",
+    "clean": ["main.rs", "count.out", "count"],
+    "expect": [
+        { "file": "main.rs", "minBytes": 100 },
+        { "file": "count.out", "minBytes": 1 }
+    ],
+    "lint": [
+        {
+            "label": "rustc --emit=metadata main.rs",
+            "cmd": "rustc",
+            "args": ["--edition", "2021", "--emit=metadata", "-o", "lint.rmeta", "main.rs"]
+        }
+    ],
+    "timeoutMs": 240000
+}
