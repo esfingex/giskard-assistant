@@ -82,6 +82,8 @@ export interface ChatRouterDeps {
         chatId?: string
     ): Promise<void>;
     store: ConnectionStore;
+    focusChat(): void;
+    openChatPanel(): void;
     adapterCtx(): ConnectionsContext;
     stateCtx(): ChatStateContext;
     diffCtx(): DiffContext;
@@ -190,6 +192,12 @@ export function setWebviewMessageListener(webview: vscode.Webview, deps: ChatRou
                     break;
                 case 'saveSettings':
                     await handleSaveSettings(deps.stateCtx(), data.provider, data.baseUrl, data.apiKey);
+                    break;
+                case 'openChatPanel':
+                    deps.openChatPanel();
+                    break;
+                case 'focusChat':
+                    deps.focusChat();
                     break;
                 case 'chatDeleted': {
                     // Wave 086: harness — una cassette por chat. Sólo se borra

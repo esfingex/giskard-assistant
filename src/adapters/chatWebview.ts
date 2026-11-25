@@ -176,6 +176,13 @@ export class GiskardChatWebviewProvider implements vscode.WebviewViewProvider {
                     chatId
                 ),
             store: this._store,
+            openChatPanel: () => {
+                vscode.commands.executeCommand('giskard-assistant.openChatTab').then(undefined, () => {});
+            },
+            focusChat: () => {
+                this._view?.show?.(false);
+                this._panel?.reveal(vscode.ViewColumn.Active, false);
+            },
             adapterCtx: () => this._adapterCtx(),
             stateCtx: () => this._stateCtx(),
             diffCtx: () => this._diffCtx(),

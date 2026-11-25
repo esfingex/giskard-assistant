@@ -14,6 +14,15 @@ if (modelSelect) {
 
 if (promptInput) promptInput.value = '';
 
+// Wave 096: hook del harness — abre el chat como pestaña de editor sin
+// depender de la paleta ni del foco.
+const openChatPanelBtn = document.getElementById('open-chat-panel');
+if (openChatPanelBtn) {
+    openChatPanelBtn.addEventListener('click', function () {
+        vscode.postMessage({ type: 'openChatPanel' });
+    });
+}
+
 if (clearCtxBtn) {
     clearCtxBtn.addEventListener('click', () => {
         // Wave 086: el chat (y su cassette del harness) se van a la basura juntos.

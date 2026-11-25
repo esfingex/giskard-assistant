@@ -72,6 +72,7 @@ async function readLogTail(file, fromBytes) {
 }
 
 async function connectToChat() {
+    let fallback = null;
     const list = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
     for (const t of list.filter((x) => x.type === 'iframe')) {
         const ws = new WebSocket(t.webSocketDebuggerUrl);
@@ -117,16 +118,71 @@ async function connectToChat() {
         });
         await new Promise((r) => ws.addEventListener('open', r));
         const probe = await send('Runtime.evaluate', {
-            expression: `!!(document.querySelector('#active-frame')&&document.querySelector('#active-frame').contentDocument&&document.querySelector('#active-frame').contentDocument.getElementById('prompt'))`,
+            // 2 = visible, 1 = existe pero con tamaño 0 (panel detrás de otro)
+            expression: `(()=>{const f=document.querySelector('#active-frame');if(!f||!f.contentDocument)return 0;const p=f.contentDocument.getElementById('prompt');if(!p)return 0;const r=f.getBoundingClientRect();return r.width>50&&r.height>50?2:1;})()`,
             returnByValue: true
         });
-        if (probe.result?.result?.value === true) return { ws, send };
+        const score = Number(probe.result?.result?.value || 0);
+        if (score === 2) return { ws, send };
+        if (score === 1 && !fallback) fallback = { ws, send };
+        else ws.close();
+    }
+    if (fallback) return fallback;
+    throw new Error('no encontré el webview del chat');
+}
+
+/** Pide al host que abra el panel de chat desde cualquier webview vivo. */
+async function askForChatPanel() {
+    const list = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
+    for (const t of list.filter((x) => x.type === 'iframe')) {
+        const ws = new WebSocket(t.webSocketDebuggerUrl);
+        await new Promise((r) => ws.addEventListener('open', r));
+        ws.send(
+            JSON.stringify({
+                id: 1,
+                method: 'Runtime.evaluate',
+                params: {
+                    expression: `(()=>{const f=document.querySelector('#active-frame');const b=f&&f.contentDocument&&f.contentDocument.getElementById('open-chat-panel');if(!b)return false;b.click();return true;})()`,
+                    returnByValue: true
+                }
+            })
+        );
+        const clicked = await new Promise((resolve) => {
+            let value = null;
+            ws.addEventListener('message', (ev) => {
+                try {
+                    const m = JSON.parse(ev.data);
+                    if (m.id === 1) value = Boolean(m.result?.result?.value);
+                } catch {
+                    /* ignore */
+                }
+                resolve(value);
+            });
+            setTimeout(() => resolve(value), 1500);
+        });
         ws.close();
+        if (clicked) {
+            await sleep(2500);
+            return true;
+        }
+    }
+    return false;
+}
+
+async function connectChatWithPanel() {
+    for (let attempt = 0; attempt < 3; attempt++) {
+        try {
+            return await connectToChat();
+        } catch (err) {
+            if (attempt === 2) throw err;
+            await askForChatPanel();
+            await sleep(1500);
+        }
     }
     throw new Error('no encontré el webview del chat');
 }
 
-const conn = await connectToChat();
+const conn = await connectChatWithPanel();
 const ev = async (expr) => {
     // Las expresiones sin sentencias necesitan `return` explícito; antes se
     // devolvía undefined y los chequeos (texto, isGenerating, cola) mentían.
@@ -173,12 +229,28 @@ const sendPrompt = async (text) => {
     await sleep(200);
     await conn.send('Input.insertText', { text });
     await sleep(250);
-    const rect = JSON.parse(
-        await ev(
-            `const b=d.getElementById('send-btn');const r=b.getBoundingClientRect();return JSON.stringify({x:r.x+r.width/2,y:r.y+r.height/2})`
-        )
-    );
-    await clickAt(rect.x, rect.y);
+    // Enter en el input: mismo handler que el botón y sin depender de
+    // coordenadas (el click fallaba en la 2ª/3ª pasada).
+    const pressEnter = (type) =>
+        conn.send('Input.dispatchKeyEvent', {
+            type,
+            key: 'Enter',
+            code: 'Enter',
+            windowsVirtualKeyCode: 13,
+            nativeVirtualKeyCode: 13
+        });
+    await pressEnter('keyDown');
+    await pressEnter('keyUp');
+    await sleep(600);
+    const stillThere = Number(await ev(`return d.getElementById('prompt').value.length`));
+    if (stillThere > 0) {
+        const rect = JSON.parse(
+            await ev(
+                `const b=d.getElementById('send-btn');const r=b.getBoundingClientRect();return JSON.stringify({x:r.x+r.width/2,y:r.y+r.height/2})`
+            )
+        );
+        await clickAt(rect.x, rect.y);
+    }
 };
 
 async function cleanWorkspace() {

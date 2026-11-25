@@ -331,4 +331,8 @@ export type WebviewToHostMessage =
     | FetchSkillsMessage
     | CopyToClipboardMessage
     | { type: 'chatDeleted'; chatId?: string }
+    /** Wave 095: traer el chat al frente (el harness lo pierde cuando se abre un archivo). */
+    | { type: 'focusChat' }
+    /** Wave 096: abrir el chat como pestaña de editor (harness). */
+    | { type: 'openChatPanel' }
     | { type: 'toolMcpCall'; tool: string; args?: Record<string, unknown>; id: number };
