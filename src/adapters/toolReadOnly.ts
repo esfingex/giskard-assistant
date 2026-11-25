@@ -10,6 +10,7 @@ import * as vscode from 'vscode';
 import { getExclusionPatterns } from '../core/api';
 import { isExcludedPath } from '../core/exclusions';
 import { isSensitivePath } from '../core/security';
+import { isBinaryPath } from '../core/fileKind';
 import type { HostToolCall } from '../core/toolCalls';
 import { delegateToOpenCode } from '../core/opencodeDelegation';
 import { formatReadWindow, readLineWindow } from '../core/readWindow';
@@ -75,6 +76,12 @@ export async function executeReadOnlyTool(
                 return {
                     ok: false,
                     output: `Archivo sensible protegido por la política de seguridad: ${call.path}`
+                };
+            }
+            if (isBinaryPath(call.path || '')) {
+                return {
+                    ok: false,
+                    output: `Archivo binario (${call.path}): no se lee como texto. Usá una herramienta externa (pdfplumber/OCR) o pedí el script para procesarlo.`
                 };
             }
             const targetUri = resolveWorkspaceUri(call.path || '');

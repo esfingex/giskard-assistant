@@ -80,6 +80,11 @@ export interface PermissionSettingsMessage {
     saved?: boolean;
 }
 
+export interface PermissionSettingsErrorMessage {
+    type: 'permissionSettingsError';
+    error: string;
+}
+
 /** Presupuesto anti-bucle del webview: rondas y tokens por turno */
 export interface ToolLoopLimitsMessage {
     type: 'toolLoopLimits';
@@ -284,6 +289,7 @@ export type HostToWebviewMessage =
     | ModelsListMessage
     | ToolPermissionModeMessage
     | PermissionSettingsMessage
+    | PermissionSettingsErrorMessage
     | ToolLoopLimitsMessage
     | SettingsErrorMessage
     | ActionResultMessage

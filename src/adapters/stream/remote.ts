@@ -19,6 +19,7 @@ import {
 import { recordDiag, setDiagnosticsEnabled } from '../../core/chatDiagnostics';
 import { buildChatRequestBody, parseChatSseData, resolveChatEndpoint } from '../../core/chatTransport';
 import { resolveHistoryKey } from '../../core/chatHistory';
+import { appendAppLog } from '../../core/appLog';
 import { clearAgentActivity } from '../statusBar';
 import { fetchWithRetry } from './http';
 import { createThinkingEmitter } from './thinking';
@@ -388,6 +389,16 @@ export async function streamFromRemoteApi(
                           : 'cancelado por el usuario'
                     : String(err?.message || err).slice(0, 200)
         });
+        appendAppLog(
+            `stream ${err?.name === 'AbortError' ? 'abortado' : 'error'} (${model}): ` +
+                (idleTimedOut
+                    ? 'watchdog de inactividad'
+                    : timedOut
+                      ? 'timeout primer token'
+                      : err?.name === 'AbortError'
+                        ? 'stop del usuario'
+                        : String(err?.message || err).slice(0, 180))
+        );
 
         if (err?.name === 'AbortError') {
             if (timedOut) {

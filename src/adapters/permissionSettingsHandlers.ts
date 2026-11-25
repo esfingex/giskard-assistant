@@ -89,7 +89,7 @@ export async function handleSavePermissionSettings(
         sendPermissionSettings(view, true);
     } catch (err: any) {
         view?.webview.postMessage({
-            type: 'settingsError',
+            type: 'permissionSettingsError',
             error: `No se pudieron guardar los permisos: ${err?.message || err}`
         });
     }

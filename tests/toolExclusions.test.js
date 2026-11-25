@@ -18,12 +18,13 @@ function makeVscodeMock() {
         'node_modules/pkg/index.js': 'module.exports = 1;',
         'debug.log': 'debug line',
         'README.md': '# demo',
+        'vademecum.pdf': '%PDF-1.4 binary',
         '.env': 'API_KEY=super-secret',
         '.ssh/id_rsa': 'PRIVATE KEY',
         'server.pem': 'CERTIFICATE'
     };
     const dirs = {
-        '': ['src', 'node_modules', 'debug.log', 'README.md', '.env', '.ssh', 'server.pem'],
+        '': ['src', 'node_modules', 'debug.log', 'README.md', 'vademecum.pdf', '.env', '.ssh', 'server.pem'],
         src: ['app.ts', 'generated'],
         'src/generated': ['api.ts'],
         node_modules: ['pkg'],
@@ -136,7 +137,7 @@ test('list_dir oculta entradas excluidas y rechaza directorios excluidos', async
     const { view, posted } = makeView();
 
     await handlers.handleToolListDir(view, '', 1);
-    assert.deepEqual(posted.pop().listing.split('\n'), ['📁 src', '📄 README.md']);
+    assert.deepEqual(posted.pop().listing.split('\n'), ['📁 src', '📄 README.md', '📄 vademecum.pdf']);
 
     await handlers.handleToolListDir(view, 'src', 2);
     assert.deepEqual(posted.pop().listing.split('\n'), ['📄 app.ts']);
@@ -246,6 +247,16 @@ test('wave 062: write_file crea directorios padre para archivos nuevos', async (
     assert.equal(result.success, true);
     assert.equal(result.mode, 'new');
     assert.equal(result.path, 'src/nueva-carpeta/profunda/archivo.ts');
+});
+
+test('wave 067: read_file rechaza PDF/binarios', async () => {
+    const { view, posted } = makeView();
+    await handlers.handleToolReadFile(view, 'vademecum.pdf', 20);
+    assert.match(posted.pop().error, /binario/i);
+
+    const host = await handlers.executeReadOnlyTool({ action: 'read_file', path: 'vademecum.pdf' });
+    assert.equal(host.ok, false);
+    assert.match(host.output, /binario/i);
 });
 
 test('wave 062: write_file no reutiliza otro archivo con el mismo basename', async () => {

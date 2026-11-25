@@ -107,6 +107,10 @@ export function setWebviewMessageListener(webview: vscode.Webview, deps: ChatRou
                         }
                     }
                     resetVerifyIterations();
+                    appendAppLog(
+                        `prompt: model=${data.model || 'auto'} tab=${data.tabId || '_main'} ` +
+                            `chars=${String(data.prompt || '').length}`
+                    );
                     await deps.handlePrompt(
                         data.prompt,
                         data.model,
@@ -118,6 +122,7 @@ export function setWebviewMessageListener(webview: vscode.Webview, deps: ChatRou
                     break;
                 }
                 case 'stopGeneration':
+                    appendAppLog('stopGeneration recibido');
                     deps.abortActive();
                     break;
                 case 'openSettings':

@@ -8,7 +8,9 @@ import * as path from 'path';
 import { getConnectorUrl, getClientId, fetchWithTimeout, getExclusionPatterns } from '../core/api';
 import { isExcludedPath } from '../core/exclusions';
 import { isSensitivePath } from '../core/security';
+import { isBinaryPath } from '../core/fileKind';
 import { readGiskardEnvelope } from '../core/httpJson';
+import { appendAppLog } from '../core/appLog';
 import { applyTextReplacement } from '../core/textEdits';
 import { formatReadWindow, readLineWindow } from '../core/readWindow';
 // Ciclo ESM seguro: function declarations hoisted, sin uso a nivel de evaluación de módulo.
@@ -52,6 +54,11 @@ export async function handleToolReadFile(
     try {
         if (isSensitivePath(targetPath)) {
             throw new Error(`Archivo sensible protegido por la política de seguridad: ${targetPath}`);
+        }
+        if (isBinaryPath(targetPath)) {
+            throw new Error(
+                `Archivo binario (${targetPath}): no se lee como texto. Usá una herramienta externa (pdfplumber/OCR) o pedí el script para procesarlo.`
+            );
         }
         const targetUri = resolveWorkspaceUri(targetPath);
         if (
@@ -112,6 +119,7 @@ export async function handleToolWriteFile(
             await doc.save();
             await vscode.window.showTextDocument(doc, { preview: false });
             if (result.applied) {
+                appendAppLog(`write_file OK: ${targetPath} (${result.mode})`);
                 view.webview.postMessage({
                     type: 'toolWriteFileResult',
                     id,
@@ -120,6 +128,7 @@ export async function handleToolWriteFile(
                     mode: result.mode
                 });
             } else if (result.mode === 'noop') {
+                appendAppLog(`write_file NOOP: ${targetPath}`);
                 view.webview.postMessage({
                     type: 'toolWriteFileResult',
                     id,
@@ -128,6 +137,7 @@ export async function handleToolWriteFile(
                     mode: 'noop'
                 });
             } else {
+                appendAppLog(`write_file FALLÓ: ${targetPath}: ${result.message || 'no aplicable'}`);
                 view.webview.postMessage({
                     type: 'toolWriteFileResult',
                     id,
@@ -147,6 +157,7 @@ export async function handleToolWriteFile(
             await vscode.workspace.fs.writeFile(newUri, enc.encode(content));
             const newDoc = await vscode.workspace.openTextDocument(newUri);
             await vscode.window.showTextDocument(newDoc, { preview: false });
+            appendAppLog(`write_file NUEVO: ${targetPath}`);
             view.webview.postMessage({
                 type: 'toolWriteFileResult',
                 id,
@@ -156,6 +167,7 @@ export async function handleToolWriteFile(
             });
         }
     } catch (err: any) {
+        appendAppLog(`write_file ERROR: ${targetPath}: ${err?.message || err}`);
         view.webview.postMessage({ type: 'toolWriteFileResult', id, error: err.message, path: targetPath });
     }
 }
@@ -277,8 +289,10 @@ export async function handleToolExec(
         });
         const data = await readGiskardEnvelope(res);
         if (!data.success) throw new Error(String(data.error || 'Error ejecutando comando'));
+        appendAppLog(`exec OK: ${command} ${args.join(' ')}`.trim());
         view.webview.postMessage({ type: 'toolExecResult', id, command, output: data.data });
     } catch (err: any) {
+        appendAppLog(`exec ERROR: ${command} ${args.join(' ')}: ${err?.message || err}`.trim());
         view.webview.postMessage({ type: 'toolExecResult', id, command, error: err.message });
     }
 }
