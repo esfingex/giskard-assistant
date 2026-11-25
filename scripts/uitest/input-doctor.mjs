@@ -43,12 +43,18 @@ add(
 );
 
 // 2) uinput
+const user = process.env.USER || 'esfingex';
 let uinputPerm = false;
 let uinputOwner = '';
+let aclUser = false;
 try {
     const st = await fs.stat('/dev/uinput');
     uinputOwner = `${(st.mode & 0o777).toString(8)} ${st.uid}:${st.gid}`;
-    uinputPerm = st.uid === process.getuid() || groups.includes('input');
+    // udev con TAG+="uaccess" otorga ACL al usuario de la sesión activa:
+    // no hace falta pertenecer al grupo 'input' ni re-loguearse.
+    aclUser = (sh('getfacl -p /dev/uinput 2>/dev/null').stdout || '').includes(`user:${user}:`);
+    uinputPerm = st.uid === process.getuid() || groups.includes('input') || aclUser;
+    if (aclUser) uinputOwner += ' + ACL';
 } catch {
     uinputOwner = 'no existe';
 }
@@ -57,7 +63,11 @@ add('/dev/uinput accesible', uinputPerm, uinputOwner);
 // Miembro en /etc/group pero la sesión no lo tiene → hace falta re-login.
 const inGroupFile = (sh(`getent group input`).stdout || '').includes(`:${process.env.USER || 'esfingex'}`) ||
     (sh(`id -nG ${process.env.USER || 'esfingex'}`).stdout || '').split(/\s+/).includes('input');
-add('usuario en grupo input', groups.includes('input'), groups.join(' '));
+add(
+    'usuario en grupo input',
+    groups.includes('input') || aclUser,
+    groups.includes('input') ? groups.join(' ') : aclUser ? 'no hace falta (ACL uaccess)' : groups.join(' ')
+);
 if (!groups.includes('input') && inGroupFile) {
     add(
         'grupo input pendiente de sesión',
@@ -69,13 +79,20 @@ add('ydotool instalado', have('ydotool'), have('ydotool') ? sh('command -v ydoto
 add('ydotoold instalado', have('ydotoold'), have('ydotoold') ? 'ok' : 'falta');
 add('dotool instalado', have('dotool'), have('dotool') ? sh('command -v dotool').stdout.trim() : 'falta');
 
+const sock = `${process.env.XDG_RUNTIME_DIR || '/run/user/' + process.getuid()}/.ydotool_socket`;
+const sockOk = await fs
+    .stat(sock)
+    .then(() => true)
+    .catch(() => false);
+add('socket ydotoold', sockOk, sock);
+
 const session = process.env.XDG_SESSION_TYPE || '?';
 add('sesión', session === 'x11' || session === 'wayland', `${session} (Wayland no tiene XTest)`);
 
 console.log('\n== Doctor de input ==\n');
 for (const r of rows) console.log(`${r.ok ? '✔' : '✖'} ${r.name}${r.detail ? ' — ' + r.detail : ''}`);
 
-const canDesktop = uinputPerm && groups.includes('input') && (have('ydotool') || have('dotool'));
+const canDesktop = uinputPerm && (have('ydotool') || have('dotool'));
 console.log('\nResultado:');
 console.log(`  CDP (chat de VS Code): ${cdpPort ? 'LISTO en ' + cdpPort : 'sin ventana con debugging (usá --port)'}`);
 console.log(`  Input de escritorio (otras apps): ${canDesktop ? 'LISTO' : 'FALTA setup'}`);
@@ -83,10 +100,12 @@ console.log(`  Input de escritorio (otras apps): ${canDesktop ? 'LISTO' : 'FALTA
 if (!canDesktop) {
     if (inGroupFile && !groups.includes('input')) {
         console.log(`
-Estás en el grupo 'input' pero ESTA sesión no lo tiene. Hacé:
-  1) cerrar sesión y volver a entrar (o reiniciar)
-  2) systemctl --user restart ydotool
-  3) node scripts/uitest/input-doctor.mjs
+Estás en el grupo 'input' pero esta sesión no lo tiene, y /dev/uinput todavía
+no tiene ACL para vos. Un solo comando lo resuelve (pide sudo una vez):
+
+  bash scripts/uitest/setup-input.sh
+
+Aplica una regla udev con uaccess (sin re-login), arranca ydotoold y verifica.
 `);
         process.exit(1);
     }

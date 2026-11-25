@@ -1,42 +1,75 @@
 #!/bin/bash
-# Input virtual REAL en Wayland (ratón + teclado) para pruebas de caja negra.
+# Instala y configura el input virtual (mouse + teclado) para el harness.
 #
-# Requiere sudo (una sola vez). Instala ydotool y habilita /dev/uinput para tu
-# usuario mediante una regla udev; después `ydotoold` corre como usuario.
+#   bash scripts/uitest/setup-input.sh
 #
-# El harness principal (CDP) NO necesita esto: los eventos Input.* entran por
-# DevTools. ydotool es para manejar OTRAS apps del escritorio (diálogos nativos,
-# un navegador, etc.).
+# Pide la contraseña de sudo UNA vez y hace todo:
+#   1. instala ydotool (si falta)
+#   2. regla udev con uaccess → tu usuario recibe ACL sobre /dev/uinput
+#      (sin grupo, sin cerrar sesión)
+#   3. carga el módulo uinput y aplica la regla
+#   4. habilita y arranca ydotool como servicio de usuario
+#   5. verifica con el doctor y prueba un movimiento de mouse
 set -euo pipefail
 
-echo "== 1/4 instalando ydotool =="
-sudo pacman -S --needed --noconfirm ydotool
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+SUDO=""
+if [ "$(id -u)" -ne 0 ]; then
+    if ! command -v sudo >/dev/null 2>&1; then
+        echo "✖ necesitás sudo (o correr el script como root)" >&2
+        exit 1
+    fi
+    echo "== pidiendo sudo (una vez) =="
+    sudo -v
+    SUDO="sudo"
+fi
 
-echo "== 2/4 regla udev para /dev/uinput =="
-sudo tee /etc/udev/rules.d/60-uinput.rules >/dev/null <<'EOF'
-KERNEL=="uinput", GROUP="input", MODE="0660", OPTIONS+="static_node=uinput"
+echo "== 1/5 ydotool =="
+if command -v ydotool >/dev/null 2>&1; then
+    echo "   ya instalado: $(command -v ydotool)"
+else
+    if command -v pacman >/dev/null 2>&1; then
+        $SUDO pacman -S --needed --noconfirm ydotool
+    elif command -v apt-get >/dev/null 2>&1; then
+        $SUDO apt-get update -qq
+        $SUDO apt-get install -y ydotool
+    else
+        echo "✖ no reconozco el gestor de paquetes; instalá ydotool a mano" >&2
+        exit 1
+    fi
+fi
+
+echo "== 2/5 regla udev (uaccess) =="
+$SUDO tee /etc/udev/rules.d/60-uinput.rules >/dev/null <<'EOF'
+# Giskard harness: permite al usuario de la sesión activa usar /dev/uinput
+# vía ACL (uaccess). Evita depender del grupo 'input' y de re-login.
+KERNEL=="uinput", SUBSYSTEM=="misc", TAG+="uaccess", OPTIONS+="static_node=uinput", GROUP="input", MODE="0660"
 EOF
 
-echo "== 3/4 grupo input =="
-sudo usermod -aG input "$USER"
+echo "== 3/5 módulo + aplicar =="
+$SUDO modprobe uinput || true
+$SUDO udevadm control --reload-rules
+$SUDO udevadm trigger --subsystem-match=misc || $SUDO udevadm trigger
 
-echo "== 4/4 cargar módulo y aplicar =="
-sudo modprobe uinput
-sudo udevadm control --reload-rules && sudo udevadm trigger
+echo "== 4/5 servicio de usuario =="
+systemctl --user reset-failed ydotool 2>/dev/null || true
+systemctl --user enable --now ydotool 2>/dev/null || true
+sleep 1
+if [ ! -S "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/.ydotool_socket" ]; then
+    echo "   el servicio no dejó socket; probando arranque directo…"
+    systemctl --user stop ydotool 2>/dev/null || true
+    nohup ydotoold >/tmp/ydotoold.log 2>&1 &
+    sleep 1
+fi
 
-cat <<'EOF'
-
-Listo. Cerrá sesión y volvé a entrar (para tomar el grupo 'input').
-
-Después:
-  systemctl --user enable --now ydotool.service   # si el paquete trae la unit
-  # o:  ydotoold &
-  ydotool mousemove 400 300
-  ydotool click 0xC0        # click izquierdo
-  ydotool type "hola"
-
-El runner del repo lo detecta solo:
-  node scripts/uitest/os-input.mjs click 400 300
-  node scripts/uitest/os-input.mjs type "hola"
-  node scripts/uitest/os-input.mjs key ctrl+shift+p
-EOF
+echo "== 5/5 verificación =="
+node "$ROOT/scripts/uitest/input-doctor.mjs" || true
+if command -v ydotool >/dev/null 2>&1; then
+    if ydotool mousemove 400 400 2>/dev/null; then
+        echo "✔ ydotool responde (mouse movido a 400,400)"
+    else
+        echo "✖ ydotool no pudo conectar al socket"
+        echo "  probá:  systemctl --user status ydotool"
+        echo "  o:      sudo modprobe uinput && sudo udevadm trigger"
+    fi
+fi
