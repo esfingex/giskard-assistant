@@ -1,0 +1,10 @@
+{
+    "src/adapters/toolHandlers.ts": 703,
+    "src/core/webviewContract.ts": 604,
+    "src/core/connectionStore.ts": 556,
+    "src/adapters/mcpHandlers.ts": 554,
+    "src/adapters/chatWebview.ts": 528,
+    "media/chatTabs.js": 518,
+    "media/chatMessages.js": 512,
+    "src/adapters/agentLoop.ts": 509
+}

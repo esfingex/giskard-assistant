@@ -17,5 +17,7 @@ jobs:
           cache: npm
       - name: Instalar dependencias de dev
         run: npm ci || npm install
-      - name: Gates completos (tsc + eslint + size + tests)
+      - name: Gates completos (tsc + format + eslint + size + tests)
         run: npm run verify
+      - name: E2E de núcleo (HTTP + SSE + loop)
+        run: npm run e2e:core

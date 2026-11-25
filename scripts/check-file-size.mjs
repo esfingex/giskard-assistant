@@ -1,20 +1,23 @@
 #!/usr/bin/env node
 /**
- * Aviso de tamaño de archivo — no bloquea el build.
+ * Gate de tamaño de archivo (wave 060).
  *
- * Regla del proyecto: ≤500 líneas por archivo (más es monolítico y se divide
- * por waves). Este script solo AVISA; `--strict` lo convierte en fallo para CI.
+ * Regla del proyecto: ≤500 líneas por archivo. Los 8 archivos que ya estaban
+ * por encima quedan grandfatherizados en `file-size-baseline.json`; el gate
+ * es un RATCHET: un archivo baselined no puede crecer ni una línea, y
+ * cualquier archivo nuevo >500 falla. `--strict` es el modo de CI.
  *
  * Uso:
- *   node scripts/check-file-size.mjs
- *   node scripts/check-file-size.mjs --strict
+ *   node scripts/check-file-size.mjs            # informe, exit 0
+ *   node scripts/check-file-size.mjs --strict   # gate, exit 1 si viola
  */
 import { readdirSync, readFileSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { dirname, join, relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { ALERT, WARN, evaluateFileSizes } from './fileSizePolicy.mjs';
 
 const ROOT = process.cwd();
-const WARN = 500;
-const ALERT = 1000;
+const HERE = dirname(fileURLToPath(import.meta.url));
 const strict = process.argv.includes('--strict');
 
 function walk(dir, acc = []) {
@@ -38,38 +41,60 @@ function countLines(file) {
     return lines.length;
 }
 
-const files = [...walk('src'), ...walk('media')];
-const rows = files
-    .map((file) => ({ file, lines: countLines(file) }))
+function loadBaseline() {
+    try {
+        return JSON.parse(readFileSync(join(HERE, 'file-size-baseline.json'), 'utf8'));
+    } catch {
+        return {};
+    }
+}
+
+const rows = [...walk('src'), ...walk('media')]
+    .map((file) => ({ file: file.split('\\').join('/'), lines: countLines(file) }))
     .sort((a, b) => b.lines - a.lines);
 
 const total = rows.reduce((sum, row) => sum + row.lines, 0);
-console.log('📏 Tamaño de archivos (regla del proyecto: ≤500 líneas)');
+console.log(`📏 Tamaño de archivos (regla del proyecto: ≤${WARN} líneas)`);
 console.log(`   ${rows.length} archivos · ${total.toLocaleString('es')} líneas`);
 
-const top = rows.slice(0, 5);
-for (const row of top) {
+for (const row of rows.slice(0, 5)) {
     console.log(`   ${String(row.lines).padStart(4)}  ${relative(ROOT, row.file)}`);
 }
 
-const overWarn = rows.filter((row) => row.lines > WARN && row.lines <= ALERT);
-const overAlert = rows.filter((row) => row.lines > ALERT);
+const result = evaluateFileSizes(rows, loadBaseline());
 
-if (overWarn.length > 0) {
-    console.log(`\n⚠️  ${overWarn.length} archivo(s) por encima de ${WARN} líneas:`);
-    for (const row of overWarn) {
-        console.log(`   ${String(row.lines).padStart(4)}  ${relative(ROOT, row.file)}`);
+if (result.overWarn.length > 0) {
+    console.log(`\n⚠️  ${result.overWarn.length} archivo(s) entre ${WARN} y ${ALERT} líneas:`);
+    for (const row of result.overWarn) {
+        console.log(`   ${String(row.lines).padStart(4)}  ${row.file}`);
     }
 }
-if (overAlert.length > 0) {
-    console.log(`\n⛔ ${overAlert.length} archivo(s) por encima de ${ALERT} líneas (monolito):`);
-    for (const row of overAlert) {
-        console.log(`   ${String(row.lines).padStart(4)}  ${relative(ROOT, row.file)}`);
+if (result.overAlert.length > 0) {
+    console.log(`\n⛔ ${result.overAlert.length} archivo(s) por encima de ${ALERT} líneas:`);
+    for (const row of result.overAlert) {
+        console.log(`   ${String(row.lines).padStart(4)}  ${row.file}`);
     }
 }
-if (overWarn.length === 0 && overAlert.length === 0) {
+
+if (result.violations.length > 0) {
+    console.log(`\n❌ ${result.violations.length} violación(es) del ratchet:`);
+    for (const v of result.violations) {
+        const detail =
+            v.reason === 'creció'
+                ? `creció de ${v.baseline} a ${v.lines}`
+                : 'sin baseline (archivo nuevo >500)';
+        console.log(`   ${v.file} — ${detail}`);
+    }
+    console.log('\n💡 Dividí el archivo o actualizá el baseline SOLO con justificación.');
+}
+
+if (result.stale.length > 0) {
+    console.log(`\nℹ️  baseline stale (ya no supera ${WARN} o no existe):`);
+    console.log(`   ${result.stale.join(', ')}`);
+}
+
+if (result.overWarn.length === 0 && result.overAlert.length === 0) {
     console.log('\n✓ Ningún archivo supera el umbral de aviso.');
 }
 
-// Nunca falla salvo que se pida explícitamente en CI.
-process.exit(strict && (overWarn.length > 0 || overAlert.length > 0) ? 1 : 0);
+process.exit(strict && result.violations.length > 0 ? 1 : 0);
