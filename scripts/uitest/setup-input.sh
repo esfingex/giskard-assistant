@@ -24,32 +24,43 @@ if [ "$(id -u)" -ne 0 ]; then
     SUDO="sudo"
 fi
 
-echo "== 1/5 ydotool =="
-if command -v ydotool >/dev/null 2>&1; then
-    echo "   ya instalado: $(command -v ydotool)"
+echo "== 1-3/5 pasos privilegiados (una sola contraseña) =="
+if [ -z "$SUDO" ]; then
+    # ya somos root
+    PACMAN_PREFIX=""
 else
+    PACMAN_PREFIX="$SUDO"
+fi
+
+# Todo el trabajo con privilegios va en UNA invocación: un solo prompt.
+CDIR="$ROOT/scripts/uitest"
+$SUDO bash -s -- "$(command -v ydotool >/dev/null 2>&1 && echo installed || echo missing)" <<'EOS'
+set -euo pipefail
+STATE="$1"
+if [ "$STATE" = "missing" ]; then
     if command -v pacman >/dev/null 2>&1; then
-        $SUDO pacman -S --needed --noconfirm ydotool
+        pacman -S --needed --noconfirm ydotool
     elif command -v apt-get >/dev/null 2>&1; then
-        $SUDO apt-get update -qq
-        $SUDO apt-get install -y ydotool
+        apt-get update -qq
+        apt-get install -y ydotool
     else
         echo "✖ no reconozco el gestor de paquetes; instalá ydotool a mano" >&2
         exit 1
     fi
+else
+    echo "   ydotool ya instalado"
 fi
 
-echo "== 2/5 regla udev (uaccess) =="
-$SUDO tee /etc/udev/rules.d/60-uinput.rules >/dev/null <<'EOF'
+cat > /etc/udev/rules.d/60-uinput.rules <<'EOF'
 # Giskard harness: permite al usuario de la sesión activa usar /dev/uinput
 # vía ACL (uaccess). Evita depender del grupo 'input' y de re-login.
 KERNEL=="uinput", SUBSYSTEM=="misc", TAG+="uaccess", OPTIONS+="static_node=uinput", GROUP="input", MODE="0660"
 EOF
 
-echo "== 3/5 módulo + aplicar =="
-$SUDO modprobe uinput || true
-$SUDO udevadm control --reload-rules
-$SUDO udevadm trigger --subsystem-match=misc || $SUDO udevadm trigger
+modprobe uinput 2>/dev/null || echo "   (uinput ya cargado o sin módulo; /dev/uinput existe igual)"
+udevadm control --reload-rules
+udevadm trigger --subsystem-match=misc 2>/dev/null || udevadm trigger
+EOS
 
 echo "== 4/5 servicio de usuario =="
 systemctl --user reset-failed ydotool 2>/dev/null || true

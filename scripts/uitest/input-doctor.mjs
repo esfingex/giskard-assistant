@@ -14,7 +14,7 @@ const sh = (cmd) => spawnSync('sh', ['-c', cmd], { encoding: 'utf8' });
 const have = (bin) => sh(`command -v ${bin}`).status === 0;
 const groups = (sh('id -nG').stdout || '').trim().split(/\s+/);
 const rows = [];
-const add = (name, ok, detail) => rows.push({ name, ok, detail });
+const add = (name, ok, detail, optional) => rows.push({ name, ok, detail, optional });
 
 // 1) CDP (prueba los puertos habituales o el indicado)
 const argPort = (() => {
@@ -68,7 +68,7 @@ add(
     groups.includes('input') || aclUser,
     groups.includes('input') ? groups.join(' ') : aclUser ? 'no hace falta (ACL uaccess)' : groups.join(' ')
 );
-if (!groups.includes('input') && inGroupFile) {
+if (!uinputPerm && !groups.includes('input') && inGroupFile) {
     add(
         'grupo input pendiente de sesión',
         false,
@@ -77,7 +77,7 @@ if (!groups.includes('input') && inGroupFile) {
 }
 add('ydotool instalado', have('ydotool'), have('ydotool') ? sh('command -v ydotool').stdout.trim() : 'falta');
 add('ydotoold instalado', have('ydotoold'), have('ydotoold') ? 'ok' : 'falta');
-add('dotool instalado', have('dotool'), have('dotool') ? sh('command -v dotool').stdout.trim() : 'falta');
+add('dotool instalado (opcional)', have('dotool'), have('dotool') ? sh('command -v dotool').stdout.trim() : 'alternativa a ydotool', true);
 
 const sock = `${process.env.XDG_RUNTIME_DIR || '/run/user/' + process.getuid()}/.ydotool_socket`;
 const sockOk = await fs
@@ -90,7 +90,8 @@ const session = process.env.XDG_SESSION_TYPE || '?';
 add('sesión', session === 'x11' || session === 'wayland', `${session} (Wayland no tiene XTest)`);
 
 console.log('\n== Doctor de input ==\n');
-for (const r of rows) console.log(`${r.ok ? '✔' : '✖'} ${r.name}${r.detail ? ' — ' + r.detail : ''}`);
+for (const r of rows)
+    console.log(`${r.ok ? '✔' : r.optional ? '·' : '✖'} ${r.name}${r.detail ? ' — ' + r.detail : ''}`);
 
 const canDesktop = uinputPerm && (have('ydotool') || have('dotool'));
 console.log('\nResultado:');
