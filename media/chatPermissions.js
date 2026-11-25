@@ -14,6 +14,7 @@
     const timeout = document.getElementById('perm-timeout');
     const roots = document.getElementById('perm-roots');
     const warning = document.getElementById('perm-warning');
+    const status = document.getElementById('perm-status');
     const saveBtn = document.getElementById('perm-save');
     const closeBtn = document.getElementById('perm-close');
     if (!gear || !panel) return;
@@ -57,10 +58,51 @@
         }
         if (saveBtn) saveBtn.disabled = false;
         paintWarning();
+
+        if (message.saved) {
+            if (status) {
+                status.className = 'perm-status';
+                status.textContent = '✓ Guardado';
+            }
+            if (typeof appendSystemMessage === 'function') {
+                appendSystemMessage(
+                    '✅ Permisos guardados — tools: <b>' +
+                        (message.toolPermissions === 'auto' ? 'automático' : 'preguntar') +
+                        '</b> · sandbox: <b>' +
+                        (message.workspaceSandbox ? 'on' : 'off') +
+                        '</b> · timeout: <b>' +
+                        (Number(message.toolApprovalTimeout) || 0) +
+                        's</b> · raíces extra: <b>' +
+                        (Array.isArray(message.allowedWriteRoots) ? message.allowedWriteRoots.length : 0) +
+                        '</b>',
+                    '⚙️'
+                );
+            }
+            // El operador pidió confirmación visible: dejarlo leer un instante y cerrar.
+            setTimeout(() => {
+                panel.classList.remove('open');
+                if (status) status.textContent = '';
+            }, 700);
+        } else if (status) {
+            status.className = 'perm-status';
+            status.textContent = '';
+        }
+    }
+
+    function applyPermissionError(message) {
+        if (!status) return;
+        status.className = 'perm-status error';
+        status.textContent = '❌ ' + (message.error || 'No se pudieron guardar los permisos.');
+        if (saveBtn) saveBtn.disabled = false;
+        panel.classList.add('open');
     }
 
     function save() {
         if (saveBtn) saveBtn.disabled = true;
+        if (status) {
+            status.className = 'perm-status';
+            status.textContent = 'Guardando…';
+        }
         vscode.postMessage({
             type: 'savePermissionSettings',
             toolPermissions: toolMode.value === 'auto' ? 'auto' : 'ask',
@@ -90,6 +132,7 @@
     });
 
     window.applyPermissionSettings = applyPermissionSettings;
+    window.applyPermissionError = applyPermissionError;
     // Estado inicial: el host responde con permissionSettings.
     vscode.postMessage({ type: 'getPermissionSettings' });
 })();

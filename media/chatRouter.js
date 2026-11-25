@@ -273,6 +273,9 @@ window.addEventListener('message', (event) => {
         case 'streamAborted':
         case 'streamError':
         case 'settingsError':
+            if (typeof applyPermissionError === 'function') {
+                applyPermissionError(message);
+            }
             handleStreamControlMessage(message);
             break;
     }

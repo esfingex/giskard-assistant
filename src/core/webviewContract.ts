@@ -76,6 +76,8 @@ export interface PermissionSettingsMessage {
     workspaceSandbox: boolean;
     toolApprovalTimeout: number;
     allowedWriteRoots: string[];
+    /** Wave 066: true cuando la respuesta viene de un guardado explícito. */
+    saved?: boolean;
 }
 
 /** Presupuesto anti-bucle del webview: rondas y tokens por turno */

@@ -66,7 +66,7 @@ test('wave 065: guarda settings válidas y sanea raíces', async () => {
     assert.equal(store.toolApprovalTimeout, 3600);
     assert.deepEqual(store.allowedWriteRoots, ['/tmp/extra-permitido']);
     assert.equal(updates.length, 4);
-    assert.ok(posted.some((m) => m.type === 'permissionSettings'));
+    assert.ok(posted.some((m) => m.type === 'permissionSettings' && m.saved === true));
 });
 
 test('wave 065: workspace no confiable fuerza ask + sandbox + sin raíces', async () => {

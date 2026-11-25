@@ -166,6 +166,8 @@ export function getHtmlForWebview(extensionUri: vscode.Uri, webview: vscode.Webv
         .perm-panel .perm-row { flex-direction: row; align-items: center; gap: 6px; }
         .perm-panel textarea, .perm-panel input[type="number"] { width: 100%; box-sizing: border-box; resize: vertical; }
         .perm-panel .perm-warning { color: #f59e0b; font-size: 10px; line-height: 1.4; min-height: 0; }
+        .perm-panel .perm-status { color: #4ade80; font-size: 10px; line-height: 1.4; min-height: 14px; }
+        .perm-panel .perm-status.error { color: #f87171; }
         .perm-panel .perm-hint { opacity: 0.75; font-size: 10px; line-height: 1.4; }
         .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); backdrop-filter: blur(4px); z-index: 200; justify-content: center; align-items: center; }
         .modal-card { background: var(--vscode-editor-background); border: 1px solid var(--vscode-input-border); padding: 14px; border-radius: 8px; width: 94%; max-width: 520px; max-height: 88vh; resize: both; overflow: auto; min-width: 280px; min-height: 320px; display: flex; flex-direction: column; gap: 8px; box-shadow: 0 8px 32px rgba(0,0,0,0.7); }
@@ -417,6 +419,7 @@ export function getHtmlForWebview(extensionUri: vscode.Uri, webview: vscode.Webv
                 Las raíces extra se resuelven con realpath y no pueden ser rutas sensibles.
             </div>
             <div class="perm-warning" id="perm-warning"></div>
+            <div class="perm-status" id="perm-status" role="status" aria-live="polite"></div>
             <div class="giskard-btn-row">
                 <button id="perm-save" class="giskard-btn giskard-btn-primary">Guardar</button>
                 <button id="perm-close" class="giskard-btn giskard-btn-secondary">Cerrar</button>

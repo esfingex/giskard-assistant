@@ -55,9 +55,9 @@ export function sanitizeAllowedRoots(values: unknown): string[] {
     return out;
 }
 
-export function sendPermissionSettings(view: vscode.WebviewView | undefined): void {
+export function sendPermissionSettings(view: vscode.WebviewView | undefined, saved = false): void {
     if (!view) return;
-    view.webview.postMessage({ type: 'permissionSettings', ...readPermissionSettings() });
+    view.webview.postMessage({ type: 'permissionSettings', ...readPermissionSettings(), saved });
 }
 
 /**
@@ -86,7 +86,7 @@ export async function handleSavePermissionSettings(
             `permisos actualizados: tools=${next.toolPermissions} sandbox=${next.workspaceSandbox} ` +
                 `timeout=${next.toolApprovalTimeout}s roots=${next.allowedWriteRoots.length}`
         );
-        sendPermissionSettings(view);
+        sendPermissionSettings(view, true);
     } catch (err: any) {
         view?.webview.postMessage({
             type: 'settingsError',

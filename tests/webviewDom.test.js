@@ -40,8 +40,14 @@ test('wave 065: la tuerca de permisos existe y está cableada', () => {
     assert.match(htmlShell, /id="perm-tool-mode"/);
     assert.match(htmlShell, /id="perm-sandbox"/);
     assert.match(htmlShell, /id="perm-roots"/);
+    assert.match(htmlShell, /id="perm-status"/);
     assert.match(perms, /type: 'getPermissionSettings'/);
     assert.match(perms, /type: 'savePermissionSettings'/);
     assert.match(perms, /applyPermissionSettings/);
+    assert.match(perms, /applyPermissionError/);
+    assert.match(perms, /message\.saved/);
+    assert.match(perms, /Guardando/);
+    assert.match(perms, /Guardado/);
     assert.match(router, /case 'permissionSettings'/);
+    assert.match(router, /applyPermissionError/);
 });
