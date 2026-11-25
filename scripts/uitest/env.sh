@@ -86,6 +86,9 @@ PY
     rm -rf "$WORKSPACE/.venv" "$WORKSPACE/venv"
     rm -f "$WORKSPACE"/*.txt "$WORKSPACE"/pdf_to_*.py
 
+    if [ "${SKIP_PROVIDER:-0}" = "1" ]; then
+        say "proveedor falso omitido (modo real)"
+    else
     say "arrancando proveedor falso (full-flow) en :${PROVIDER_PORT}"
     mkdir -p "$CASSETTE_DIR"
     setsid node "$ROOT/scripts/uitest/fake-provider.mjs" --record --full-flow \
@@ -96,6 +99,7 @@ PY
     if ! curl -s -m 3 "http://127.0.0.1:${PROVIDER_PORT}/v1/models" >/dev/null; then
         say "ERROR: el proveedor no respondió"
         return 1
+    fi
     fi
 
     say "lanzando VS Code (perfil del harness)"
@@ -131,23 +135,8 @@ PY
         "Giskard Assistant: Focus on Giskard Assistant Chat View" >/dev/null 2>&1)
     sleep 4
 
-    if CDP_PORT="$CDP_PORT" node -e '
-        const r = await fetch(`http://127.0.0.1:${process.env.CDP_PORT}/json/list`);
-        const t = await r.json();
-        const f = t.filter((x) => x.type === "iframe");
-        if (!f.length) process.exit(1);
-        for (const x of f) {
-            const ws = new WebSocket(x.webSocketDebuggerUrl);
-            const ok = await new Promise((res) => {
-                ws.addEventListener("open", () => ws.send(JSON.stringify({id:1,method:"Runtime.evaluate",params:{expression:`!!document.querySelector("#active-frame")`,returnByValue:true}})));
-                ws.addEventListener("message", (e) => { const m = JSON.parse(e.data); if (m.id===1) res(Boolean(m.result?.result?.value)); });
-                setTimeout(() => res(false), 2000);
-            });
-            ws.close();
-            if (ok) process.exit(0);
-        }
-        process.exit(1);
-    ' 2>/dev/null; then
+    # Chequeo acotado: no abrir WebSockets desde el shell (eso colgaba el script).
+    if curl -s -m 3 "http://127.0.0.1:${CDP_PORT}/json/list" | grep -q '"type": "iframe"'; then
         say "chat listo"
     else
         say "aviso: no pude confirmar el webview del chat"
@@ -155,6 +144,7 @@ PY
 
     status
     say "listo. Corré:  npm run ui:verify -- --scenario scripts/uitest/scenarios/venv-full-flow.json --runs 1 --port ${CDP_PORT}"
+    exit 0
 }
 
 case "${1:-}" in

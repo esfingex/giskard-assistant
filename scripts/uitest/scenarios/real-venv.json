@@ -1,0 +1,12 @@
+{
+    "name": "real-venv-flow",
+    "description": "Modelo real: crear script, entorno, instalar y convertir el PDF. Sin proveedor falso.",
+    "workspace": "/tmp/opencode/real-demo",
+    "prompt": "lee este proyecto, crea un script pdf_to_txt.py que pase el PDF a texto, prepara un entorno .venv con lo necesario y ejecutalo",
+    "clean": [".venv", "venv", "pdf_to_txt.py", "pdf_to_text.py", "vademecum_2013.txt"],
+    "expect": [
+        { "file": "pdf_to_txt.py", "minBytes": 200 },
+        { "file": "vademecum_2013.txt", "minBytes": 100 }
+    ],
+    "timeoutMs": 300000
+}
