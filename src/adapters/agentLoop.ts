@@ -11,6 +11,7 @@
  */
 
 import * as vscode from 'vscode';
+import * as fs from 'fs';
 import {
     GiskardResponse,
     fetchWithTimeout,
@@ -19,6 +20,7 @@ import {
     getExclusionPatterns
 } from '../core/api';
 import { isExcludedPath } from '../core/exclusions';
+import { isAllowedProjectRulePath } from '../core/security';
 import { buildChatMessages, trimHistory, ChatMessage } from '../core/contextWindow';
 import { calculateLoopBudget } from '../core/agentBudget';
 import { runAgentLoopCore, toolTargetOf } from '../core/agentLoopCore';
@@ -82,6 +84,11 @@ export async function loadProjectRules(): Promise<string> {
     const folders = vscode.workspace.workspaceFolders;
     if (!folders || folders.length === 0) return '';
     const root = folders[0].uri;
+    // Sin realpath no podemos distinguir un archivo de reglas legítimo de un
+    // symlink a ~/.ssh o a un .env: se falla cerrado en esquemas no-file.
+    if (root.scheme !== 'file') return '';
+    const rootReal = await fs.promises.realpath(root.fsPath).catch(() => null);
+    if (!rootReal) return '';
     // Wave 040: .giskard/instructions.md = instrucciones PERSONALIZADAS del
     // operador (conducta/formato a medida) — se inyectan junto a las reglas.
     const names = ['AGENTS.md', 'CLAUDE.md', '.cursorrules', 'README.md', '.giskard/instructions.md'];
@@ -91,12 +98,18 @@ export async function loadProjectRules(): Promise<string> {
         try {
             const uri = vscode.Uri.joinPath(root, n);
             if (isExcludedPath(vscode.workspace.asRelativePath(uri, false), patterns)) continue;
-            const data = await vscode.workspace.fs.readFile(uri);
+            // Wave 052: el contenido de estos archivos viaja al modelo remoto.
+            // Un symlink dentro del repo podía apuntar a ~/.ssh/id_rsa o a un
+            // .env externo; se lee el destino real solo si queda dentro del
+            // workspace real y no es una ruta sensible.
+            const real = await fs.promises.realpath(uri.fsPath);
+            if (!isAllowedProjectRulePath(rootReal, real)) continue;
+            const data = await vscode.workspace.fs.readFile(vscode.Uri.file(real));
             const text = new TextDecoder().decode(data);
             const capped = text.slice(0, 2500);
             if (capped.trim()) parts.push(`-- ${n} --\n${capped}`);
         } catch {
-            /* el archivo no existe */
+            /* el archivo no existe, o su destino no es legible */
         }
     }
     return parts.join('\n\n');

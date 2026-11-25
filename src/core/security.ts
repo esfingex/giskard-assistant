@@ -65,6 +65,13 @@ const SENSITIVE_SEGMENTS = new Set([
     '.git-credentials'
 ]);
 
+/**
+ * Segmentos de artefactos/dependencias que el agente no lee. Se comparan
+ * por SEGMENTO exacto, no por substring: `out/` ya no bloquea `src/layout/`
+ * ni `src/about/`.
+ */
+const BLOCKED_WORKSPACE_SEGMENTS = new Set(['node_modules', 'dist', 'out', 'target', '.git']);
+
 /** Plantillas de entorno que sí son seguras de leer (no llevan valores reales). */
 const SAFE_ENV_TEMPLATE = /^\.env\.(example|sample|template|dist|defaults?)$/i;
 
@@ -114,4 +121,25 @@ export function isPathInside(root: string, candidate: string): boolean {
         process.platform === 'win32' ? path.resolve(value).toLowerCase() : path.resolve(value);
     const rel = path.relative(normalize(root), normalize(candidate));
     return rel === '' || (rel !== '..' && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel));
+}
+
+/**
+ * ¿La ruta (relativa o absoluta) cae en un directorio de artefactos?
+ * Coincidencia por segmento: `src/layout/index.ts` es legible; `out/app.js`
+ * y `packages/x/node_modules/y` no.
+ */
+export function isBlockedWorkspacePath(relativePath: string): boolean {
+    return normalizedParts(relativePath).some((part) => BLOCKED_WORKSPACE_SEGMENTS.has(part));
+}
+
+/**
+ * Política para archivos de reglas del proyecto (AGENTS.md/CLAUDE.md/…):
+ * deben resolver DENTRO del workspace real y no ser una ruta sensible.
+ * El adapter resuelve el realpath (symlinks) antes de llamar aquí.
+ */
+export function isAllowedProjectRulePath(
+    workspaceRootReal: string,
+    candidateReal: string
+): boolean {
+    return isPathInside(workspaceRootReal, candidateReal) && !isSensitivePath(candidateReal);
 }

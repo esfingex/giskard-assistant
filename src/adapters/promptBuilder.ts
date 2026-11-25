@@ -9,6 +9,7 @@
 import * as vscode from 'vscode';
 import { ConnectionModelsGroup, getExclusionPatterns } from '../core/api';
 import { isExcludedPath } from '../core/exclusions';
+import { isSensitivePath } from '../core/security';
 import { DEFAULT_EXCLUDE_DIRS } from '../core/constants';
 import { ConnectionStore } from '../core/connectionStore';
 import { fetchProjectMemory } from './agentLoop';
@@ -148,6 +149,12 @@ export function includeActiveFileContext(
     const relPath = vscode.workspace.asRelativePath(editor.document.uri);
 
     if (isExcludedPath(vscode.workspace.asRelativePath(editor.document.uri, false), getExclusionPatterns())) {
+        return fullPrompt;
+    }
+
+    // Wave 052: defensa en profundidad — un .env/clave abierto no viaja al
+    // proveedor aunque el toggle de archivo activo se reactive en el futuro.
+    if (isSensitivePath(relPath) || isSensitivePath(editor.document.uri.fsPath)) {
         return fullPrompt;
     }
 

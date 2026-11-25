@@ -8,7 +8,7 @@ import * as path from 'path';
 import * as fs from 'fs';
 import { getConnectorUrl, getClientId, fetchWithTimeout, getExclusionPatterns } from '../core/api';
 import { buildExcludeGlob, isExcludedPath } from '../core/exclusions';
-import { isPathInside, isSensitivePath } from '../core/security';
+import { isBlockedWorkspacePath, isPathInside, isSensitivePath } from '../core/security';
 import { readGiskardEnvelope } from '../core/httpJson';
 import { applyTextReplacement } from '../core/textEdits';
 import { DEFAULT_EXCLUDE_DIRS } from '../core/constants';
@@ -109,17 +109,10 @@ export async function resolveWorkspaceFile(targetPath: string): Promise<vscode.T
     // Un secreto no se lee ni se resuelve, aunque exista dentro del workspace.
     if (isSensitivePath(cleanPath)) return null;
 
-    // Ignore requests to read build output / node_modules / git directories
-    const lower = cleanPath.toLowerCase();
-    if (
-        lower.includes('node_modules/') ||
-        lower.includes('dist/') ||
-        lower.includes('out/') ||
-        lower.includes('target/') ||
-        lower.includes('.git/')
-    ) {
-        return null;
-    }
+    // Ignore requests to read build output / node_modules / git directories.
+    // Comparación por segmento: el match por substring bloqueaba también
+    // `src/layout/` y `src/about/` (ambos contienen "out/").
+    if (isBlockedWorkspacePath(cleanPath)) return null;
 
     if (sandbox && cleanPath.split(/[\\/]/).includes('..')) {
         return null; // traversal fuera del workspace bloqueado
