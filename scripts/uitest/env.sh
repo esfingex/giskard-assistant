@@ -102,6 +102,11 @@ PY
     fi
     fi
 
+    if ss -ltn 2>/dev/null | grep -q ":${CDP_PORT} "; then
+        say "ERROR: el puerto ${CDP_PORT} ya está ocupado (¿otra instancia del harness?)"
+        say "       cerrá esa instancia o usá otro CDP_PORT"
+        return 1
+    fi
     say "lanzando VS Code (perfil del harness)"
     export DISPLAY=:0
     # lock viejo tras un kill -9: VS Code se queda esperando el Singleton
@@ -118,7 +123,8 @@ PY
     sleep 24
 
     local W
-    W=$(xdotool search --onlyvisible --name "cassette-demo" 2>/dev/null | head -1)
+    WS_NAME=$(basename "$WORKSPACE")
+    W=$(xdotool search --onlyvisible --name "$WS_NAME" 2>/dev/null | head -1)
     [ -z "$W" ] && W=$(xdotool search --onlyvisible --class "Code" 2>/dev/null | head -1)
     if [ -z "$W" ]; then
         say "ERROR: no encontré la ventana"
@@ -131,9 +137,11 @@ PY
     say "ventana=$W (1400x900 en 4000,700)"
 
     say "abriendo el chat por CDP (sin tocar el foco del operador)"
+    # La vista del sidebar puede quedar oculta en un perfil restaurado; la
+    # pestaña de editor siempre se resuelve.
     (cd "$ROOT" && CDP_PORT="$CDP_PORT" node scripts/uitest/keys.mjs palette \
-        "Giskard Assistant: Focus on Giskard Assistant Chat View" >/dev/null 2>&1)
-    sleep 4
+        "Giskard Assistant: Open Chat in Editor Tab" >/dev/null 2>&1)
+    sleep 6
 
     # Chequeo acotado: no abrir WebSockets desde el shell (eso colgaba el script).
     if curl -s -m 3 "http://127.0.0.1:${CDP_PORT}/json/list" | grep -q '"type": "iframe"'; then
@@ -143,7 +151,7 @@ PY
     fi
 
     status
-    say "listo. Corré:  npm run ui:verify -- --scenario scripts/uitest/scenarios/venv-full-flow.json --runs 1 --port ${CDP_PORT}"
+    say "listo. Corré:  npm run ui:verify -- --scenario ${SCENARIO_NAME:-scripts/uitest/scenarios/venv-full-flow.json} --runs 1 --port ${CDP_PORT}"
     exit 0
 }
 

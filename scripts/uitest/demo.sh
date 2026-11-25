@@ -15,9 +15,10 @@ if [ "$MODE" = "real" ]; then
     PROFILE_DIR=/tmp/opencode/vscode-real
     EXT_DIR=/tmp/opencode/vscode-real/ext
     WORKSPACE=/tmp/opencode/real-demo
-    CDP_PORT=9224
+    CDP_PORT=9231
     # conexión real: no arrancamos proveedor falso
     export SKIP_PROVIDER=1
+    export GISKARD_LOG_ROOT=/tmp/opencode/vscode-real/logs
 else
     SCENARIO=scripts/uitest/scenarios/venv-full-flow.json
 fi
