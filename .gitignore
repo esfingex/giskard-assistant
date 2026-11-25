@@ -9,6 +9,6 @@ node_modules/
 agent-framework/skills/ui-ux-pro-max-skill/
 
 # Directorios privados - no commitear
-.planning/
+.planning/uitest-reports/
 .codewhale/
 .sandbox/
