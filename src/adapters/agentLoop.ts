@@ -217,6 +217,8 @@ export async function agentLoopOllama(
         { numCtx: overrides?.numCtx, numPredict: overrides?.numPredict },
         8192
     ).inputBudget;
+    // Wave 057: una lectura no debe comerse más de ~25% del presupuesto.
+    const maxReadChars = Math.max(2000, Math.min(24000, Math.floor(loopBudget * 0.25 * 3.2)));
 
     try {
         // Wave 056: el protocolo de delegación solo existe en el loop local y
@@ -227,7 +229,7 @@ export async function agentLoopOllama(
         const result = await runAgentLoopCore(
             {
                 streamChat: (messages) => ctx.streamChat(messages, model, ollamaUrl, tabId),
-                execTool: (call) => executeReadOnlyTool(call),
+                execTool: (call) => executeReadOnlyTool(call, { maxChars: maxReadChars }),
                 sink: {
                     onStepStart: (step) =>
                         view.webview.postMessage({

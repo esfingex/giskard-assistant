@@ -13,7 +13,7 @@ const ROOT = path.join(os.tmpdir(), 'giskard-exclusions-test');
 
 function makeVscodeMock() {
     const files = {
-        'src/app.ts': 'console.log(1);',
+        'src/app.ts': 'console.log(1);\nconsole.log(2);\nconsole.log(3);',
         'src/generated/api.ts': 'generated();',
         'node_modules/pkg/index.js': 'module.exports = 1;',
         'debug.log': 'debug line',
@@ -190,4 +190,35 @@ test('wave 044: secretos fuera de read/list/search/glob (webview y loop host)', 
     const glob = await handlers.executeReadOnlyTool({ action: 'glob', pattern: '**/*' });
     assert.equal(glob.ok, true);
     assert.doesNotMatch(glob.output, /\.env|id_rsa|server\.pem/);
+});
+
+test('wave 057: read_file por rangos en webview y loop host', async () => {
+    const { view, posted } = makeView();
+
+    await handlers.handleToolReadFile(view, 'src/app.ts', 10, 2, 3);
+    const web = posted.pop();
+    assert.equal(web.startLine, 2);
+    assert.equal(web.endLine, 3);
+    assert.equal(web.totalLines, 3);
+    assert.equal(web.truncated, false);
+    assert.match(web.content, /lines 2-3 of 3/);
+    assert.match(web.content, /2: console\.log\(2\);/);
+    assert.match(web.content, /3: console\.log\(3\);/);
+
+    const host = await handlers.executeReadOnlyTool({
+        action: 'read_file',
+        path: 'src/app.ts',
+        startLine: 2,
+        endLine: 3
+    });
+    assert.equal(host.ok, true);
+    assert.match(host.output, /lines 2-3 of 3/);
+
+    const outOfRange = await handlers.executeReadOnlyTool({
+        action: 'read_file',
+        path: 'src/app.ts',
+        startLine: 99
+    });
+    assert.equal(outOfRange.ok, false);
+    assert.match(outOfRange.output, /rango fuera/i);
 });

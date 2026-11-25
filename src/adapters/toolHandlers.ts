@@ -12,6 +12,7 @@ import { isBlockedWorkspacePath, isPathInside, isSensitivePath } from '../core/s
 import { readGiskardEnvelope } from '../core/httpJson';
 import { applyTextReplacement } from '../core/textEdits';
 import { delegateToOpenCode } from '../core/opencodeDelegation';
+import { formatReadWindow, readLineWindow } from '../core/readWindow';
 import { DEFAULT_EXCLUDE_DIRS } from '../core/constants';
 // Ciclo ESM seguro: function declarations hoisted, sin uso a nivel de evaluación de módulo.
 import { applyCodeToDocument } from './toolApply';
@@ -201,7 +202,10 @@ export async function handleOpenFile(relativePath: string) {
 export async function handleToolReadFile(
     view: vscode.WebviewView | undefined,
     targetPath: string,
-    id: number
+    id: number,
+    startLine?: number,
+    endLine?: number,
+    maxChars = 14000
 ) {
     if (!view) return;
     try {
@@ -220,14 +224,23 @@ export async function handleToolReadFile(
         if (isExcludedUri(doc.uri)) {
             throw new Error(`Archivo excluido por File Exclusions: ${targetPath}`);
         }
-        let content = doc.getText();
-        const MAX_READ_CHARS = 14000;
-        if (content.length > MAX_READ_CHARS) {
-            content =
-                content.substring(0, MAX_READ_CHARS) +
-                `\n\n... [Contenido optimizado a los primeros 14,000 caracteres de ${content.length.toLocaleString()} caracteres totales para máxima velocidad de inferencia]`;
+        const window = readLineWindow(doc.getText(), startLine, endLine, maxChars);
+        if (window.endLine < window.startLine) {
+            throw new Error(
+                `Rango fuera del archivo '${targetPath}' (total_lines=${window.totalLines}).`
+            );
         }
-        view.webview.postMessage({ type: 'toolReadFileResult', id, content, path: targetPath });
+        view.webview.postMessage({
+            type: 'toolReadFileResult',
+            id,
+            content: formatReadWindow(targetPath, window),
+            path: targetPath,
+            startLine: window.startLine,
+            endLine: window.endLine,
+            totalLines: window.totalLines,
+            truncated: window.truncated,
+            nextStart: window.nextStart
+        });
     } catch (err: any) {
         view.webview.postMessage({ type: 'toolReadFileResult', id, error: err.message, path: targetPath });
     }
@@ -515,7 +528,10 @@ export { extractToolCalls, READ_ONLY_ACTIONS, isReadOnlyAction } from '../core/t
 export type { HostToolCall } from '../core/toolCalls';
 
 /** Fase 2: execute a READ-ONLY tool and return its text result (host-side agent loop) */
-export async function executeReadOnlyTool(call: HostToolCall): Promise<{ ok: boolean; output: string }> {
+export async function executeReadOnlyTool(
+    call: HostToolCall,
+    options: { maxChars?: number } = {}
+): Promise<{ ok: boolean; output: string }> {
     try {
         const action = (call.action || '').toLowerCase();
         if (action === 'opencode_delegate') {
@@ -586,11 +602,19 @@ export async function executeReadOnlyTool(call: HostToolCall): Promise<{ ok: boo
                     output: `Archivo excluido por File Exclusions: ${call.path}`
                 };
             }
-            let content = doc.getText();
-            if (content.length > 6000) {
-                content = content.substring(0, 6000) + '\n... [truncado a 6000 caracteres]';
+            const window = readLineWindow(
+                doc.getText(),
+                call.startLine,
+                call.endLine,
+                options.maxChars ?? 14000
+            );
+            if (window.endLine < window.startLine) {
+                return {
+                    ok: false,
+                    output: `Rango fuera del archivo '${call.path}' (total_lines=${window.totalLines}).`
+                };
             }
-            return { ok: true, output: `File \`${call.path}\`:\n\`\`\`\n${content}\n\`\`\`` };
+            return { ok: true, output: formatReadWindow(call.path || '', window) };
         }
         if (action === 'list_dir') {
             if (isSensitivePath(call.path || '')) {

@@ -206,3 +206,12 @@ test('wave 056: opencode_delegate parsea el prompt y no corta el loop', () => {
     assert.equal(parsed[0].prompt, 'revisá cómo se autentica el chat');
     assert.equal(toolCalls.isReadOnlyAction('opencode_delegate'), true);
 });
+
+test('wave 057: extractToolCalls conserva start_line/end_line', () => {
+    const parsed = toolCalls.extractToolCalls(
+        toolCallText('read_file', { path: 'src/a.ts', start_line: 10, end_line: 20 })
+    );
+    assert.equal(parsed.length, 1);
+    assert.equal(parsed[0].startLine, 10);
+    assert.equal(parsed[0].endLine, 20);
+});

@@ -193,6 +193,12 @@ export interface ToolReadFileResultMessage {
     path: string;
     content?: string;
     error?: string;
+    /** Wave 057: metadata de la ventana leída. */
+    startLine?: number;
+    endLine?: number;
+    totalLines?: number;
+    truncated?: boolean;
+    nextStart?: number;
 }
 
 export interface ToolListDirResultMessage {
@@ -458,6 +464,9 @@ export interface ToolReadFileMessage {
     type: 'toolReadFile';
     path: string;
     id: number;
+    /** Wave 057: ventana opcional 1-based (inclusive). */
+    startLine?: number;
+    endLine?: number;
 }
 
 export interface ToolWriteFileMessage {

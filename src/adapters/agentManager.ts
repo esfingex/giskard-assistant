@@ -104,7 +104,8 @@ exactamente (sin texto alrededor en la misma línea):
 [TOOL_CALL]{"tool":"read_file","args":{"path":"src/main.ts"}}[/END_TOOL]
 Herramientas disponibles (todas read-only — estos runs corren en background
 sin supervisión: no se aplican ediciones ni comandos):
-- read_file: {"path"} — ruta relativa a la raíz del proyecto.
+- read_file: {"path"} o {"path","start_line","end_line"} — ruta relativa a la raíz.
+  Si el resultado trae [truncated: next_start=N], pedí el rango siguiente.
 - list_dir: {"path"} — lista un directorio.
 - search: {"query"} — texto a buscar en el proyecto.
 - glob: {"pattern"} — patrón de archivos (ej. "src/**/*.ts").
@@ -174,6 +175,8 @@ export class AgentRunner {
             { numCtx: overrides.numCtx, numPredict: overrides.numPredict },
             4096
         ).inputBudget;
+        // Wave 057: tope de lectura proporcional al presupuesto del run.
+        const maxReadChars = Math.max(2000, Math.min(24000, Math.floor(loopBudget * 0.25 * 3.2)));
         channel.appendLine(
             `🧮 Bucle agéntico: ${maxSteps} rondas máx. · presupuesto ${loopBudget} tokens · tools read-only`
         );
@@ -205,7 +208,7 @@ export class AgentRunner {
                 {
                     streamChat: (messages) =>
                         this.streamRemoteTurn(requestOpts, endpoint, messages, ac, channel),
-                    execTool: (call) => executeReadOnlyTool(call),
+                    execTool: (call) => executeReadOnlyTool(call, { maxChars: maxReadChars }),
                     sink: {
                         onStepStart: (step) => channel.appendLine(`\n--- 🔧 Paso ${step} del agente ---`),
                         onEmptyReply: (step) =>

@@ -18,11 +18,19 @@ export interface HostToolCall {
     content?: string;
     /** Wave 056: tarea para `opencode_delegate`. */
     prompt?: string;
+    /** Wave 057: ventana de lectura 1-based (inclusive). */
+    startLine?: number;
+    endLine?: number;
+}
+
+/** Convierte start_line/end_line a número; basura → undefined. */
+function optionalLine(value: unknown): number | undefined {
+    const n = Math.floor(Number(value));
+    return Number.isFinite(n) ? n : undefined;
 }
 
 /** Fase 2: host-side tool call parser — mirrors media/chatUtils.js parseToolCalls for the agent loop */
-export function extractToolCalls(text: string): HostToolCall[] {
-    const calls: HostToolCall[] = [];
+export function extractToolCalls(text: string): HostToolCall[] {    const calls: HostToolCall[] = [];
     if (!text) return calls;
 
     // 1. Standard [TOOL_CALL] ... [/END_TOOL]
@@ -41,7 +49,13 @@ export function extractToolCalls(text: string): HostToolCall[] {
                     command: args.command || obj.command,
                     args: Array.isArray(args.args) ? args.args : undefined,
                     content: args.content || obj.content,
-                    prompt: args.prompt || obj.prompt
+                    prompt: args.prompt || obj.prompt,
+                    startLine: optionalLine(
+                        args.start_line ?? args.startLine ?? obj.start_line ?? obj.startLine
+                    ),
+                    endLine: optionalLine(
+                        args.end_line ?? args.endLine ?? obj.end_line ?? obj.endLine
+                    )
                 });
             }
         } catch {
@@ -78,7 +92,13 @@ export function extractToolCalls(text: string): HostToolCall[] {
                             command: args.command || obj.command,
                             args: Array.isArray(args.args) ? args.args : undefined,
                             content: args.content || obj.content,
-                            prompt: args.prompt || obj.prompt
+                            prompt: args.prompt || obj.prompt,
+                            startLine: optionalLine(
+                                args.start_line ?? args.startLine ?? obj.start_line ?? obj.startLine
+                            ),
+                            endLine: optionalLine(
+                                args.end_line ?? args.endLine ?? obj.end_line ?? obj.endLine
+                            )
                         };
                         if (call.path || call.query || call.pattern || call.command) {
                             calls.push(call);

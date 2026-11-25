@@ -59,6 +59,20 @@ test('parseToolCalls: texto vacio devuelve vacio', () => {
     assert.equal(toolCalls.length, 0);
 });
 
+test('wave 057: parseToolCalls conserva start_line/end_line (snake y camel)', () => {
+    const a = parseToolCalls(
+        '[TOOL_CALL] {"tool":"read_file","args":{"path":"src/a.ts","start_line":10,"end_line":20}} [/END_TOOL]'
+    ).toolCalls[0];
+    assert.equal(a.startLine, 10);
+    assert.equal(a.endLine, 20);
+
+    const b = parseToolCalls(
+        '<tool_call>{"action":"read_file","path":"src/b.ts","startLine":3,"endLine":9}</tool_call>'
+    ).toolCalls[0];
+    assert.equal(b.startLine, 3);
+    assert.equal(b.endLine, 9);
+});
+
 test('parseToolCalls: JSON suelto se parsea y se oculta del texto visible', () => {
     // Caso real: algunos modelos emiten el tool call sin [TOOL_CALL]/<tool_call>.
     const absolutePath = path.join(path.sep, 'repo', 'demo');

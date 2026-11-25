@@ -111,6 +111,8 @@ function normalizeToolCall(call) {
               ? args.args
               : undefined,
         content: call.content || args.content,
+        startLine: call.start_line ?? call.startLine ?? args.start_line ?? args.startLine,
+        endLine: call.end_line ?? call.endLine ?? args.end_line ?? args.endLine,
         oldText: call.old_text || args.old_text || call.oldText || args.oldText,
         newText: call.new_text || args.new_text || call.newText || args.newText,
         replaceAll: Boolean(
@@ -304,7 +306,13 @@ function dispatchToolCalls(toolCalls) {
         switch (action) {
             case 'read_file':
                 appendActivityPill('Leyendo <code>' + escapeHtml(call.path) + '</code>...', '📖');
-                vscode.postMessage({ type: 'toolReadFile', path: call.path, id: Date.now() });
+                vscode.postMessage({
+                    type: 'toolReadFile',
+                    path: call.path,
+                    id: Date.now(),
+                    ...(call.startLine !== undefined ? { startLine: call.startLine } : {}),
+                    ...(call.endLine !== undefined ? { endLine: call.endLine } : {})
+                });
                 break;
             case 'write_file': {
                 const previewLen = String(call.content || '').length;

@@ -245,7 +245,13 @@ export function setWebviewMessageListener(webview: vscode.Webview, deps: ChatRou
                 // ── Tool Call Bridge (AI-driven file/exec ops) ──────────────
                 case 'toolReadFile':
                     setAgentActivity(`leyendo ${data.path}…`);
-                    await handleToolReadFile(deps.getView(), data.path, data.id);
+                    await handleToolReadFile(
+                        deps.getView(),
+                        data.path,
+                        data.id,
+                        data.startLine,
+                        data.endLine
+                    );
                     break;
                 case 'toolWriteFile':
                     setAgentActivity(`escribiendo ${data.path}…`);
