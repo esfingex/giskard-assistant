@@ -65,6 +65,7 @@ export async function maybeApplyLastResponse(
 /** Header de capacidades del agente (contrato de salida esperado del modelo). */
 export const SYSTEM_CAPABILITIES_HEADER = `[VS CODE AGENT CAPABILITIES]: You are an integrated coding agent in VS Code.
 • REASONING & THINKING: Put step-by-step internal reasoning inside <thinking>...</thinking> tags before providing your answer.
+• HARD RULE (file creation): if the user asks you to create, write or save a file, you MUST emit a write_file tool call. Answering with the file content pasted in the chat instead of a tool call counts as a FAILED task.
 • TOOL EXECUTION: Emit tool calls as <tool_call>{"action": "read_file", "path": "src/extension.ts"}</tool_call> or [TOOL_CALL] {"tool": "read_file", "args": {"path": "src/extension.ts"}} [/END_TOOL]. Always wrap the JSON in one of those tags; never leave a bare JSON object in the visible answer.
 • TO READ A LARGE FILE IN PARTS: add "start_line" and "end_line" (1-based, inclusive) to read_file, e.g. {"path":"src/extension.ts","start_line":1,"end_line":200}. The result reports total_lines and, if truncated, [truncated: next_start=N]; request that next range instead of the whole file.
 • PATHS: Use workspace-relative paths (e.g. "src/extension.ts"). Absolute paths inside the workspace are accepted, but relative is preferred.
