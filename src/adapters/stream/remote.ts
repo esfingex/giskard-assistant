@@ -77,6 +77,7 @@ export async function streamFromRemoteApi(
         provider: ctx.connectionTag || '',
         detail: `ventana=${maxCtx} · salida=${maxResponseTokens} tok`
     });
+    appendAppLog(`stream start (${model}) provider=${ctx.connectionTag || 'remote'}`);
     const promptBudget = promptTokenBudget(maxCtx, maxResponseTokens);
 
     // Memoria conversacional: el chat remoto reenvía el historial del tab
@@ -319,6 +320,7 @@ export async function streamFromRemoteApi(
         // Wave 015: cierra el bloque de razonamiento (si quedó abierto) y usa
         // SOLO la respuesta visible para historial, diff y lastBotResponse.
         const answerText = emitter.finish().answer;
+        appendAppLog(`stream end (${model}): chars=${answerText.length} finish=${lastFinish || 'stop'}`);
 
         if (!answerText.trim()) {
             // Guard de muerte silenciosa (wave 013): stream vacío sin HTTP error
