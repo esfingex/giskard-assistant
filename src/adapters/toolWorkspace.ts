@@ -96,7 +96,10 @@ export function isLikelyFilePath(candidate: string): boolean {
     return SOURCE_FILE_EXT_RE.test(candidate);
 }
 
-export async function resolveWorkspaceFile(targetPath: string): Promise<vscode.TextDocument | null> {
+export async function resolveWorkspaceFile(
+    targetPath: string,
+    options: { exact?: boolean } = {}
+): Promise<vscode.TextDocument | null> {
     if (!targetPath || !targetPath.trim()) return null;
     let cleanPath = targetPath.trim();
 
@@ -143,16 +146,20 @@ export async function resolveWorkspaceFile(targetPath: string): Promise<vscode.T
     const direct = await openAllowed(vscode.Uri.joinPath(folders[0].uri, cleanPath));
     if (direct) return direct;
 
-    // 3. Fallback search via findFiles excluding build/dependency dirs
-    try {
-        const fileName = cleanPath.split('/').pop() || cleanPath;
-        const matches = await vscode.workspace.findFiles(`**/${fileName}`, toolExcludeGlob(), 5);
-        for (const uri of matches) {
-            if (isExcludedUri(uri)) continue;
-            const opened = await openAllowed(uri);
-            if (opened) return opened;
-        }
-    } catch {}
+    // 3. Fallback search via findFiles excluding build/dependency dirs.
+    //    Wave 062: write/edit usan exact=true — buscar por basename podía
+    //    aplicar el contenido a OTRO archivo con el mismo nombre.
+    if (!options.exact) {
+        try {
+            const fileName = cleanPath.split('/').pop() || cleanPath;
+            const matches = await vscode.workspace.findFiles(`**/${fileName}`, toolExcludeGlob(), 5);
+            for (const uri of matches) {
+                if (isExcludedUri(uri)) continue;
+                const opened = await openAllowed(uri);
+                if (opened) return opened;
+            }
+        } catch {}
+    }
 
     return null;
 }

@@ -4,6 +4,7 @@
  */
 
 import * as vscode from 'vscode';
+import * as path from 'path';
 import { getConnectorUrl, getClientId, fetchWithTimeout, getExclusionPatterns } from '../core/api';
 import { isExcludedPath } from '../core/exclusions';
 import { isSensitivePath } from '../core/security';
@@ -104,7 +105,7 @@ export async function handleToolWriteFile(
         if (isSensitivePath(targetPath)) {
             throw new Error(`Archivo sensible protegido por la política de seguridad: ${targetPath}`);
         }
-        const doc = await resolveWorkspaceFile(targetPath);
+        const doc = await resolveWorkspaceFile(targetPath, { exact: true });
         if (doc) {
             // Smart-apply: partial edits with anchors; never silently destroy the file
             const result = await applyCodeToDocument(doc, content);
@@ -140,6 +141,9 @@ export async function handleToolWriteFile(
                 throw new Error(`Ruta fuera del workspace, excluida o no permitida: ${targetPath}`);
             }
             const enc = new TextEncoder();
+            // Wave 062: writeFile no crea directorios padre; una ruta nueva
+            // tipo src/nueva-carpeta/archivo.ts fallaba en silencio.
+            await vscode.workspace.fs.createDirectory(vscode.Uri.file(path.dirname(newUri.fsPath)));
             await vscode.workspace.fs.writeFile(newUri, enc.encode(content));
             const newDoc = await vscode.workspace.openTextDocument(newUri);
             await vscode.window.showTextDocument(newDoc, { preview: false });
@@ -193,7 +197,7 @@ export async function handleToolEditFile(
         ) {
             throw new Error(`Archivo excluido por File Exclusions: ${targetPath}`);
         }
-        const doc = await resolveWorkspaceFile(targetPath);
+        const doc = await resolveWorkspaceFile(targetPath, { exact: true });
         if (!doc) throw new Error(`Archivo no encontrado en el workspace: ${targetPath}`);
 
         const result = applyTextReplacement(doc.getText(), oldText, newText, replaceAll);
@@ -250,6 +254,7 @@ export async function handleToolExec(
         view.webview.postMessage({
             type: 'toolExecResult',
             id,
+            command,
             error: 'Workspace no confiable: la ejecución de comandos está deshabilitada hasta que confíes en la carpeta (Workspace Trust).'
         });
         return;
@@ -272,9 +277,9 @@ export async function handleToolExec(
         });
         const data = await readGiskardEnvelope(res);
         if (!data.success) throw new Error(String(data.error || 'Error ejecutando comando'));
-        view.webview.postMessage({ type: 'toolExecResult', id, output: data.data });
+        view.webview.postMessage({ type: 'toolExecResult', id, command, output: data.data });
     } catch (err: any) {
-        view.webview.postMessage({ type: 'toolExecResult', id, error: err.message });
+        view.webview.postMessage({ type: 'toolExecResult', id, command, error: err.message });
     }
 }
 

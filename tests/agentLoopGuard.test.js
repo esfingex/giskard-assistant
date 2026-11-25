@@ -15,13 +15,19 @@ const sandbox = {
     console,
     document: { getElementById: (id) => (id === 'prompt' ? promptStub : null) },
     window: { addEventListener: () => {} },
-    setTimeout: (fn) => fn(), // ejecuta el re-prompt automático de flushToolBatch síncrono
+    setTimeout: (fn) => fn() // ejecuta el re-prompt automático de flushToolBatch síncrono
 };
 vm.createContext(sandbox);
 
 // Orden real de carga (htmlShell): chatUtils -> chatState -> chatMessages
 // (chatTools.js solo aporta parseToolCalls para el fixture del test 3)
-for (const file of ['chatUtils.js', 'chatState.js', 'chatToolFollowUp.js', 'chatMessages.js', 'chatTools.js']) {
+for (const file of [
+    'chatUtils.js',
+    'chatState.js',
+    'chatToolFollowUp.js',
+    'chatMessages.js',
+    'chatTools.js'
+]) {
     vm.runInContext(fs.readFileSync(path.join(root, 'media', file), 'utf8'), sandbox);
 }
 
@@ -61,8 +67,7 @@ function resetTurn({ rounds = 24, tokens = 16000 } = {}) {
 test('flushToolBatch: 24 rondas por defecto, la 25.ª se descarta con aviso', () => {
     resetTurn();
 
-    const refill = () =>
-        vm.runInContext('recordToolResult("a.ts", "x".repeat(7000));', sandbox);
+    const refill = () => vm.runInContext('recordToolResult("a.ts", "x".repeat(7000));', sandbox);
 
     // Ciclos 1..24: re-inyectan (exploración legítima multi-paso)
     for (let i = 0; i < 24; i++) {
@@ -78,18 +83,14 @@ test('flushToolBatch: 24 rondas por defecto, la 25.ª se descarta con aviso', ()
     vm.runInContext('flushToolBatch()', sandbox);
     assert.equal(sendCalls().length, 24, 'la 25.ª re-inyección no debe ejecutar send()');
     assert.equal(systemMsgs().length, 1, 'debe mostrar aviso del fusible');
-    assert.ok(
-        String(systemMsgs()[0].html).includes('24'),
-        'el aviso debe reportar el fusible configurado'
-    );
+    assert.ok(String(systemMsgs()[0].html).includes('24'), 'el aviso debe reportar el fusible configurado');
     assert.equal(vm.runInContext('_readFilesBatch.length', sandbox), 0, 'el batch se limpia igual');
 });
 
 test('flushToolBatch: el fusible baja si maxToolRounds=2', () => {
     resetTurn({ rounds: 2 });
 
-    const refill = () =>
-        vm.runInContext('recordToolResult("a.ts", "x");', sandbox);
+    const refill = () => vm.runInContext('recordToolResult("a.ts", "x");', sandbox);
 
     refill();
     vm.runInContext('flushToolBatch()', sandbox);
@@ -186,17 +187,11 @@ test('chatRouter/chatStreamHandlers: guard anti double-dispatch con hostManaged 
     );
 
     const routerSrc = fs.readFileSync(path.join(root, 'media', 'chatRouter.js'), 'utf8');
-    assert.ok(
-        routerSrc.includes("case 'toolLoopLimits'"),
-        'el webview debe aceptar toolLoopLimits del host'
-    );
+    assert.ok(routerSrc.includes("case 'toolLoopLimits'"), 'el webview debe aceptar toolLoopLimits del host');
 });
 
 test('chatStateHandlers/promptHandlers: publican rondas y presupuesto de tokens', () => {
-    const stateSrc = fs.readFileSync(
-        path.join(root, 'src', 'adapters', 'chatStateHandlers.ts'),
-        'utf8'
-    );
+    const stateSrc = fs.readFileSync(path.join(root, 'src', 'adapters', 'chatStateHandlers.ts'), 'utf8');
     assert.ok(
         stateSrc.includes("config.get<number>('maxToolRounds', DEFAULT_MAX_TOOL_ROUNDS)"),
         'default desde toolBudget'
@@ -205,10 +200,7 @@ test('chatStateHandlers/promptHandlers: publican rondas y presupuesto de tokens'
     assert.ok(stateSrc.includes('clampToolRounds'), 'debe acotar las rondas');
     assert.ok(stateSrc.includes('contextTokens'), 'debe publicar el presupuesto de tokens');
 
-    const promptSrc = fs.readFileSync(
-        path.join(root, 'src', 'adapters', 'promptHandlers.ts'),
-        'utf8'
-    );
+    const promptSrc = fs.readFileSync(path.join(root, 'src', 'adapters', 'promptHandlers.ts'), 'utf8');
     assert.ok(
         promptSrc.includes('resolveToolContextTokens('),
         'el presupuesto debe calcularse según la ventana del modelo'
@@ -260,10 +252,25 @@ test('parseToolCalls: el texto acumulado multi-paso reproduce la doble lectura',
 
 // ── Test 4: el host publica hostManaged en el streamComplete del loop ───────
 
-test('agentLoop.ts: streamComplete del loop lleva hostManaged=true', () => {
+test('agentLoop.ts: streamComplete marca hostManaged salvo blocking-tool (wave 062)', () => {
     const src = fs.readFileSync(path.join(root, 'src', 'adapters', 'agentLoop.ts'), 'utf8');
     assert.ok(
-        src.includes("postMessage({ type: 'streamComplete', model, tabId, hostManaged: true })"),
-        'el loop host-side debe marcar streamComplete con hostManaged'
+        src.includes("const hostManaged = result.reason !== 'blocking-tool'"),
+        'el loop debe distinguir tools bloqueantes para despachar la tarjeta'
     );
+    assert.ok(
+        src.includes("postMessage({ type: 'streamComplete', model, tabId, hostManaged })"),
+        'el loop host-side debe publicar hostManaged'
+    );
+});
+
+test('wave 062: Stop bloquea el follow-up pendiente del webview', () => {
+    resetTurn();
+    vm.runInContext(
+        '_userStoppedGeneration = true; recordToolResult("a.ts", "x"); flushToolBatch();',
+        sandbox
+    );
+    assert.equal(sendCalls().length, 0, 'el timer no debe reanudar tras Stop');
+    assert.equal(vm.runInContext('_readFilesBatch.length', sandbox), 0);
+    vm.runInContext('_userStoppedGeneration = false;', sandbox);
 });

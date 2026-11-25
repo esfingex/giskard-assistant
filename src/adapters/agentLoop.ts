@@ -50,6 +50,8 @@ export interface AgentLoopContext {
         tabId?: string
     ): Promise<void>;
     clearAbort(): void;
+    /** Wave 062: controlador activo para que Stop corte también el loop local. */
+    getAbort?(): AbortController | null;
     firstEnabledModel(): string;
     getOverrides?(model: string): { numCtx?: number; numPredict?: number } | undefined;
 }
@@ -185,7 +187,8 @@ export async function agentLoopOllama(
             {
                 initialMessages: buildChatMessages(history, systemWithDelegation, userContent, loopBudget),
                 maxSteps,
-                budgetTokens: loopBudget
+                budgetTokens: loopBudget,
+                signal: ctx.getAbort?.()?.signal
             }
         );
 
@@ -194,6 +197,9 @@ export async function agentLoopOllama(
         // Wave 053: también limpian la status bar (antes quedaba "generando").
         if (result.reason === 'aborted' || result.reason === 'empty-reply') {
             clearAgentActivity();
+            if (result.reason === 'aborted') {
+                view.webview.postMessage({ type: 'streamAborted', model, tabId });
+            }
             return;
         }
 
@@ -213,11 +219,15 @@ export async function agentLoopOllama(
         clearAgentActivity();
         // wave 013: hostManaged=true → el webview NO re-dispatcha los tool
         // calls que este loop ya ejecutó (doble lectura + re-prompt duplicado).
-        view.webview.postMessage({ type: 'streamComplete', model, tabId, hostManaged: true });
+        // Wave 062: si el loop paró en una tool bloqueante, el host NO la
+        // ejecutó; el webview debe despacharla para mostrar la tarjeta.
+        const hostManaged = result.reason !== 'blocking-tool';
+        view.webview.postMessage({ type: 'streamComplete', model, tabId, hostManaged });
         await ctx.maybeAutoTriggerDiff(userPrompt, finalReply, extractedPath, includeActiveFile);
     } catch (err: any) {
         if (err.name === 'AbortError') {
             clearAgentActivity();
+            view.webview.postMessage({ type: 'streamAborted', model, tabId });
             return;
         }
         clearAgentActivity();

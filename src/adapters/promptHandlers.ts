@@ -334,18 +334,26 @@ export async function handlePrompt(
         if (giskardSysOllama) {
             const systemMsg = systemHeader.trim();
             const userMsg = fullPrompt.replace(systemHeader, '').trim();
-            await agentLoopOllama(
-                host.agentCtx(),
-                systemMsg,
-                userMsg,
-                targetModel,
-                giskardSysOllama,
-                prompt,
-                targetPathMatch,
-                includeActiveFile,
-                tabId,
-                buildHistoryKey(targetModel)
-            );
+            // Wave 062: el loop local necesita un AbortController vivo para
+            // que el botón Stop corte el modelo y las tools.
+            const loopAbort = new AbortController();
+            host.setAbort(loopAbort);
+            try {
+                await agentLoopOllama(
+                    host.agentCtx(),
+                    systemMsg,
+                    userMsg,
+                    targetModel,
+                    giskardSysOllama,
+                    prompt,
+                    targetPathMatch,
+                    includeActiveFile,
+                    tabId,
+                    buildHistoryKey(targetModel)
+                );
+            } finally {
+                if (host.getAbort() === loopAbort) host.setAbort(null);
+            }
             return;
         }
 

@@ -157,6 +157,14 @@ function beginPlanExecution(modelName, tabId) {
 
 if (stopBtn) {
     stopBtn.addEventListener('click', () => {
+        // Wave 062: abortar también los follow-ups pendientes del webview.
+        _userStoppedGeneration = true;
+        if (_readFileTimer) {
+            clearTimeout(_readFileTimer);
+            _readFileTimer = null;
+        }
+        _readFilesBatch = [];
+        _pendingFollowUpBatch = null;
         vscode.postMessage({ type: 'stopGeneration' });
         setGenerationState(false);
     });
@@ -191,6 +199,7 @@ function send(isAutoFollowUp) {
     // SOLO en envíos reales del usuario; el re-prompt automático de
     // flushToolBatch (true) los conserva durante todo el turno.
     if (!isAutoFollowUp) {
+        _userStoppedGeneration = false;
         _toolCallDepth = 0;
         _toolReinjectCount = 0;
         if (typeof resetTurnToolContext === 'function') resetTurnToolContext();

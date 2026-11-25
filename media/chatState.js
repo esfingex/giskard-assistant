@@ -129,6 +129,8 @@ let currentActiveModel = '';
 let selectedContextType = 'none';
 let _readFilesBatch = [];
 let _readFileTimer = null;
+// Wave 062: el usuario apretó Stop; ningún follow-up automático debe reanudar.
+let _userStoppedGeneration = false;
 // Wave 042: resiliencia del follow-up post-aprobación — si el proveedor
 // corta la conexión sobre el auto-envío que debería informar el resultado
 // de la tool, el resultado NO se pierde: se re-encola y se re-intenta UNA

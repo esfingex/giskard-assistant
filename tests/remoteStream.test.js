@@ -201,3 +201,38 @@ test('wave 053: watchdog de inactividad corta un stream mudo sin guardar basura'
     assert.match(String(error.error), /dejó de enviar datos/);
     assert.equal(saves.length, 0, 'un stream estancado no persiste historial');
 });
+
+test('wave 062: abort cancela el reader aunque el proveedor ignore el signal', async () => {
+    const messages = [];
+    const saves = [];
+    const tracker = { canceled: false };
+    const ctx = makeCtx(messages, saves);
+
+    // El stream NO escucha el AbortSignal: solo responde a reader.cancel().
+    global.fetch = async () =>
+        fakeResponse(
+            makeStream({
+                firstChunk: 'data: {"choices":[{"delta":{"content":"parcial"}}]}\n\n',
+                stall: true,
+                tracker
+            })
+        );
+
+    const pending = streamFromRemoteApi(ctx, 'http://localhost:1234/v1', 'k', 'gpt-4o-mini', 'di hola');
+    await waitFor(() => messages.some((m) => m.type === 'streamToken'));
+    ctx.abortController.abort();
+    let timer;
+    const timeout = new Promise((_resolve, reject) => {
+        timer = setTimeout(() => reject(new Error('el abort no cortó el stream')), 2000);
+    });
+    try {
+        await Promise.race([pending, timeout]);
+    } finally {
+        clearTimeout(timer);
+    }
+
+    assert.equal(tracker.canceled, true, 'reader.cancel() debe desbloquear el read pendiente');
+    assert.ok(messages.some((m) => m.type === 'streamAborted'));
+    assert.equal(saves[0].key, 'tab-1::modelo-x::openai');
+    assert.equal(saves[0].assistant, 'parcial');
+});

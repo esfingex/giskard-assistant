@@ -36,6 +36,11 @@ function resetTurnToolContext() {
 
 /** Arma el follow-up con todo el contexto del turno que entra en el presupuesto. */
 function flushToolBatch() {
+    // Wave 062: si el usuario apretó Stop, no reanudar por un timer pendiente.
+    if (_userStoppedGeneration) {
+        _readFilesBatch = [];
+        return;
+    }
     if (_readFilesBatch.length > 0 && _lastUserPrompt) {
         // Fusible anti-bucle (wave 013/023): el limite real es el presupuesto
         // de tokens de buildToolFollowUp; las rondas solo evitan un bucle

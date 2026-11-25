@@ -143,6 +143,14 @@ function handleToolResultMessage(message) {
                 );
             } else if (message.success) {
                 appendActivityPill('Cambios aplicados a <code>' + escapeHtml(message.path) + '</code>', '✅');
+                // Wave 062: el modelo debe saber que la aprobación se aplicó;
+                // sin esto el turno moría y el archivo quedaba sin contexto.
+                queueToolFeedback(
+                    'write_file ' + (message.path || ''),
+                    'OK: el archivo fue escrito — ' +
+                        (message.path || '') +
+                        '. El contenido ya está en disco; podés releerlo si necesitás confirmar.'
+                );
             }
             break;
 
@@ -192,6 +200,12 @@ function handleToolResultMessage(message) {
                         escapeHtml(message.output || '(sin salida)') +
                         '</pre>',
                     '⚡'
+                );
+                // Wave 062: devolver el resultado al modelo para que continúe.
+                queueToolFeedback(
+                    'exec ' + (message.command || ''),
+                    'OK: comando ejecutado. Salida:\n' +
+                        String(message.output || '(sin salida)').slice(0, 8000)
                 );
             }
             break;

@@ -219,6 +219,7 @@ export class GiskardChatWebviewProvider implements vscode.WebviewViewProvider {
             clearAbort: () => {
                 this._activeAbortController = null;
             },
+            getAbort: () => this._activeAbortController,
             firstEnabledModel: () => this._store.getEnabledModels()[0] || '',
             getOverrides: (model) => this._store.getModelOverrides(model)
         };
@@ -473,11 +474,14 @@ export class GiskardChatWebviewProvider implements vscode.WebviewViewProvider {
         tabId?: string
     ): Promise<string> {
         if (!this._view) return '';
-        this._activeAbortController = new AbortController();
+        // Wave 062: reutilizar el controlador del loop si existe, para que
+        // Stop aborte también la llamada al modelo local.
+        const controller = this._activeAbortController || new AbortController();
+        this._activeAbortController = controller;
 
         const ctx: StreamContext = {
             view: this._view,
-            abortController: this._activeAbortController,
+            abortController: controller,
             lastBotResponse: { text: '' },
             overrides: this._store.getModelOverrides(model)
         };

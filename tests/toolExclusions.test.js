@@ -31,7 +31,10 @@ function makeVscodeMock() {
         '.ssh': ['id_rsa']
     };
     const rel = (value) =>
-        path.relative(ROOT, typeof value === 'string' ? value : value.fsPath).split(path.sep).join('/');
+        path
+            .relative(ROOT, typeof value === 'string' ? value : value.fsPath)
+            .split(path.sep)
+            .join('/');
     const uri = (relPath) => {
         const fsPath = path.join(ROOT, relPath);
         return { fsPath, path: fsPath, scheme: 'file' };
@@ -65,6 +68,7 @@ function makeVscodeMock() {
         },
         commands: { executeCommand: async () => {} },
         workspace: {
+            isTrusted: true,
             workspaceFolders: [{ uri: uri(''), name: 'demo' }],
             asRelativePath: (value) => rel(value),
             getConfiguration: (section) => ({
@@ -81,7 +85,11 @@ function makeVscodeMock() {
                         name,
                         isDir(path.posix.join(rel(value), name)) ? 1 : 2
                     ]),
-                readFile: async () => new Uint8Array()
+                readFile: async () => new Uint8Array(),
+                createDirectory: async () => {},
+                writeFile: async (value, bytes) => {
+                    files[rel(value)] = Buffer.from(bytes).toString('utf8');
+                }
             },
             findFiles: async (include, exclude, max) => {
                 const includeRe = globToRegExp(include || '**/*');
@@ -90,10 +98,13 @@ function makeVscodeMock() {
                     .map(uri)
                     .slice(0, max);
             },
-            openTextDocument: async (value) => ({
-                uri: value,
-                getText: () => files[rel(value)]
-            })
+            openTextDocument: async (value) => {
+                const key = rel(value);
+                if (!Object.prototype.hasOwnProperty.call(files, key)) {
+                    throw new Error(`not found: ${key}`);
+                }
+                return { uri: value, getText: () => files[key] };
+            }
         }
     };
 }
@@ -221,4 +232,27 @@ test('wave 057: read_file por rangos en webview y loop host', async () => {
     });
     assert.equal(outOfRange.ok, false);
     assert.match(outOfRange.output, /rango fuera/i);
+});
+
+test('wave 062: write_file crea directorios padre para archivos nuevos', async () => {
+    const { view, posted } = makeView();
+    await handlers.handleToolWriteFile(
+        view,
+        'src/nueva-carpeta/profunda/archivo.ts',
+        'export const x = 1;',
+        11
+    );
+    const result = posted.pop();
+    assert.equal(result.success, true);
+    assert.equal(result.mode, 'new');
+    assert.equal(result.path, 'src/nueva-carpeta/profunda/archivo.ts');
+});
+
+test('wave 062: write_file no reutiliza otro archivo con el mismo basename', async () => {
+    const { view, posted } = makeView();
+    await handlers.handleToolWriteFile(view, 'src/nueva/app.ts', 'NUEVO', 12);
+    const result = posted.pop();
+    assert.equal(result.success, true);
+    assert.equal(result.mode, 'new', 'debe crear src/nueva/app.ts, no editar src/app.ts');
+    assert.equal(result.path, 'src/nueva/app.ts');
 });

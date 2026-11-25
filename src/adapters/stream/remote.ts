@@ -37,6 +37,12 @@ function historyUserContent(userPrompt: string, autoFollowUp?: boolean): string 
     return autoFollowUp ? AUTO_FOLLOWUP_HISTORY_MARKER : userPrompt;
 }
 
+function abortError(): Error {
+    const err = new Error('Aborted');
+    err.name = 'AbortError';
+    return err;
+}
+
 export async function streamFromRemoteApi(
     ctx: RemoteStreamContext,
     baseUrl: string,
@@ -156,6 +162,7 @@ export async function streamFromRemoteApi(
     // Wave 053: el reader se declara fuera del try para cancelarlo en finally
     // (antes quedaba vivo tras [DONE], abort o error a mitad de stream).
     let reader: ReadableStreamDefaultReader<Uint8Array> | null = null;
+    let onAbort: (() => void) | null = null;
     let idleTimer: ReturnType<typeof setTimeout> | null = null;
     let idleTimedOut = false;
     const clearIdleTimer = (): void => {
@@ -227,6 +234,12 @@ export async function streamFromRemoteApi(
 
         view.webview.postMessage({ type: 'streamStatus', phase: 'connected', isLocal: false, tabId });
         reader = response.body.getReader();
+        // Wave 062: NIM/proveedores pueden no rechazar un read() pendiente al
+        // abortar; cancelamos el reader explícitamente para desbloquearlo.
+        onAbort = (): void => {
+            if (reader) void reader.cancel().catch(() => undefined);
+        };
+        signal.addEventListener('abort', onAbort, { once: true });
         const decoder = new TextDecoder('utf-8');
         emitter = createThinkingEmitter(view, model, tabId);
         let buffer = '';
@@ -272,7 +285,9 @@ export async function streamFromRemoteApi(
         };
 
         while (!streamDone) {
+            if (signal.aborted) throw abortError();
             const { done, value } = await reader.read();
+            if (signal.aborted) throw abortError();
             if (done) break;
             // Cualquier chunk (incluido un keepalive `:`) demuestra vida.
             if (firstTokenSeen) armIdleTimer();
@@ -433,6 +448,7 @@ export async function streamFromRemoteApi(
         });
     } finally {
         clearIdleTimer();
+        if (onAbort) signal.removeEventListener('abort', onAbort);
         clearInterval(heartbeatId); // sin latido colgado tras terminar/abortar
         clearTimeout(timeoutId);
         if (reader) {

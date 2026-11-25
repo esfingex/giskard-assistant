@@ -242,6 +242,8 @@ export interface ToolExecResultMessage {
     id: number;
     output?: string;
     error?: string;
+    /** Wave 062: comando original para el feedback al modelo. */
+    command?: string;
 }
 
 export interface ToolSearchResultMessage {
