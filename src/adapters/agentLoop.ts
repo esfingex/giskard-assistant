@@ -13,6 +13,7 @@
 import * as vscode from 'vscode';
 import { GiskardResponse, fetchWithTimeout, getClientId, getConnectorUrl } from '../core/api';
 import { buildChatMessages, trimHistory, ChatMessage } from '../core/contextWindow';
+import { digestHistory } from '../core/compaction';
 import { calculateLoopBudget } from '../core/agentBudget';
 import { clampToolRounds, DEFAULT_MAX_TOOL_ROUNDS } from '../core/toolBudget';
 import { runAgentLoopCore, toolTargetOf } from '../core/agentLoopCore';
@@ -131,6 +132,9 @@ export async function agentLoopOllama(
         { numCtx: overrides?.numCtx, numPredict: overrides?.numPredict },
         8192
     ).inputBudget;
+    // Wave 116: compactación mecánica — digiere turnos viejos (hilo preservado)
+    // antes del recorte duro de buildChatMessages/trimHistory.
+    history = digestHistory(history, Math.floor(loopBudget * 0.55));
     // Wave 057: una lectura no debe comerse más de ~25% del presupuesto.
     const maxReadChars = Math.max(2000, Math.min(24000, Math.floor(loopBudget * 0.25 * 3.2)));
 
