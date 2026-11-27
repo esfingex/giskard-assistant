@@ -21,6 +21,7 @@ import {
     resolveWorkspaceUri,
     toolExcludeGlob
 } from './toolWorkspace';
+import { errMsg } from '../core/errMsg';
 
 export async function executeReadOnlyTool(
     call: HostToolCall,
@@ -192,7 +193,7 @@ export async function executeReadOnlyTool(
             return { ok: true, output: `Glob "${call.pattern}":\n${files.join('\n') || '(sin resultados)'}` };
         }
         return { ok: false, output: `Herramienta no soportada en el bucle agente: ${action}` };
-    } catch (err: any) {
-        return { ok: false, output: `Error ejecutando ${call.action}: ${err?.message || err}` };
+    } catch (err: unknown) {
+        return { ok: false, output: `Error ejecutando ${call.action}: ${errMsg(err)}` };
     }
 }

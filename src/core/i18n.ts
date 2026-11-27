@@ -9,7 +9,7 @@ import * as path from 'path';
 
 export type LanguageCode = 'en' | 'es';
 
-const cachedLocales: Record<LanguageCode, any> = {
+const cachedLocales: Record<LanguageCode, unknown> = {
     en: null,
     es: null
 };
@@ -21,7 +21,7 @@ export function getActiveLanguage(): LanguageCode {
     return 'en'; // Default language is English
 }
 
-export function loadTranslations(extensionUri: vscode.Uri, lang?: LanguageCode): any {
+export function loadTranslations(extensionUri: vscode.Uri, lang?: LanguageCode): unknown {
     const activeLang = lang || getActiveLanguage();
     if (cachedLocales[activeLang]) return cachedLocales[activeLang];
 

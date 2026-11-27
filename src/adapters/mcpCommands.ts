@@ -23,7 +23,7 @@ export function registerMcpCommands(ctx: McpCommandsContext): vscode.Disposable[
     const { store, mcpServersTree, provider } = ctx;
 
     return [
-        vscode.commands.registerCommand('giskard-assistant.testMcpServerTree', async (arg: any) => {
+        vscode.commands.registerCommand('giskard-assistant.testMcpServerTree', async (arg: unknown) => {
             const serverId = parseItemId(arg);
             if (!serverId) return;
 
@@ -42,8 +42,8 @@ export function registerMcpCommands(ctx: McpCommandsContext): vscode.Disposable[
                 placeHolder: 'e.g. filesystem'
             });
             if (!name) return;
-            const type = await vscode.window.showQuickPick(['stdio', 'sse'], {
-                placeHolder: 'MCP Server Type'
+            const type = await vscode.window.showQuickPick(['stdio', 'url'], {
+                placeHolder: 'MCP Server Type (url = endpoint HTTP/SSE)'
             });
             if (!type) return;
             const commandOrUrl = await vscode.window.showInputBox({
@@ -52,12 +52,12 @@ export function registerMcpCommands(ctx: McpCommandsContext): vscode.Disposable[
             });
             if (!commandOrUrl) return;
 
-            await store.addMcpServer(name, type as any, commandOrUrl);
+            await store.addMcpServer(name, type as 'stdio' | 'url', commandOrUrl);
             mcpServersTree.refresh();
             provider.postMessage({ type: 'mcpServersLoaded' });
             vscode.window.showInformationMessage(`✓ MCP Server "${name}" added.`);
         }),
-        vscode.commands.registerCommand('giskard-assistant.removeMcpServerTree', async (arg: any) => {
+        vscode.commands.registerCommand('giskard-assistant.removeMcpServerTree', async (arg: unknown) => {
             const serverId = parseItemId(arg);
             if (!serverId) return;
             await store.removeMcpServer(Number(serverId));
@@ -65,7 +65,7 @@ export function registerMcpCommands(ctx: McpCommandsContext): vscode.Disposable[
             provider.postMessage({ type: 'mcpServersLoaded' });
             vscode.window.showInformationMessage('✓ MCP Server removed.');
         }),
-        vscode.commands.registerCommand('giskard-assistant.toggleMcpServerTree', async (arg: any) => {
+        vscode.commands.registerCommand('giskard-assistant.toggleMcpServerTree', async (arg: unknown) => {
             const serverId = parseItemId(arg);
             if (!serverId) return;
             const newState = await store.toggleMcpServer(Number(serverId));
@@ -73,9 +73,14 @@ export function registerMcpCommands(ctx: McpCommandsContext): vscode.Disposable[
             const statusStr = newState ? 'enabled 🟢' : 'disabled ⚪';
             vscode.window.showInformationMessage(`✓ MCP Server ${statusStr}.`);
         }),
-        vscode.commands.registerCommand('giskard-assistant.toggleMcpToolTree', async (arg: any) => {
-            const serverId = arg?.serverId || arg?.rawData?.serverId;
-            const toolId = arg?.toolId || arg?.rawData?.toolId;
+        vscode.commands.registerCommand('giskard-assistant.toggleMcpToolTree', async (arg: unknown) => {
+            const a = (arg ?? {}) as {
+                serverId?: string | number;
+                toolId?: string | number;
+                rawData?: { serverId?: string | number; toolId?: string | number };
+            };
+            const serverId = a.serverId || a.rawData?.serverId;
+            const toolId = a.toolId || a.rawData?.toolId;
             if (!serverId || !toolId) return;
 
             const newState = await store.toggleMcpTool(Number(serverId), String(toolId));

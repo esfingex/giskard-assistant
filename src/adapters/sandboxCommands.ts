@@ -5,6 +5,7 @@
 
 import * as vscode from 'vscode';
 import { fetchSandboxList, fetchSandboxRead } from '../core/api';
+import { errMsg } from '../core/errMsg';
 
 interface SandboxEntry {
     is_dir?: boolean;
@@ -16,13 +17,15 @@ export function registerSandboxCommands(context: vscode.ExtensionContext) {
         try {
             const data = await fetchSandboxList<SandboxEntry>('.');
             if (data.success && Array.isArray(data.data)) {
-                const files = data.data.map((f: any) => `${f.is_dir ? '📁' : '📄'} ${f.name}`).join('\n');
+                const files = data.data
+                    .map((f: { is_dir?: unknown; name?: string }) => `${f.is_dir ? '📁' : '📄'} ${f.name}`)
+                    .join('\n');
                 vscode.window.showInformationMessage(`Archivos del Sandbox:\n${files}`);
             } else {
                 vscode.window.showErrorMessage(`Error: ${data.error}`);
             }
-        } catch (err: any) {
-            vscode.window.showErrorMessage(`Fallo al conectar: ${err.message}`);
+        } catch (err: unknown) {
+            vscode.window.showErrorMessage(`Fallo al conectar: ${errMsg(err)}`);
         }
     });
 
@@ -38,8 +41,8 @@ export function registerSandboxCommands(context: vscode.ExtensionContext) {
             } else {
                 vscode.window.showErrorMessage(`Error al leer archivo: ${data.error}`);
             }
-        } catch (err: any) {
-            vscode.window.showErrorMessage(`Error de conexión: ${err.message}`);
+        } catch (err: unknown) {
+            vscode.window.showErrorMessage(`Error de conexión: ${errMsg(err)}`);
         }
     });
 

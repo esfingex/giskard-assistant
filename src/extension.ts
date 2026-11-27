@@ -33,6 +33,7 @@ import { registerMcpCommands } from './adapters/mcpCommands';
 import { registerTreeCommands } from './adapters/treeCommands';
 import { registerChatCommands, passiveStartupCheck } from './adapters/chatCommands';
 import { registerDiagnosticsCommands } from './adapters/diagnosticsCommands';
+import { errMsg } from './core/errMsg';
 
 export async function activate(context: vscode.ExtensionContext) {
     console.log('🚀 Giskard Assistant v4.2.0 activada (GPL-3.0)');
@@ -59,8 +60,8 @@ export async function activate(context: vscode.ExtensionContext) {
     try {
         await store.init();
         setConnectionStore(store);
-    } catch (err: any) {
-        vscode.window.showWarningMessage(`Giskard: Connection store init failed: ${err.message}`);
+    } catch (err: unknown) {
+        vscode.window.showWarningMessage(`Giskard: Connection store init failed: ${errMsg(err)}`);
     }
     context.subscriptions.push({ dispose: () => store.dispose() });
 

@@ -10,6 +10,7 @@ import * as vscode from 'vscode';
 import * as path from 'path';
 import { isSensitivePath } from '../core/security';
 import { appendAppLog } from '../core/appLog';
+import { errMsg } from '../core/errMsg';
 
 const SECTION = 'giskard-assistant';
 
@@ -90,10 +91,10 @@ export async function handleSavePermissionSettings(
                 `timeout=${next.toolApprovalTimeout}s roots=${next.allowedWriteRoots.length}`
         );
         sendPermissionSettings(view, true);
-    } catch (err: any) {
+    } catch (err: unknown) {
         view?.webview.postMessage({
             type: 'permissionSettingsError',
-            error: `No se pudieron guardar los permisos: ${err?.message || err}`
+            error: `No se pudieron guardar los permisos: ${errMsg(err)}`
         });
     }
 }

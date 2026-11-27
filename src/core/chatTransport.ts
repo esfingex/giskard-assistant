@@ -322,30 +322,82 @@ export function buildChatRequestBody(opts: ChatRequestOptions): Record<string, u
 }
 
 /** Parsea una línea `data:` de SSE. Devuelve contenido, razonamiento o error. */
+/** Wave 111: bloque de contenido antrópico (text/thinking). */
+interface McpContentPartLike {
+    type?: string;
+    text?: unknown;
+    thinking?: unknown;
+}
+
+/** Wave 111: shape flojo del evento SSE (openai-compat / anthropic / gemini). */
+export interface SseJson {
+    error?: { message?: unknown } | string;
+    type?: string;
+    delta?: {
+        stop_reason?: unknown;
+        type?: string;
+        thinking?: unknown;
+        text?: unknown;
+        content?: unknown;
+        reasoning_content?: unknown;
+        reasoning?: unknown;
+        reasoning_details?: unknown;
+    };
+    content_block?: { type?: string; text?: unknown; thinking?: unknown };
+    choices?: Array<{
+        delta?: {
+            content?: unknown;
+            reasoning_content?: unknown;
+            reasoning?: unknown;
+            reasoning_details?: unknown;
+            thinking?: unknown;
+        };
+        message?: {
+            content?: unknown;
+            reasoning_content?: unknown;
+            reasoning?: unknown;
+            reasoning_details?: unknown;
+            text?: unknown;
+            thinking?: unknown;
+        };
+        text?: unknown;
+        finish_reason?: unknown;
+    }>;
+    content?: unknown;
+    response?: unknown;
+    text?: unknown;
+    thinking?: unknown;
+    reasoning_content?: unknown;
+    reasoning?: unknown;
+    finish_reason?: unknown;
+}
+
 export function parseChatSseData(protocol: ChatProtocol, rawData: string): ChatDelta {
     const data = (rawData || '').trim();
     if (!data) return {};
     if (data === '[DONE]') return { done: true };
 
-    let json: any;
+    let json: SseJson;
     try {
-        json = JSON.parse(data);
+        json = JSON.parse(data) as SseJson;
     } catch {
         return {};
     }
 
     if (protocol !== 'anthropic' && json && json.error) {
+        const msgPart = json.error && typeof json.error === 'object' ? json.error.message : json.error;
         return {
-            error:
-                json.error?.message ||
-                (typeof json.error === 'string' ? json.error : '') ||
-                'Proveedor devolvió un error en el stream'
+            error: String(msgPart ?? '') || 'Proveedor devolvió un error en el stream'
         };
     }
 
     if (protocol === 'anthropic') {
         if (json.type === 'error') {
-            return { error: json.error?.message || 'Anthropic stream error' };
+            return {
+                error:
+                    String(typeof json.error === 'object' ? json.error?.message : (json.error ?? '')) ||
+                    'Anthropic stream error'
+            };
         }
         if (json.type === 'message_stop') return { done: true };
         // Wave 032: el stop_reason del cierre ('max_tokens' = tope de salida).
@@ -404,22 +456,23 @@ export function parseChatSseData(protocol: ChatProtocol, rawData: string): ChatD
 /** Parsea una respuesta no-streaming (inline completion / tests). */
 export function parseChatCompletionResponse(
     protocol: ChatProtocol,
-    json: any
+    json: unknown
 ): { content: string; reasoning: string } {
+    const j = (json ?? {}) as SseJson;
     if (protocol === 'anthropic') {
-        const blocks = Array.isArray(json?.content) ? json.content : [];
+        const blocks = Array.isArray(j.content) ? (j.content as McpContentPartLike[]) : [];
         return {
             content: blocks
-                .filter((b: any) => b?.type === 'text')
-                .map((b: any) => asText(b?.text))
+                .filter((b) => b?.type === 'text')
+                .map((b) => asText(b?.text))
                 .join(''),
             reasoning: blocks
-                .filter((b: any) => b?.type === 'thinking')
-                .map((b: any) => asText(b?.thinking))
+                .filter((b) => b?.type === 'thinking')
+                .map((b) => asText(b?.thinking))
                 .join('')
         };
     }
-    const choice = json?.choices?.[0];
+    const choice = j.choices?.[0];
     const msg = choice?.message || {};
     return {
         content: asText(msg.content) || asText(choice?.text),

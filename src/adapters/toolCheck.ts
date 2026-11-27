@@ -18,6 +18,7 @@ import { formatDiagnostics, onlyErrors, summarize, type DiagnosticItem } from '.
 import { resolveExecCwd, runLocalCommand } from '../core/localExec';
 import { buildSandboxExec, findBwrap } from '../core/execSandbox';
 import { isUriAllowed, resolveWorkspaceUri } from './toolWorkspace';
+import { errMsg } from '../core/errMsg';
 
 const MAX_LINES = 40;
 const MAX_CHARS = 4000;
@@ -209,14 +210,14 @@ export async function handleToolCheck(
             diagnostics: after,
             output: cmdText + diagText
         });
-    } catch (err: any) {
+    } catch (err: unknown) {
         view.webview.postMessage({
             type: 'toolCheckResult',
             id,
             targetPath: targetPath || '',
             ok: false,
             label: 'check',
-            error: err?.message || String(err)
+            error: errMsg(err) || String(err)
         });
     }
 }

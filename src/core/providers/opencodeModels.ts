@@ -52,15 +52,20 @@ export function normalizeOpenCodeModels(payload: unknown): OpenCodeModelInfo[] {
     const out: OpenCodeModelInfo[] = [];
     for (const raw of data) {
         if (!raw || typeof raw !== 'object') continue;
-        const model = raw as Record<string, any>;
+        const model = raw as Record<string, unknown>;
         if (typeof model.id !== 'string' || model.type !== 'chat') continue;
-        const api = model.api;
+        const api = (model.api ?? null) as
+            { 'chat-completions'?: { text?: unknown; context?: unknown; output?: unknown } } | undefined;
         if (!api || typeof api !== 'object' || !api['chat-completions']) continue;
 
-        const inputPrice = Number(model.cost?.text?.input?.price ?? 0);
-        const outputPrice = Number(model.cost?.text?.output?.price ?? 0);
-        const context = Number(model.limit?.context);
-        const output = Number(model.limit?.output);
+        const cost = (model.cost ?? null) as
+            { text?: { input?: { price?: unknown }; output?: { price?: unknown } } } | undefined;
+        const limit = (model.limit ?? null) as { context?: unknown; output?: unknown } | undefined;
+
+        const inputPrice = Number(cost?.text?.input?.price ?? 0);
+        const outputPrice = Number(cost?.text?.output?.price ?? 0);
+        const context = Number(limit?.context);
+        const output = Number(limit?.output);
 
         out.push({
             id: model.id,

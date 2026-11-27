@@ -25,6 +25,7 @@ import {
     resolveWorkspaceUri,
     toolExcludeGlob
 } from './toolWorkspace';
+import { errMsg } from '../core/errMsg';
 
 export { isLikelyFilePath, isUriInsideWorkspace } from './toolWorkspace';
 export { canWriteWorkspacePath, isUriAllowed, resolveWorkspaceFile, resolveWorkspaceUri };
@@ -39,8 +40,8 @@ export async function handleOpenFile(relativePath: string) {
                 `Giskard: No se encontró el archivo '${relativePath}' en el workspace.`
             );
         }
-    } catch (err: any) {
-        vscode.window.showErrorMessage(`Giskard: Error al abrir '${relativePath}': ${err.message}`);
+    } catch (err: unknown) {
+        vscode.window.showErrorMessage(`Giskard: Error al abrir '${relativePath}': ${errMsg(err)}`);
     }
 }
 
@@ -89,8 +90,8 @@ export async function handleToolReadFile(
             truncated: window.truncated,
             nextStart: window.nextStart
         });
-    } catch (err: any) {
-        view.webview.postMessage({ type: 'toolReadFileResult', id, error: err.message, path: targetPath });
+    } catch (err: unknown) {
+        view.webview.postMessage({ type: 'toolReadFileResult', id, error: errMsg(err), path: targetPath });
     }
 }
 
@@ -198,9 +199,9 @@ export async function handleToolWriteFile(
                 mode: 'new'
             });
         }
-    } catch (err: any) {
-        appendAppLog(`write_file ERROR: ${targetPath}: ${err?.message || err}`);
-        view.webview.postMessage({ type: 'toolWriteFileResult', id, error: err.message, path: targetPath });
+    } catch (err: unknown) {
+        appendAppLog(`write_file ERROR: ${targetPath}: ${errMsg(err)}`);
+        view.webview.postMessage({ type: 'toolWriteFileResult', id, error: errMsg(err), path: targetPath });
     }
 }
 
@@ -277,12 +278,12 @@ export async function handleToolEditFile(
             mode: 'replace',
             count: ranges || result.occurrences
         });
-    } catch (err: any) {
+    } catch (err: unknown) {
         view.webview.postMessage({
             type: 'toolEditFileResult',
             id,
             path: targetPath,
-            error: err?.message || String(err)
+            error: errMsg(err) || String(err)
         });
     }
 }
@@ -374,8 +375,8 @@ export async function handleToolExec(
             command: bin,
             output: (res.output || '') + deltaText
         });
-    } catch (err: any) {
-        let message = String(err?.message || err);
+    } catch (err: unknown) {
+        let message = String(errMsg(err));
         // Wave 108: dentro de la jaula, un binario inexistente lo reporta
         // bwrap ("execvp X: No such file or directory"). Devolvemos el mismo
         // error accionable de siempre en vez de un mensaje de bubblewrap.
@@ -420,8 +421,8 @@ export async function handleToolListDir(
             .sort();
         const listing = sorted.slice(0, 200).join('\n');
         view.webview.postMessage({ type: 'toolListDirResult', id, path: targetPath || '.', listing });
-    } catch (err: any) {
-        view.webview.postMessage({ type: 'toolListDirResult', id, error: err.message, path: targetPath });
+    } catch (err: unknown) {
+        view.webview.postMessage({ type: 'toolListDirResult', id, error: errMsg(err), path: targetPath });
     }
 }
 
@@ -453,8 +454,8 @@ export async function handleToolSearch(view: vscode.WebviewView | undefined, que
             if (results.length >= 50) break;
         }
         view.webview.postMessage({ type: 'toolSearchResult', id, query: q, files: results });
-    } catch (err: any) {
-        view.webview.postMessage({ type: 'toolSearchResult', id, error: err.message, query });
+    } catch (err: unknown) {
+        view.webview.postMessage({ type: 'toolSearchResult', id, error: errMsg(err), query });
     }
 }
 
@@ -472,8 +473,8 @@ export async function handleToolGlob(view: vscode.WebviewView | undefined, patte
             if (files.length >= 100) break;
         }
         view.webview.postMessage({ type: 'toolGlobResult', id, pattern: pattern || '**/*', files });
-    } catch (err: any) {
-        view.webview.postMessage({ type: 'toolGlobResult', id, error: err.message, pattern });
+    } catch (err: unknown) {
+        view.webview.postMessage({ type: 'toolGlobResult', id, error: errMsg(err), pattern });
     }
 }
 

@@ -94,7 +94,10 @@ export async function fetchProjectMemory(): Promise<string | null> {
             return null;
         }
         const lines = nodes
-            .map((n: any) => `- [${n.kind}] ${n.title ? n.title + ': ' : ''}${n.content}`)
+            .map(
+                (n: { kind?: string; title?: string; content?: string }) =>
+                    `- [${n.kind}] ${n.title ? n.title + ': ' : ''}${n.content}`
+            )
             .join('\n');
         _projectMemoryCache = { at: now, text: lines };
         return lines;

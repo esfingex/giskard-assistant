@@ -9,6 +9,7 @@ import { ConnectionStore, McpTool } from '../core/connectionStore';
 import { fetchWithTimeout, execCliCommand } from '../core/api';
 import { callMcpTool, querySseMcpTools, queryStdioMcpTools } from './mcpClient';
 import { appendAppLog } from '../core/appLog';
+import { errMsg } from '../core/errMsg';
 
 export function resolveMcpPath(configPath: string): string {
     if (!configPath) return '';
@@ -38,8 +39,8 @@ export async function handleAddMcpServer(
         const id = await store.addMcpServer(name, type, commandOrUrl);
         vscode.window.showInformationMessage(`✓ MCP Server "${name}" saved.`);
         await handleDiscoverMcpTools(view, store, id);
-    } catch (err: any) {
-        vscode.window.showErrorMessage(`Error adding MCP server: ${err.message}`);
+    } catch (err: unknown) {
+        vscode.window.showErrorMessage(`Error adding MCP server: ${errMsg(err)}`);
     }
 }
 
@@ -53,8 +54,8 @@ export async function handleRemoveMcpServer(
         await store.removeMcpServer(id);
         vscode.window.showInformationMessage(`✓ MCP server removed.`);
         await sendMcpServersList(view, store);
-    } catch (err: any) {
-        vscode.window.showErrorMessage(`Error removing MCP server: ${err.message}`);
+    } catch (err: unknown) {
+        vscode.window.showErrorMessage(`Error removing MCP server: ${errMsg(err)}`);
     }
 }
 
@@ -67,8 +68,8 @@ export async function handleToggleMcpServer(
     try {
         await store.toggleMcpServer(id);
         await sendMcpServersList(view, store);
-    } catch (err: any) {
-        vscode.window.showErrorMessage(`Error toggling MCP server state: ${err.message}`);
+    } catch (err: unknown) {
+        vscode.window.showErrorMessage(`Error toggling MCP server state: ${errMsg(err)}`);
     }
 }
 
@@ -82,8 +83,8 @@ export async function handleToggleMcpTool(
     try {
         await store.toggleMcpTool(serverId, toolId);
         await sendMcpServersList(view, store);
-    } catch (err: any) {
-        vscode.window.showErrorMessage(`Error toggling MCP tool state: ${err.message}`);
+    } catch (err: unknown) {
+        vscode.window.showErrorMessage(`Error toggling MCP tool state: ${errMsg(err)}`);
     }
 }
 
@@ -91,7 +92,7 @@ export async function handleToggleMcpTool(
 export async function handleSearchSmitheryRegistry(view: vscode.WebviewView | undefined, query: string) {
     if (!view || !query || !query.trim()) return;
     try {
-        const resData: any = await execCliCommand(
+        const resData = (await execCliCommand(
             'npx',
             '-y',
             '@smithery/cli',
@@ -99,8 +100,8 @@ export async function handleSearchSmitheryRegistry(view: vscode.WebviewView | un
             'search',
             query.trim(),
             '--json'
-        );
-        let results: any[] = [];
+        )) as { success?: unknown; data?: unknown };
+        let results: unknown[] = [];
         if (resData && resData.success && resData.data) {
             try {
                 const parsed = typeof resData.data === 'string' ? JSON.parse(resData.data) : resData.data;
@@ -110,11 +111,11 @@ export async function handleSearchSmitheryRegistry(view: vscode.WebviewView | un
             } catch {}
         }
         view.webview.postMessage({ type: 'smitherySearchResults', query: query.trim(), results });
-    } catch (err: any) {
+    } catch (err: unknown) {
         view.webview.postMessage({
             type: 'smitherySearchResults',
             query: query.trim(),
-            error: err.message,
+            error: errMsg(err),
             results: []
         });
     }
@@ -139,10 +140,13 @@ export async function handleDiscoverMcpTools(
 
             const openApiRes = await fetchWithTimeout(`${cleanUrl}/openapi.json`, {}, 3000).catch(() => null);
             if (openApiRes && openApiRes.ok) {
-                const openApiData: any = await openApiRes.json().catch(() => null);
+                const openApiData = (await openApiRes.json().catch(() => null)) as {
+                    info?: { description?: string };
+                    paths?: Record<string, unknown>;
+                } | null;
                 if (openApiData && openApiData.info && openApiData.info.description) {
                     const desc = openApiData.info.description;
-                    const matches: any[] = Array.from(desc.matchAll(/\[(.*?)\]\((.*?)\)/g));
+                    const matches = Array.from(desc.matchAll(/\[(.*?)\]\((.*?)\)/g));
                     for (const m of matches) {
                         const toolCategory = m[1];
                         const docPath = m[2];
@@ -151,7 +155,9 @@ export async function handleDiscoverMcpTools(
                             () => null
                         );
                         if (subRes && subRes.ok) {
-                            const subData: any = await subRes.json().catch(() => null);
+                            const subData = (await subRes.json().catch(() => null)) as {
+                                paths?: Record<string, unknown>;
+                            } | null;
                             if (subData && subData.paths) {
                                 Object.keys(subData.paths).forEach((p) => {
                                     const toolName = p.replace(/^\//, '');
@@ -187,10 +193,12 @@ export async function handleDiscoverMcpTools(
             if (tools.length === 0) {
                 const toolsRes = await fetchWithTimeout(`${cleanUrl}/tools`, {}, 3000).catch(() => null);
                 if (toolsRes && toolsRes.ok) {
-                    const toolsData: any = await toolsRes.json().catch(() => null);
+                    const toolsData = (await toolsRes.json().catch(() => null)) as {
+                        tools?: Array<{ name?: string; id?: string; description?: string }>;
+                    } | null;
                     if (toolsData && Array.isArray(toolsData.tools)) {
-                        tools = toolsData.tools.map((t: any) => ({
-                            id: t.name || t.id,
+                        tools = toolsData.tools.map((t) => ({
+                            id: t.name || t.id || '',
                             name: t.name || 'Tool',
                             description: t.description || 'Herramienta MCP HTTP',
                             enabled: true
@@ -215,8 +223,8 @@ export async function handleDiscoverMcpTools(
             `✓ ${tools.length} MCP tools discovered dynamically for "${server.name}".`
         );
         await sendMcpServersList(view, store);
-    } catch (err: any) {
-        vscode.window.showErrorMessage(`Error discovering MCP tools: ${err.message}`);
+    } catch (err: unknown) {
+        vscode.window.showErrorMessage(`Error discovering MCP tools: ${errMsg(err)}`);
     }
 }
 
@@ -257,7 +265,7 @@ export async function handleTestMcpServer(
                 ms
             });
         } else if (type === 'docker') {
-            const resData: any = await execCliCommand('docker', 'ps');
+            const resData = (await execCliCommand('docker', 'ps')) as { success?: unknown; error?: unknown };
             const ms = Date.now() - start;
             const ok = resData.success;
             view.webview.postMessage({
@@ -274,12 +282,12 @@ export async function handleTestMcpServer(
                 ms
             });
         }
-    } catch (err: any) {
+    } catch (err: unknown) {
         const ms = Date.now() - start;
         view.webview.postMessage({
             type: 'mcpTested',
             ok: false,
-            error: err.message,
+            error: errMsg(err),
             ms
         });
     }

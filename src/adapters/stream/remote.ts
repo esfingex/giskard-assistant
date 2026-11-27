@@ -24,6 +24,7 @@ import { clearAgentActivity } from '../statusBar';
 import { fetchWithRetry } from './http';
 import { createThinkingEmitter } from './thinking';
 import type { RemoteStreamContext } from './types';
+import { errMsg, isAbortErr } from '../../core/errMsg';
 
 /**
  * Wave 023: en un auto-follow-up el prompt contiene todo el contexto acumulado
@@ -392,36 +393,35 @@ export async function streamFromRemoteApi(
             .catch(() => {
                 /* best-effort: un fallo del diff no debe marcar el stream como error */
             });
-    } catch (err: any) {
+    } catch (err: unknown) {
         clearIdleTimer();
         const partial = emitter ? emitter.finish().answer : ctx.lastBotResponse.text || '';
         ctx.lastBotResponse.text = partial;
         // Wave 036: el error entra al anillo de diagnóstico (abort del
         // usuario = info, no error — es una decisión, no una falla).
         recordDiag({
-            kind: err?.name === 'AbortError' ? 'info' : 'error',
+            kind: isAbortErr(err) ? 'info' : 'error',
             model,
-            detail:
-                err?.name === 'AbortError'
-                    ? idleTimedOut
-                        ? 'stream estancado (watchdog de inactividad)'
-                        : timedOut
-                          ? 'timeout esperando el primer token'
-                          : 'cancelado por el usuario'
-                    : String(err?.message || err).slice(0, 200)
+            detail: isAbortErr(err)
+                ? idleTimedOut
+                    ? 'stream estancado (watchdog de inactividad)'
+                    : timedOut
+                      ? 'timeout esperando el primer token'
+                      : 'cancelado por el usuario'
+                : String(errMsg(err)).slice(0, 200)
         });
         appendAppLog(
-            `stream ${err?.name === 'AbortError' ? 'abortado' : 'error'} (${model}): ` +
+            `stream ${isAbortErr(err) ? 'abortado' : 'error'} (${model}): ` +
                 (idleTimedOut
                     ? 'watchdog de inactividad'
                     : timedOut
                       ? 'timeout primer token'
-                      : err?.name === 'AbortError'
+                      : isAbortErr(err)
                         ? 'stop del usuario'
-                        : String(err?.message || err).slice(0, 180))
+                        : String(errMsg(err)).slice(0, 180))
         );
 
-        if (err?.name === 'AbortError') {
+        if (isAbortErr(err)) {
             if (timedOut) {
                 const waited = Math.round(timeoutMs / 1000);
                 clearAgentActivity();
@@ -476,7 +476,7 @@ export async function streamFromRemoteApi(
             type: 'streamError',
             model,
             tabId,
-            error: `Error de API Remota (${model}): ${err?.message || err}`
+            error: `Error de API Remota (${model}): ${errMsg(err)}`
         });
     } finally {
         clearIdleTimer();

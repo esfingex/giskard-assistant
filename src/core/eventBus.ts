@@ -13,7 +13,7 @@ export type EventMap = {
 
 export interface EventPayload {
     event: keyof EventMap;
-    data?: any;
+    data?: unknown;
 }
 
 export class EventBus {

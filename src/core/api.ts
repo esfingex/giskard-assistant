@@ -7,6 +7,7 @@ import * as vscode from 'vscode';
 import type { ConnectionStore } from './connectionStore';
 import { DEFAULT_EXCLUSIONS } from './constants';
 import { selectConnectorUrl } from './connectorUrl';
+import { errMsg } from './errMsg';
 
 /** Mandatory client identifier per Giskard architecture spec */
 export const CLIENT_ID = 'vscode-assistant';
@@ -139,7 +140,7 @@ export async function resetSession(): Promise<void> {
 }
 
 /** Passive workspace list check — GET /workspace/list */
-export async function fetchWorkspaceList(): Promise<any> {
+export async function fetchWorkspaceList(): Promise<unknown> {
     try {
         const res = await fetchWithTimeout(
             `${getConnectorUrl()}/workspace/list`,
@@ -157,7 +158,7 @@ export async function fetchWorkspaceList(): Promise<any> {
 }
 
 /** Passive wave status check — POST /planning/wave/current */
-export async function fetchWaveCurrent(workspacePath: string): Promise<any> {
+export async function fetchWaveCurrent(workspacePath: string): Promise<unknown> {
     try {
         const res = await fetchWithTimeout(
             `${getConnectorUrl()}/planning/wave/current`,
@@ -315,7 +316,7 @@ export async function execCliCommand(command: string, ...args: string[]): Promis
             body: JSON.stringify({ command, args })
         });
         return res.json();
-    } catch (err: any) {
-        return { success: false, error: err.message };
+    } catch (err: unknown) {
+        return { success: false, error: errMsg(err) };
     }
 }

@@ -267,21 +267,23 @@ export async function resolvePromptTarget(
 
 /** Extrae el token de contenido de un chunk SSE JSON — cubre los formatos
  * OpenAI (delta/message), reasoning_content/thinking, Ollama (response) y strings. */
+import { SseJson } from '../core/chatTransport';
+
 export function extractSseContentToken(json: unknown): string {
-    const j = json as any;
-    if (typeof j === 'string') return j;
+    if (typeof json === 'string') return json;
+    const j = json as SseJson;
     const choice = j?.choices && j.choices[0];
     const delta = choice?.delta;
     const msg = choice?.message;
     return (
-        delta?.content ||
-        delta?.reasoning_content ||
-        delta?.thinking ||
-        msg?.content ||
-        msg?.reasoning_content ||
-        j?.content ||
-        j?.response ||
-        j?.thinking ||
+        String(delta?.content ?? '') ||
+        String(delta?.reasoning_content ?? '') ||
+        String(delta?.thinking ?? '') ||
+        String(msg?.content ?? '') ||
+        String(msg?.reasoning_content ?? '') ||
+        String(j?.content ?? '') ||
+        String(j?.response ?? '') ||
+        String(j?.thinking ?? '') ||
         ''
     );
 }

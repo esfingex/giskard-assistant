@@ -34,6 +34,7 @@ import {
     PROVIDER_DISPLAY_NAMES,
     resolvePromptTarget
 } from './promptBuilder';
+import { errMsg, isAbortErr } from '../core/errMsg';
 
 /** Dependencias del orquestador de prompts (implementado por GiskardChatWebviewProvider). */
 export interface PromptHost {
@@ -402,8 +403,8 @@ export async function handlePrompt(
                 targetPathMatch,
                 includeActiveFile
             );
-        } catch (err: any) {
-            if (err.name === 'AbortError') {
+        } catch (err: unknown) {
+            if (err instanceof Error && err.name === 'AbortError') {
                 // Cancelación del usuario: conservar la respuesta parcial y
                 // cerrar el spinner del webview (antes quedaba "generando").
                 const partial = lastBotResponse.text;
@@ -437,13 +438,13 @@ export async function handlePrompt(
                     undefined,
                     tabId
                 );
-            } catch (fallbackErr: any) {
-                if (fallbackErr.name !== 'AbortError') {
+            } catch (fallbackErr: unknown) {
+                if (!isAbortErr(fallbackErr)) {
                     view.webview.postMessage({
                         type: 'streamError',
                         model: targetModel,
                         tabId,
-                        error: `Conexión fallida y Ollama offline: ${err.message}`
+                        error: `Conexión fallida y Ollama offline: ${errMsg(err)}`
                     });
                 }
             }

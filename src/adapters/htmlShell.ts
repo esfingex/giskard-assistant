@@ -45,7 +45,7 @@ export function getHtmlForWebview(extensionUri: vscode.Uri, webview: vscode.Webv
         vscode.Uri.joinPath(extensionUri, 'media', 'chatPermissions.js')
     );
 
-    const i18n = loadTranslations(extensionUri);
+    const i18n = loadTranslations(extensionUri) as Record<string, Record<string, string>>;
 
     return `<!DOCTYPE html>
 <html lang="en" style="height: 100%;">

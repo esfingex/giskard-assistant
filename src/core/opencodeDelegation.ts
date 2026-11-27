@@ -14,6 +14,7 @@
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
+import { errMsg, isAbortErr } from './errMsg';
 
 export interface OpenCodeService {
     /** http://127.0.0.1:<port> (solo loopback). */
@@ -108,7 +109,7 @@ async function requestJson<T>(
     try {
         const res = await fetchImpl(url, { ...init, signal: controller.signal });
         const raw = await res.text();
-        let data: any = null;
+        let data: unknown = null;
         if (raw) {
             try {
                 data = JSON.parse(raw);
@@ -119,7 +120,11 @@ async function requestJson<T>(
         if (!res.ok) {
             const detail =
                 data && typeof data === 'object'
-                    ? data.message || data.error || JSON.stringify(data)
+                    ? String(
+                          (data as { message?: unknown; error?: unknown }).message ||
+                              (data as { error?: unknown }).error ||
+                              JSON.stringify(data)
+                      )
                     : String(data || res.statusText || res.status);
             throw new Error(`OpenCode HTTP ${res.status}: ${detail}`);
         }
@@ -269,13 +274,17 @@ const DELEGATION_PREAMBLE = [
     'TAREA:'
 ].join('\n');
 
-function assistantText(messages: any[]): string {
-    const assistants = messages.filter((m) => m && m.type === 'assistant');
+type OcMessage = { type?: string; content?: unknown; cost?: unknown; name?: unknown };
+type OcPart = { type?: string; text?: unknown };
+
+function assistantText(messages: unknown[]): string {
+    const list = messages as OcMessage[];
+    const assistants = list.filter((m) => m && m.type === 'assistant');
     const last = assistants[assistants.length - 1];
     if (!last || !Array.isArray(last.content)) return '';
-    return last.content
-        .filter((c: any) => c && c.type === 'text')
-        .map((c: any) => String(c.text || ''))
+    return (last.content as OcPart[])
+        .filter((c) => c && c.type === 'text')
+        .map((c) => String(c.text || ''))
         .join('\n')
         .trim();
 }
@@ -350,7 +359,7 @@ export async function delegateToOpenCode(
             timeoutMs
         );
 
-        const messages = await requestJson<{ data?: any[] }>(
+        const messages = await requestJson<{ data?: unknown[] }>(
             fetchImpl,
             apiUrl(service, `/api/session/${encodeURIComponent(sessionID)}/message?limit=100`),
             { headers },
@@ -360,7 +369,9 @@ export async function delegateToOpenCode(
         const textOut = assistantText(list);
         if (!textOut) throw new Error('OpenCode no devolvió texto final (¿sesión vacía?).');
 
-        const last = [...list].reverse().find((m) => m && m.type === 'assistant');
+        const last = ([...(list as OcMessage[])] as OcMessage[])
+            .reverse()
+            .find((m) => m && m.type === 'assistant');
         return {
             ok: true,
             text: textOut,
@@ -368,8 +379,8 @@ export async function delegateToOpenCode(
             model: model.label,
             cost: typeof last?.cost === 'number' ? last.cost : undefined
         };
-    } catch (err: any) {
-        const aborted = err?.name === 'AbortError' || /abort/i.test(String(err?.message || ''));
+    } catch (err: unknown) {
+        const aborted = isAbortErr(err) || /abort/i.test(String(errMsg(err) || ''));
         if (sessionID) {
             await requestJson(
                 fetchImpl,
@@ -382,7 +393,7 @@ export async function delegateToOpenCode(
             ok: false,
             error: aborted
                 ? `Timeout de delegación (${Math.round(timeoutMs / 1000)}s). La sesión se interrumpió y borró.`
-                : String(err?.message || err),
+                : String(errMsg(err)),
             sessionID
         };
     } finally {

@@ -8,6 +8,13 @@
  */
 
 import * as vscode from 'vscode';
+
+/** Wave 111: argumento de TreeItem para los comandos de modelos. */
+type TreeArg = {
+    label?: string | { label?: string };
+    rawData?: string | { name?: string; model?: string };
+    id?: string;
+};
 import { ConnectionStore } from '../core/connectionStore';
 import { EventBus } from '../core/eventBus';
 import { fetchOpenRouterFreeModels } from '../core/providers/openrouterProvider';
@@ -51,102 +58,113 @@ export function registerTreeCommands(ctx: TreeCommandsContext): vscode.Disposabl
                 vscode.window.showInformationMessage(`✓ Pattern "${pattern}" added to exclusions.`);
             }
         }),
-        vscode.commands.registerCommand('giskard-assistant.removeExclusionPatternTree', async (arg: any) => {
-            const pattern =
-                typeof arg === 'string' ? arg : (arg?.rawData || arg?.label || '').replace(/^🚫\s*/, '');
-            if (!pattern) return;
-            let current = store.getExclusionPatterns();
-            current = current.filter((p) => p !== pattern);
-            await store.saveExclusionPatterns(current);
-            fileExclusionsTree.refresh();
-            provider.postMessage({ type: 'exclusionPatternsLoaded', patterns: current });
-            vscode.window.showInformationMessage(`✓ Pattern "${pattern}" removed from exclusions.`);
-        }),
+        vscode.commands.registerCommand(
+            'giskard-assistant.removeExclusionPatternTree',
+            async (arg: TreeArg | string | undefined) => {
+                const pattern =
+                    typeof arg === 'string'
+                        ? arg
+                        : String(arg?.rawData || arg?.label || '').replace(/^🚫\s*/, '');
+                if (!pattern) return;
+                let current = store.getExclusionPatterns();
+                current = current.filter((p) => p !== pattern);
+                await store.saveExclusionPatterns(current);
+                fileExclusionsTree.refresh();
+                provider.postMessage({ type: 'exclusionPatternsLoaded', patterns: current });
+                vscode.window.showInformationMessage(`✓ Pattern "${pattern}" removed from exclusions.`);
+            }
+        ),
         vscode.commands.registerCommand('giskard-assistant.selectThemeTree', async (themeLabel: string) => {
             if (!themeLabel) return;
             provider.postMessage({ type: 'selectTheme', theme: themeLabel });
             vscode.window.showInformationMessage(`🎨 Visual theme applied: ${themeLabel}`);
         }),
-        vscode.commands.registerCommand('giskard-assistant.removeLocalModelTree', async (arg: any) => {
-            let modelName = '';
-            if (typeof arg === 'string') {
-                modelName = arg;
-            } else if (arg && typeof arg === 'object') {
-                modelName =
-                    typeof arg.label === 'string'
-                        ? arg.label
-                        : typeof arg.rawData === 'string'
-                          ? arg.rawData
-                          : '';
-            }
-            if (!modelName) return;
-
-            const choice = await vscode.window.showWarningMessage(
-                `Remove or unload model '${modelName}'?`,
-                'Remove from Active List',
-                'Delete Ollama Model (ollama rm)'
-            );
-            if (!choice) return;
-
-            if (choice === 'Delete Ollama Model (ollama rm)') {
-                const terminal = vscode.window.createTerminal(`Ollama Rm ${modelName}`);
-                terminal.sendText(`ollama rm ${modelName}`);
-            }
-
-            await store.removeEnabledModel(modelName);
-            localModelsTree.refresh();
-            modelSettingsProvider.refresh();
-            await provider.refreshState();
-            vscode.window.showInformationMessage(`✓ Model '${modelName}' removed.`);
-        }),
-        vscode.commands.registerCommand('giskard-assistant.toggleModelForChat', async (arg: any) => {
-            let modelName = '';
-            if (typeof arg === 'string') {
-                modelName = arg;
-            } else if (arg && typeof arg === 'object') {
-                if (typeof arg.label === 'string') {
-                    modelName = arg.label;
-                } else if (arg.label && typeof arg.label.label === 'string') {
-                    modelName = arg.label.label;
-                } else if (typeof arg.rawData === 'string') {
-                    modelName = arg.rawData;
-                } else if (arg.rawData && typeof arg.rawData.name === 'string') {
-                    modelName = arg.rawData.name;
-                } else if (arg.rawData && typeof arg.rawData.model === 'string') {
-                    modelName = arg.rawData.model;
-                } else if (typeof arg.id === 'string') {
-                    modelName = arg.id;
+        vscode.commands.registerCommand(
+            'giskard-assistant.removeLocalModelTree',
+            async (arg: TreeArg | string | undefined) => {
+                let modelName = '';
+                if (typeof arg === 'string') {
+                    modelName = arg;
+                } else if (arg && typeof arg === 'object') {
+                    modelName =
+                        typeof arg.label === 'string'
+                            ? arg.label
+                            : typeof arg.rawData === 'string'
+                              ? arg.rawData
+                              : '';
                 }
-            }
-            if (!modelName) return;
+                if (!modelName) return;
 
-            // Wave 019: un modelo bloqueado por 404 de cuenta no se puede
-            // habilitar en silencio. Se ofrece reactivarlo explícitamente
-            // (tras renovar la API key) o cancelar.
-            if (store.isModelUnavailable(modelName)) {
                 const choice = await vscode.window.showWarningMessage(
-                    `El modelo '${modelName}' está bloqueado: el proveedor lo rechazó para tu cuenta/API key (404).\n\n` +
-                        `Si ya renovaste la API key o el proveedor lo reactivó, puedes desbloquearlo y habilitarlo.`,
-                    { modal: true },
-                    'Reactivar y habilitar'
+                    `Remove or unload model '${modelName}'?`,
+                    'Remove from Active List',
+                    'Delete Ollama Model (ollama rm)'
                 );
-                if (choice !== 'Reactivar y habilitar') return;
-                await store.clearUnavailableModel(modelName);
+                if (!choice) return;
+
+                if (choice === 'Delete Ollama Model (ollama rm)') {
+                    const terminal = vscode.window.createTerminal(`Ollama Rm ${modelName}`);
+                    terminal.sendText(`ollama rm ${modelName}`);
+                }
+
+                await store.removeEnabledModel(modelName);
                 localModelsTree.refresh();
+                modelSettingsProvider.refresh();
+                await provider.refreshState();
+                vscode.window.showInformationMessage(`✓ Model '${modelName}' removed.`);
             }
+        ),
+        vscode.commands.registerCommand(
+            'giskard-assistant.toggleModelForChat',
+            async (arg: TreeArg | string | undefined) => {
+                let modelName = '';
+                if (typeof arg === 'string') {
+                    modelName = arg;
+                } else if (arg && typeof arg === 'object') {
+                    if (typeof arg.label === 'string') {
+                        modelName = arg.label;
+                    } else if (arg.label && typeof arg.label.label === 'string') {
+                        modelName = arg.label.label;
+                    } else if (typeof arg.rawData === 'string') {
+                        modelName = arg.rawData;
+                    } else if (arg.rawData && typeof arg.rawData.name === 'string') {
+                        modelName = arg.rawData.name;
+                    } else if (arg.rawData && typeof arg.rawData.model === 'string') {
+                        modelName = arg.rawData.model;
+                    } else if (typeof arg.id === 'string') {
+                        modelName = arg.id;
+                    }
+                }
+                if (!modelName) return;
 
-            const isNowEnabled = await store.toggleModelEnabled(modelName);
-            const enabledList = store.getEnabledModels();
+                // Wave 019: un modelo bloqueado por 404 de cuenta no se puede
+                // habilitar en silencio. Se ofrece reactivarlo explícitamente
+                // (tras renovar la API key) o cancelar.
+                if (store.isModelUnavailable(modelName)) {
+                    const choice = await vscode.window.showWarningMessage(
+                        `El modelo '${modelName}' está bloqueado: el proveedor lo rechazó para tu cuenta/API key (404).\n\n` +
+                            `Si ya renovaste la API key o el proveedor lo reactivó, puedes desbloquearlo y habilitarlo.`,
+                        { modal: true },
+                        'Reactivar y habilitar'
+                    );
+                    if (choice !== 'Reactivar y habilitar') return;
+                    await store.clearUnavailableModel(modelName);
+                    localModelsTree.refresh();
+                }
 
-            provider.postMessage({ type: 'setEnabledModels', enabledModels: enabledList });
-            await provider.refreshState();
-            localModelsTree.refresh();
-            modelSettingsProvider.refresh();
-            EventBus.instance.fire('modelsUpdated');
+                const isNowEnabled = await store.toggleModelEnabled(modelName);
+                const enabledList = store.getEnabledModels();
 
-            const statusStr = isNowEnabled ? 'enabled 🟢 for Chat' : 'disabled ⚪ from Chat';
-            vscode.window.showInformationMessage(`✓ Model '${modelName}' ${statusStr}.`);
-        }),
+                provider.postMessage({ type: 'setEnabledModels', enabledModels: enabledList });
+                await provider.refreshState();
+                localModelsTree.refresh();
+                modelSettingsProvider.refresh();
+                EventBus.instance.fire('modelsUpdated');
+
+                const statusStr = isNowEnabled ? 'enabled 🟢 for Chat' : 'disabled ⚪ from Chat';
+                vscode.window.showInformationMessage(`✓ Model '${modelName}' ${statusStr}.`);
+            }
+        ),
         vscode.commands.registerCommand('giskard-assistant.filterCapabilities', async () => {
             const pick = await vscode.window.showQuickPick(
                 [

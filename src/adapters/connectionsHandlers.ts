@@ -13,6 +13,7 @@ import * as vscode from 'vscode';
 import { ConnectionStore } from '../core/connectionStore';
 import { fetchWithTimeout, getClientId } from '../core/api';
 import { HostToWebviewMessage } from '../core/webviewContract';
+import { errMsg } from '../core/errMsg';
 
 /** Explicit dependency bag passed by the chat adapter. */
 export interface ConnectionsContext {
@@ -43,9 +44,9 @@ export async function handleAddConnection(
         vscode.window.showInformationMessage(`✓ Conexión "${data.name}" guardada.`);
         await ctx.store.setActive(id);
         await ctx.refreshState();
-    } catch (err: any) {
-        ctx.postMessage({ type: 'connectionError', error: err.message });
-        vscode.window.showErrorMessage(`Error guardando conexión: ${err.message}`);
+    } catch (err: unknown) {
+        ctx.postMessage({ type: 'connectionError', error: errMsg(err) });
+        vscode.window.showErrorMessage(`Error guardando conexión: ${errMsg(err)}`);
     }
 }
 
@@ -55,8 +56,8 @@ export async function handleRemoveConnection(ctx: ConnectionsContext, id: number
         await ctx.store.removeConnection(id);
         vscode.window.showInformationMessage(`✓ Connection deleted.`);
         await ctx.refreshState();
-    } catch (err: any) {
-        vscode.window.showErrorMessage(`Error deleting connection: ${err.message}`);
+    } catch (err: unknown) {
+        vscode.window.showErrorMessage(`Error deleting connection: ${errMsg(err)}`);
     }
 }
 
@@ -70,8 +71,8 @@ export async function handleResetConnections(ctx: ConnectionsContext): Promise<v
         await ctx.store.init();
         vscode.window.showInformationMessage(`✓ All connection profiles reset.`);
         await ctx.refreshState();
-    } catch (err: any) {
-        vscode.window.showErrorMessage(`Error resetting connections: ${err.message}`);
+    } catch (err: unknown) {
+        vscode.window.showErrorMessage(`Error resetting connections: ${errMsg(err)}`);
     }
 }
 
@@ -83,8 +84,8 @@ export async function handleActivateConnection(ctx: ConnectionsContext, id: numb
         const url = active?.url || 'desconocida';
         vscode.window.showInformationMessage(`✓ Conexión activa: ${active?.name || url}`);
         await ctx.refreshState();
-    } catch (err: any) {
-        vscode.window.showErrorMessage(`Error activando conexión: ${err.message}`);
+    } catch (err: unknown) {
+        vscode.window.showErrorMessage(`Error activando conexión: ${errMsg(err)}`);
     }
 }
 
@@ -119,13 +120,14 @@ export async function handleTestConnectionUrl(ctx: ConnectionsContext, url: stri
             ms,
             error: ok ? undefined : res ? statusText : 'Servidor no responde en esa URL'
         });
-    } catch (err: any) {
+    } catch (err: unknown) {
         const ms = Date.now() - start;
-        let reason = err.message;
-        if (err.name === 'AbortError') reason = 'Timeout — sin respuesta en 5 segundos';
-        else if (err.message.includes('ECONNREFUSED'))
+        let reason = errMsg(err);
+        if (err instanceof Error && err.name === 'AbortError')
+            reason = 'Timeout — sin respuesta en 5 segundos';
+        else if (errMsg(err).includes('ECONNREFUSED'))
             reason = 'Conexión rechazada — verifica que el servidor esté activo';
-        else if (err.message.includes('ENOTFOUND')) reason = 'Host no encontrado — verifica la URL';
+        else if (errMsg(err).includes('ENOTFOUND')) reason = 'Host no encontrado — verifica la URL';
 
         ctx.postMessage({
             type: 'connectionTested',

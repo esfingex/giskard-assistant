@@ -15,6 +15,7 @@ import {
     getExclusionPatterns
 } from '../core/api';
 import { ConnectionStore } from '../core/connectionStore';
+import { errMsg } from '../core/errMsg';
 
 export interface KnowledgeContext {
     view?: vscode.WebviewView;
@@ -62,10 +63,13 @@ export async function fetchSkills(ctx: KnowledgeContext): Promise<void> {
         }
 
         if (res && res.ok) {
-            const agents: any = await res.json().catch(() => null);
+            const agents = (await res.json().catch(() => null)) as Array<{
+                name?: string;
+                skills?: string[];
+            }> | null;
             if (Array.isArray(agents) && agents.length > 0) {
                 skillsText += '\n🤖 [Agentes Registrados en giskard-sys]:\n';
-                agents.forEach((ag: any) => {
+                agents.forEach((ag) => {
                     skillsText += ` • **${ag.name}**: ${(ag.skills || []).join(', ')}\n`;
                 });
             }
@@ -73,8 +77,8 @@ export async function fetchSkills(ctx: KnowledgeContext): Promise<void> {
 
         view.webview.postMessage({ type: 'streamToken', token: skillsText });
         view.webview.postMessage({ type: 'streamComplete' });
-    } catch (err: any) {
-        view.webview.postMessage({ type: 'streamError', error: `Skills error: ${err.message}` });
+    } catch (err: unknown) {
+        view.webview.postMessage({ type: 'streamError', error: `Skills error: ${errMsg(err)}` });
     }
 }
 
@@ -153,7 +157,7 @@ export async function runGraphify(ctx: KnowledgeContext): Promise<void> {
             view.webview.postMessage({ type: 'streamToken', token: reason });
         }
         view.webview.postMessage({ type: 'streamComplete' });
-    } catch (err: any) {
-        view.webview.postMessage({ type: 'streamError', error: `Graphify error: ${err.message}` });
+    } catch (err: unknown) {
+        view.webview.postMessage({ type: 'streamError', error: `Graphify error: ${errMsg(err)}` });
     }
 }

@@ -33,6 +33,7 @@ import { ChatRouterDeps, setWebviewMessageListener } from './messageRouter';
 import { PromptHost, handlePrompt } from './promptHandlers';
 import { effectiveWebviewView } from './webviewTarget';
 import { ConnectionsContext, sendConnectionsList } from './connectionsHandlers';
+import { errMsg } from '../core/errMsg';
 
 export class GiskardChatWebviewProvider implements vscode.WebviewViewProvider {
     public static readonly viewType = 'giskard-assistant.chatView';
@@ -440,8 +441,8 @@ export class GiskardChatWebviewProvider implements vscode.WebviewViewProvider {
                 extractedPath,
                 includeActiveFile
             );
-        } catch (err: any) {
-            if (err.name === 'AbortError') {
+        } catch (err: unknown) {
+            if (err instanceof Error && err.name === 'AbortError') {
                 const partial = ctx.lastBotResponse.text;
                 this._agentState.lastBotResponse = partial;
                 clearAgentActivity();
@@ -458,7 +459,7 @@ export class GiskardChatWebviewProvider implements vscode.WebviewViewProvider {
                     type: 'streamError',
                     model: targetModel,
                     tabId,
-                    error: `❌ Error con el modelo local ${targetModel}: ${err?.message || err}`
+                    error: `❌ Error con el modelo local ${targetModel}: ${errMsg(err)}`
                 });
             }
         } finally {

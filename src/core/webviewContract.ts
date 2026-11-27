@@ -32,7 +32,7 @@ export interface InjectCodeSnippetMessage {
 
 export interface ConnectionsLoadedMessage {
     type: 'connectionsLoaded';
-    connections: any[]; // Connection[]
+    connections: unknown[]; // Connection[]
 }
 
 export interface ConnectionErrorMessage {
@@ -52,7 +52,7 @@ export interface ModelsListMessage {
     type: 'modelsList';
     models?: string[];
     enabledModels?: string[];
-    groups?: any[]; // ConnectionModelsGroup[]
+    groups?: unknown[]; // ConnectionModelsGroup[]
     localModels?: string[];
     activeTag?: string;
     activeName?: string;
@@ -170,7 +170,7 @@ export interface HandoffMessage {
 
 export interface McpServersLoadedMessage {
     type: 'mcpServersLoaded';
-    servers?: any[]; // McpServer[] (extension.ts tree-refresh sends it empty; JS re-fetches)
+    servers?: unknown[]; // McpServer[] (extension.ts tree-refresh sends it empty; JS re-fetches)
 }
 
 export interface McpTestedMessage {
@@ -183,7 +183,7 @@ export interface McpTestedMessage {
 export interface SmitherySearchResultsMessage {
     type: 'smitherySearchResults';
     query: string;
-    results?: any[];
+    results?: unknown[];
     error?: string;
 }
 
@@ -198,7 +198,7 @@ export interface SelectThemeMessage {
 
 export interface ChatHistoryRestoredMessage {
     type: 'chatHistoryRestored';
-    tabs: any[];
+    tabs: unknown[];
 }
 
 export interface ContextClearedMessage {

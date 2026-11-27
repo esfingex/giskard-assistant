@@ -11,6 +11,25 @@ import * as vscode from 'vscode';
 import * as cp from 'child_process';
 import { McpTool } from '../core/connectionStore';
 import { fetchWithTimeout } from '../core/api';
+import { errMsg } from '../core/errMsg';
+
+/** Wave 111: shapes MCP/JSON-RPC (payloads externos sin tipos del proveedor). */
+interface McpToolInfo {
+    name?: string;
+    id?: string;
+    description?: string;
+    title?: string;
+}
+interface McpContentPart {
+    type?: string;
+    text?: string;
+    resource?: { text?: string; uri?: string };
+}
+interface McpJsonRpc {
+    id?: number;
+    result?: { content?: McpContentPart[]; isError?: unknown; tools?: McpToolInfo[] };
+    error?: { message?: unknown };
+}
 
 function splitCommandLine(command: string): string[] {
     const parts: string[] = [];
@@ -133,8 +152,8 @@ export async function querySseMcpTools(serverUrl: string): Promise<McpTool[]> {
                         } catch {
                             /* best-effort */
                         }
-                        return json.result.tools.map((t: any) => ({
-                            id: t.name || t.id,
+                        return json.result.tools.map((t: McpToolInfo) => ({
+                            id: t.name || t.id || '',
                             name: t.name || 'tool',
                             description:
                                 t.description || t.title || 'Herramienta MCP autogenerada dinámicamente',
@@ -215,15 +234,15 @@ export async function queryStdioMcpTools(commandOrUrl: string): Promise<McpTool[
             for (const line of lines) {
                 if (!line.trim()) continue;
                 try {
-                    const json = JSON.parse(line.trim());
+                    const json = JSON.parse(line.trim()) as McpJsonRpc;
                     if (json.id === 1 && json.result) {
                         clearTimeout(initTimer);
                         sendInitializedAndList();
                     }
                     if (json.result && Array.isArray(json.result.tools)) {
                         settle(
-                            json.result.tools.map((t: any) => ({
-                                id: t.name || t.id,
+                            json.result.tools.map((t: McpToolInfo) => ({
+                                id: t.name || t.id || '',
                                 name: t.name || 'tool',
                                 description:
                                     t.description || t.title || 'Herramienta MCP autogenerada dinámicamente',
@@ -255,9 +274,10 @@ export async function queryStdioMcpTools(commandOrUrl: string): Promise<McpTool[
 }
 
 /** Texto plano de un resultado MCP (content blocks → string). */
-export function flattenMcpContent(result: any): string {
-    const content = result && Array.isArray(result.content) ? result.content : [];
-    const parts = content.map((c: any) => {
+export function flattenMcpContent(result: unknown): string {
+    const res = (result ?? null) as McpJsonRpc['result'] | null;
+    const content = res && Array.isArray(res.content) ? res.content : [];
+    const parts = content.map((c: McpContentPart) => {
         if (!c) return '';
         if (c.type === 'text') return String(c.text || '');
         if (c.type === 'resource' && c.resource) return String(c.resource.text || c.resource.uri || '');
@@ -302,8 +322,8 @@ function callStdioMcpTool(
                 windowsHide: true,
                 cwd: vscode.workspace.workspaceFolders?.[0]?.uri.fsPath
             });
-        } catch (err: any) {
-            return resolve({ ok: false, text: '', error: String(err?.message || err) });
+        } catch (err: unknown) {
+            return resolve({ ok: false, text: '', error: String(errMsg(err)) });
         }
 
         let settled = false;
@@ -338,9 +358,9 @@ function callStdioMcpTool(
             buffer = lines.pop() || '';
             for (const line of lines) {
                 if (!line.trim()) continue;
-                let json: any;
+                let json: McpJsonRpc;
                 try {
-                    json = JSON.parse(line.trim());
+                    json = JSON.parse(line.trim()) as McpJsonRpc;
                 } catch {
                     continue; // logs del servidor
                 }
@@ -366,7 +386,7 @@ function callStdioMcpTool(
             }
         });
 
-        proc.on('error', (err: any) => settle({ ok: false, text: '', error: String(err?.message || err) }));
+        proc.on('error', (err: unknown) => settle({ ok: false, text: '', error: String(errMsg(err)) }));
         proc.on('exit', (code) => {
             if (!settled) settle({ ok: false, text: '', error: `El servidor MCP salió con código ${code}` });
         });
@@ -421,13 +441,13 @@ async function callHttpMcpTool(
                     return null;
                 }
             })
-            .filter(Boolean) as any[];
+            .filter(Boolean) as McpJsonRpc[];
         const hit = payloads.find((p) => p && p.result && p.result.content) || payloads[0];
         if (!hit) return { ok: false, text: '', error: 'Respuesta MCP vacía o no JSON.' };
         if (hit.error) return { ok: false, text: '', error: String(hit.error.message || hit.error) };
         const isError = Boolean(hit.result && hit.result.isError);
         return { ok: !isError, text: flattenMcpContent(hit.result) };
-    } catch (err: any) {
-        return { ok: false, text: '', error: String(err?.message || err) };
+    } catch (err: unknown) {
+        return { ok: false, text: '', error: String(errMsg(err)) };
     }
 }

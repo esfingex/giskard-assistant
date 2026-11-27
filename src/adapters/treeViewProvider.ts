@@ -5,16 +5,29 @@
 
 import * as vscode from 'vscode';
 import { ConnectionStore, getModelCapabilities } from '../core/connectionStore';
+import type { McpTool } from '../core/connectionStoreTypes';
 import { fetchLlmModelsGrouped } from '../core/api';
+import { errMsg } from '../core/errMsg';
 
 export class GiskardTreeItem extends vscode.TreeItem {
     constructor(
         public readonly label: string,
         public readonly collapsibleState: vscode.TreeItemCollapsibleState,
         public readonly itemType: 'local-model' | 'remote-conn' | 'memory-bcf' | 'header',
-        public readonly rawData?: any
+        /** Wave 111: data bag del nodo (Connection/McpServer/temas/modelos — se castea en el uso). */
+        public readonly rawData?: unknown
     ) {
         super(label, collapsibleState);
+        const rawDataBag = this.rawData as
+            | {
+                  isEnabled?: unknown;
+                  tag?: string;
+                  isActive?: unknown;
+                  name?: string;
+                  url?: string;
+                  id?: string | number;
+              }
+            | undefined;
 
         if (itemType === 'local-model') {
             const caps = getModelCapabilities(label);
@@ -24,7 +37,7 @@ export class GiskardTreeItem extends vscode.TreeItem {
             if (caps.vision) badges += '👁️ ';
             if (caps.embedding) badges += '🧩 ';
 
-            const isEnabled = Boolean(rawData?.isEnabled);
+            const isEnabled = Boolean(rawDataBag?.isEnabled);
             this.description = badges.trim();
             this.iconPath = isEnabled
                 ? new vscode.ThemeIcon('check', new vscode.ThemeColor('testing.iconPassed'))
@@ -38,17 +51,17 @@ export class GiskardTreeItem extends vscode.TreeItem {
                 arguments: [label]
             };
         } else if (itemType === 'remote-conn') {
-            const activeTag = rawData?.tag || 'AI';
+            const activeTag = rawDataBag?.tag || 'AI';
             this.description = `[${activeTag.toUpperCase()}]`;
-            this.iconPath = rawData?.isActive
+            this.iconPath = rawDataBag?.isActive
                 ? new vscode.ThemeIcon('cloud', new vscode.ThemeColor('testing.iconPassed'))
                 : new vscode.ThemeIcon('cloud-offline');
             this.contextValue = 'remoteConn';
-            this.tooltip = `Connection: ${rawData?.name}\nURL: ${rawData?.url}\nStatus: ${rawData?.isActive ? '🟢 Active' : '⚪ Standby (Click to toggle)'}`;
+            this.tooltip = `Connection: ${rawDataBag?.name}\nURL: ${rawDataBag?.url}\nStatus: ${rawDataBag?.isActive ? '🟢 Active' : '⚪ Standby (Click to toggle)'}`;
             this.command = {
                 command: 'giskard-assistant.toggleConnectionActive',
                 title: 'Toggle Connection Active State',
-                arguments: [rawData?.id]
+                arguments: [rawDataBag?.id]
             };
         } else if (itemType === 'memory-bcf') {
             this.description = 'BCF Knowledge Graph';
@@ -90,7 +103,8 @@ export class GiskardLocalModelsTreeProvider implements vscode.TreeDataProvider<G
         const enabledModels = this.store.getEnabledModels();
 
         // If child of a connection group, return models in that group
-        const modelsList = Array.isArray(element?.rawData) ? element?.rawData : element?.rawData?.models;
+        const rawEl = element?.rawData as { models?: string[] } | undefined;
+        const modelsList = Array.isArray(rawEl) ? ([...rawEl] as string[]) : rawEl?.models;
         if (element && element.itemType === 'header' && Array.isArray(modelsList)) {
             return modelsList.map(
                 (m: string) =>
@@ -208,10 +222,10 @@ export class GiskardLocalModelsTreeProvider implements vscode.TreeDataProvider<G
             }
 
             return filteredGroups;
-        } catch (err: any) {
+        } catch (err: unknown) {
             return [
                 new GiskardTreeItem(
-                    `Error loading models: ${err.message}`,
+                    `Error loading models: ${errMsg(err)}`,
                     vscode.TreeItemCollapsibleState.None,
                     'header'
                 )
@@ -324,7 +338,7 @@ export class GiskardMcpServersTreeProvider implements vscode.TreeDataProvider<Gi
                     s
                 );
                 const totalTools = s.tools ? s.tools.length : 0;
-                const activeTools = s.tools ? s.tools.filter((t: any) => t.enabled !== false).length : 0;
+                const activeTools = s.tools ? s.tools.filter((t: McpTool) => t.enabled !== false).length : 0;
                 const toolsBadge = totalTools > 0 ? `[${activeTools}/${totalTools} active] ` : '';
                 item.description = `${toolsBadge}${s.commandOrUrl}`;
                 item.iconPath = s.isActive
@@ -345,10 +359,11 @@ export class GiskardMcpServersTreeProvider implements vscode.TreeDataProvider<Gi
             });
         }
 
-        if (element.rawData && element.rawData.tools) {
-            const serverId = element.rawData.id;
-            const tools = element.rawData.tools;
-            return tools.map((t: any) => {
+        const rawNode = element?.rawData as { id?: string | number; tools?: McpTool[] } | undefined;
+        if (rawNode && rawNode.tools) {
+            const serverId = rawNode.id;
+            const tools = rawNode.tools;
+            return tools.map((t: McpTool) => {
                 const isEnabled = t.enabled !== false;
                 const toolId = t.id || t.name;
                 const item = new GiskardTreeItem(t.name, vscode.TreeItemCollapsibleState.None, 'header', {

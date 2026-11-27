@@ -63,6 +63,7 @@ import {
 import { AgentLoopContext } from './agentLoop';
 import { handleToolCheck, handleOpenDiagnostic } from './toolCheck';
 import { handleSavePermissionSettings, sendPermissionSettings } from './permissionSettingsHandlers';
+import { errMsg } from '../core/errMsg';
 
 /** Explicit dependency bag passed by the chat adapter. */
 export interface ChatRouterDeps {
@@ -352,7 +353,7 @@ export function setWebviewMessageListener(webview: vscode.Webview, deps: ChatRou
                     }
                     break;
             }
-        } catch (err: any) {
+        } catch (err: unknown) {
             // Global error boundary: never let an unexpected exception kill the chat
             const view = deps.getView();
             if (view) {
@@ -360,7 +361,7 @@ export function setWebviewMessageListener(webview: vscode.Webview, deps: ChatRou
                     type: 'streamError',
                     model: 'model' in data ? data.model : undefined,
                     tabId: 'tabId' in data ? data.tabId : undefined,
-                    error: `❌ Error inesperado en Giskard: ${err?.message || err}`
+                    error: `❌ Error inesperado en Giskard: ${errMsg(err)}`
                 });
             }
         }

@@ -10,6 +10,7 @@
 
 import { spawn } from 'child_process';
 import * as path from 'path';
+import { errMsg } from './errMsg';
 
 export interface LocalExecResult {
     success: boolean;
@@ -130,8 +131,8 @@ export function runLocalCommand(
                 shell: false,
                 env: { ...process.env, GIT_TERMINAL_PROMPT: '0' }
             });
-        } catch (err: any) {
-            finish({ success: false, error: `No se pudo ejecutar '${command}': ${err?.message || err}` });
+        } catch (err: unknown) {
+            finish({ success: false, error: `No se pudo ejecutar '${command}': ${errMsg(err)}` });
             return;
         }
 
@@ -163,12 +164,12 @@ export function runLocalCommand(
             });
         }, timeoutMs);
 
-        child.on('error', (err: any) => {
+        child.on('error', (err: unknown) => {
             clearTimeout(timer);
             const hint =
-                err?.code === 'ENOENT'
+                String((err as { code?: string })?.code ?? '') === 'ENOENT'
                     ? `No se encontró '${command}' en PATH. Instalalo o usá la ruta completa.`
-                    : err?.message || String(err);
+                    : errMsg(err) || String(err);
             finish({ success: false, output, error: hint });
         });
 

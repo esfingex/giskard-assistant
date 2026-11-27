@@ -13,6 +13,7 @@ import { fetchOllamaModels } from '../core/providers';
 import { ConnectionModelsGroup } from '../core/api';
 import { HostToWebviewMessage } from '../core/webviewContract';
 import { DEFAULT_MAX_TOOL_ROUNDS, DEFAULT_TOOL_CONTEXT_TOKENS, clampToolRounds } from '../core/toolBudget';
+import { errMsg } from '../core/errMsg';
 
 export interface ChatStateContext {
     view?: vscode.WebviewView;
@@ -133,8 +134,8 @@ export async function handleSaveSettings(
         } else {
             ctx.view?.webview.postMessage({ type: 'settingsError', error: res.error });
         }
-    } catch (err: any) {
-        ctx.view?.webview.postMessage({ type: 'settingsError', error: err.message });
+    } catch (err: unknown) {
+        ctx.view?.webview.postMessage({ type: 'settingsError', error: errMsg(err) });
     }
 }
 
@@ -144,13 +145,13 @@ export async function handleAction(ctx: ChatStateContext, action: string): Promi
         const resData = await execCliCommand('rtk', action);
         const text = resData.success ? resData.data : `Error Ejecución: ${resData.error}`;
         ctx.view.webview.postMessage({ type: 'actionResult', text });
-    } catch (err: any) {
-        ctx.view.webview.postMessage({ type: 'streamError', error: err.message });
+    } catch (err: unknown) {
+        ctx.view.webview.postMessage({ type: 'streamError', error: errMsg(err) });
     }
 }
 
 /** Fase 4a: persist chat tabs history in workspaceState */
-export async function saveChatHistory(ctx: ChatStateContext, tabs: any[]): Promise<void> {
+export async function saveChatHistory(ctx: ChatStateContext, tabs: unknown[]): Promise<void> {
     if (!ctx.extensionContext || !Array.isArray(tabs) || tabs.length === 0) return;
     try {
         // Cap payload: keep the most recent 2 tabs if the serialized history is large
@@ -169,7 +170,7 @@ export async function saveChatHistory(ctx: ChatStateContext, tabs: any[]): Promi
 export async function restoreChatHistory(ctx: ChatStateContext): Promise<void> {
     if (!ctx.extensionContext || !ctx.view) return;
     try {
-        const tabs = ctx.extensionContext.workspaceState.get<any[]>('giskard.chatTabs', []);
+        const tabs = ctx.extensionContext.workspaceState.get<unknown[]>('giskard.chatTabs', []);
         if (Array.isArray(tabs) && tabs.length > 0) {
             ctx.view.webview.postMessage({ type: 'chatHistoryRestored', tabs });
         }

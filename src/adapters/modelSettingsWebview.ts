@@ -138,7 +138,10 @@ export class GiskardModelSettingsWebviewProvider implements vscode.WebviewViewPr
                         );
 
                         if (testRes.ok) {
-                            const data: any = await testRes.json();
+                            const data = (await testRes.json()) as {
+                                eval_count?: number;
+                                prompt_eval_duration?: number;
+                            };
                             const elapsedSec = (Date.now() - startTime) / 1000;
                             const evalCount = data.eval_count || 20;
                             tokensPerSec = Math.round(evalCount / elapsedSec);

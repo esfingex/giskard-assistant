@@ -102,7 +102,7 @@ export function registerConnectionCommands(ctx: ConnectionCommandsContext): vsco
             let name = providerPick.label.replace(/^[^\s]+\s*/, '');
             let url = providerPick.url;
             let tag = providerPick.tag;
-            const type: 'local' | 'remote' = providerPick.type as any;
+            const type: 'local' | 'remote' = providerPick.type as 'local' | 'remote';
 
             if (providerPick.tag === 'custom') {
                 const customName = await vscode.window.showInputBox({
@@ -147,7 +147,7 @@ export function registerConnectionCommands(ctx: ConnectionCommandsContext): vsco
             await provider.refreshState();
             vscode.window.showInformationMessage(`✓ AI Connection "${name}" added and activated.`);
         }),
-        vscode.commands.registerCommand('giskard-assistant.toggleConnectionActive', async (arg: any) => {
+        vscode.commands.registerCommand('giskard-assistant.toggleConnectionActive', async (arg: unknown) => {
             const connId = parseItemId(arg);
             if (connId === null) return;
 
@@ -165,27 +165,33 @@ export function registerConnectionCommands(ctx: ConnectionCommandsContext): vsco
             const statusStr = isActive ? 'enabled 🟢 (Active)' : 'disabled ⚪ (Standby)';
             vscode.window.showInformationMessage(`✓ AI Connection "${nameStr}" ${statusStr}.`);
         }),
-        vscode.commands.registerCommand('giskard-assistant.removeRemoteConnectionTree', async (arg: any) => {
-            const connId = parseItemId(arg, true);
-            if (connId === null) return;
+        vscode.commands.registerCommand(
+            'giskard-assistant.removeRemoteConnectionTree',
+            async (arg: unknown) => {
+                const connId = parseItemId(arg, true);
+                if (connId === null) return;
 
-            const conn = store.getAll().find((c) => Number(c.id) === connId);
-            const nameStr = conn ? conn.name : (arg as any)?.rawData?.connectionName || 'AI Connection';
+                const conn = store.getAll().find((c) => Number(c.id) === connId);
+                const nameStr = conn
+                    ? conn.name
+                    : ((arg ?? {}) as { rawData?: { connectionName?: string } })?.rawData?.connectionName ||
+                      'AI Connection';
 
-            const confirm = await vscode.window.showWarningMessage(
-                `Delete AI connection profile '${nameStr}'?`,
-                { modal: true },
-                'Delete Connection'
-            );
-            if (confirm !== 'Delete Connection') return;
+                const confirm = await vscode.window.showWarningMessage(
+                    `Delete AI connection profile '${nameStr}'?`,
+                    { modal: true },
+                    'Delete Connection'
+                );
+                if (confirm !== 'Delete Connection') return;
 
-            await store.removeConnection(connId);
-            remoteConnsTree.refresh();
-            localModelsTree.refresh();
-            modelSettingsProvider.refresh();
-            await provider.refreshState();
-            vscode.window.showInformationMessage(`✓ AI Connection "${nameStr}" deleted.`);
-        }),
+                await store.removeConnection(connId);
+                remoteConnsTree.refresh();
+                localModelsTree.refresh();
+                modelSettingsProvider.refresh();
+                await provider.refreshState();
+                vscode.window.showInformationMessage(`✓ AI Connection "${nameStr}" deleted.`);
+            }
+        ),
         vscode.commands.registerCommand('giskard-assistant.manageApiKey', async () => {
             const active = store.getActive();
             if (!active) {

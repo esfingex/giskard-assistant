@@ -110,7 +110,10 @@ export class GiskardInlineCompletionProvider implements vscode.InlineCompletionI
             INLINE_TIMEOUT_MS
         ).catch(() => null);
         if (!res || !res.ok) return '';
-        const data: any = await res.json().catch(() => null);
+        const data = (await res.json().catch(() => null)) as {
+            message?: { content?: unknown };
+            response?: unknown;
+        } | null;
         return String(data?.message?.content || data?.response || '');
     }
 
@@ -214,7 +217,10 @@ export class GiskardInlineCompletionProvider implements vscode.InlineCompletionI
             INLINE_TIMEOUT_MS
         ).catch(() => null);
         if (!res || !res.ok) return '';
-        const data: any = await res.json().catch(() => null);
+        const data = (await res.json().catch(() => null)) as {
+            message?: { content?: unknown };
+            response?: unknown;
+        } | null;
         return parseChatCompletionResponse(endpoint.protocol, data).content;
     }
 }

@@ -19,6 +19,7 @@ import { runAgentLoopCore, toolTargetOf } from '../core/agentLoopCore';
 import { runLocalCommand } from '../core/localExec';
 import { executeReadOnlyTool } from './toolHandlers';
 import { setAgentActivity, clearAgentActivity } from './statusBar';
+import { errMsg } from '../core/errMsg';
 
 /** Mutable model/context state shared between the chat adapter and the loop. */
 export interface AgentState {
@@ -224,8 +225,8 @@ export async function agentLoopOllama(
         const hostManaged = result.reason !== 'blocking-tool';
         view.webview.postMessage({ type: 'streamComplete', model, tabId, hostManaged });
         await ctx.maybeAutoTriggerDiff(userPrompt, finalReply, extractedPath, includeActiveFile);
-    } catch (err: any) {
-        if (err.name === 'AbortError') {
+    } catch (err: unknown) {
+        if (err instanceof Error && err.name === 'AbortError') {
             clearAgentActivity();
             view.webview.postMessage({ type: 'streamAborted', model, tabId });
             return;
@@ -236,7 +237,7 @@ export async function agentLoopOllama(
                 type: 'streamError',
                 model,
                 tabId,
-                error: `❌ Error en el bucle agente (${model}): ${err?.message || err}`
+                error: `❌ Error en el bucle agente (${model}): ${errMsg(err)}`
             });
         }
     } finally {
@@ -398,8 +399,8 @@ export async function compressMemory(
         ).catch(() => null);
         view.webview.postMessage({ type: 'streamToken', token: `\n\n[Sistema]: ${msg}` });
         view.webview.postMessage({ type: 'streamComplete' });
-    } catch (err: any) {
-        view.webview.postMessage({ type: 'streamError', error: err.message });
+    } catch (err: unknown) {
+        view.webview.postMessage({ type: 'streamError', error: errMsg(err) });
     }
 }
 

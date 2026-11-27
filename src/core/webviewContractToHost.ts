@@ -123,7 +123,7 @@ export interface SaveExclusionPatternsMessage {
 export interface ActionBtnMessage {
     type: 'actionBtn';
     action: string;
-    data?: any;
+    data?: unknown;
 }
 
 export interface OpenFileMessage {
@@ -268,7 +268,7 @@ export interface ApprovePlanMessage {
 
 export interface SaveChatHistoryMessage {
     type: 'saveChatHistory';
-    tabs: any[];
+    tabs: unknown[];
 }
 
 export interface RestoreChatHistoryMessage {
