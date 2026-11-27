@@ -236,3 +236,32 @@ test('wave 062: abort cancela el reader aunque el proveedor ignore el signal', a
     assert.equal(saves[0].key, 'tab-1::modelo-x::openai');
     assert.equal(saves[0].assistant, 'parcial');
 });
+
+test('wave 109b: el chunk final con content + finish_reason no pierde el content', async () => {
+    const messages = [];
+    const saves = [];
+    const tracker = { canceled: false };
+    const ctx = makeCtx(messages, saves);
+
+    // Forma real de NVIDIA NIM: el último chunk trae el resto del texto Y
+    // finish_reason. El handler cortaba en `finish` y descartaba ese content,
+    // dejando la tool call truncada a mitad de string (visto en vivo).
+    const part1 =
+        '<tool_call>{"action": "read_file", "path": ".planning/waves/wave_109_PLAN_workspace_skills_injection';
+    const part2 = '.md"}';
+    const sse =
+        `data: ${JSON.stringify({ choices: [{ delta: { content: part1 } }] })}\n\n` +
+        `data: ${JSON.stringify({ choices: [{ delta: { content: part2 }, finish_reason: 'stop' }] })}\n\n` +
+        'data: [DONE]\n\n';
+
+    global.fetch = async () => fakeResponse(makeStream({ firstChunk: sse, tracker }));
+
+    await streamFromRemoteApi(ctx, 'http://localhost:1234/v1', 'k', 'gpt-4o-mini', 'leé el plan');
+
+    assert.equal(ctx.lastBotResponse.text, part1 + part2, 'el chunk final no puede perderse');
+    assert.equal(saves[0].assistant, part1 + part2);
+    assert.ok(
+        messages.some((m) => m.type === 'streamToken' && m.token === part2),
+        'el texto del chunk final debe llegar al webview'
+    );
+});

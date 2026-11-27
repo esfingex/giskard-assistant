@@ -274,8 +274,11 @@ export async function streamFromRemoteApi(
                 return;
             }
             if (delta.finish) {
+                // Wave 109b: algunos proveedores (NVIDIA NIM) mandan el resto
+                // del texto Y finish_reason en el MISMO chunk. No se puede
+                // retornar acá: se perdía el content final (tool call cortada
+                // a mitad de string). Se registra el finish y el content sigue.
                 lastFinish = delta.finish;
-                return;
             }
             if (!delta.content && !delta.reasoning) return;
 

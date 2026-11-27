@@ -87,8 +87,9 @@ export async function streamFromGiskardSys(
                 return;
             }
             if (delta.finish) {
+                // Wave 109b: el chunk final puede traer content + finish_reason;
+                // cortar acá descartaba el último texto de la respuesta.
                 lastFinish = delta.finish;
-                return;
             }
             if (delta.content || delta.reasoning) {
                 emitter.push(
