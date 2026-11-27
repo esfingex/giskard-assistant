@@ -37,9 +37,16 @@ function resetTurnToolContext() {
 
 /** Arma el follow-up con todo el contexto del turno que entra en el presupuesto. */
 function flushToolBatch() {
+    // Wave 107: cada salida temprana deja rastro en el log de auditoría. Antes
+    // el turno "se caía" en silencio y no había forma de saber qué guard lo
+    // frenó (visto en vivo: tras dos exec aprobados no hubo follow-up).
+    const skip = function (why) {
+        if (typeof postDiag === 'function') postDiag('follow-up diferido: ' + why);
+    };
     // Wave 062: si el usuario apretó Stop, no reanudar por un timer pendiente.
     if (_userStoppedGeneration) {
         _readFilesBatch = [];
+        skip('stop del usuario');
         return;
     }
     // Wave 089: mientras queden tools del batch sin ejecutar, no se re-prompt.
@@ -47,9 +54,10 @@ function flushToolBatch() {
     // esperando aprobación, y el modelo repetía el batch entero.
     // Wave 092: una tarjeta abierta espera TU decisión; un follow-up ahora
     // abriría una segunda tarjeta y rompería el orden (visto en vivo).
-    if (typeof _pendingApproval !== 'undefined' && _pendingApproval) return;
-    if (typeof _toolSeqBusy !== 'undefined' && _toolSeqBusy) return;
-    if (typeof _toolCallQueue !== 'undefined' && _toolCallQueue && _toolCallQueue.length > 0) return;
+    if (typeof _pendingApproval !== 'undefined' && _pendingApproval) return skip('aprobación pendiente');
+    if (typeof _toolSeqBusy !== 'undefined' && _toolSeqBusy) return skip('cola de tools ocupada');
+    if (typeof _toolCallQueue !== 'undefined' && _toolCallQueue && _toolCallQueue.length > 0)
+        return skip('quedan tools en la cola');
     // Wave 069: no abrir un stream nuevo mientras la pestaña activa ya está
     // generando. Los resultados quedan en cola y streamComplete los reintenta.
     if (typeof _subTabs !== 'undefined' && Array.isArray(_subTabs)) {
@@ -58,6 +66,7 @@ function flushToolBatch() {
         });
         if (activeTab && activeTab.isGenerating) {
             _toolBatchDeferred = true;
+            skip('la pestaña sigue generando');
             return;
         }
     }
@@ -74,6 +83,7 @@ function flushToolBatch() {
         // patologico que nunca termina de pedir tools.
         if (_toolReinjectCount >= _maxToolRounds) {
             _readFilesBatch = [];
+            skip('tope de rondas de tools (' + _maxToolRounds + ')');
             appendSystemMessage(
                 '⛔ Tope de seguridad de rondas de tools alcanzado (' +
                     _maxToolRounds +
