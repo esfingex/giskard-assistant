@@ -271,6 +271,8 @@ window.addEventListener('message', (event) => {
         case 'toolListDirResult':
         case 'toolSearchResult':
         case 'toolGlobResult':
+        case 'toolWebSearchResult':
+        case 'toolWebFetchResult':
         case 'toolWriteFileResult':
         case 'toolExecResult':
         case 'toolCheckResult':

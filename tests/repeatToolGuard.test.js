@@ -14,7 +14,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 const root = path.join(__dirname, '..');
-const read = (f) => fs.readFileSync(path.join(root, 'media', f), 'utf8');
+const read = (...files) => files.map((f) => fs.readFileSync(path.join(root, 'media', f), 'utf8')).join('\n');
 
 const sandbox = {
     console,
@@ -28,14 +28,16 @@ vm.createContext(sandbox);
 vm.runInContext(read('chatUtils.js'), sandbox);
 
 test('wave 072: la clave distingue argumentos pero no el orden de las props', () => {
-    const key = (a, c) => vm.runInContext(`turnToolCallKey(${JSON.stringify(a)}, ${JSON.stringify(c)})`, sandbox);
+    const key = (a, c) =>
+        vm.runInContext(`turnToolCallKey(${JSON.stringify(a)}, ${JSON.stringify(c)})`, sandbox);
     assert.equal(key('list_dir', { path: '.' }), key('list_dir', { path: '.' }));
     assert.notEqual(key('list_dir', { path: '.' }), key('list_dir', { path: 'src' }));
     assert.notEqual(key('read_file', { path: 'a.ts' }), key('read_file', { path: 'a.ts', startLine: 1 }));
 });
 
 test('wave 072: write_file sólo se considera repetida si el contenido es igual', () => {
-    const key = (a, c) => vm.runInContext(`turnToolCallKey(${JSON.stringify(a)}, ${JSON.stringify(c)})`, sandbox);
+    const key = (a, c) =>
+        vm.runInContext(`turnToolCallKey(${JSON.stringify(a)}, ${JSON.stringify(c)})`, sandbox);
     assert.equal(
         key('write_file', { path: 'a.py', content: 'print(1)' }),
         key('write_file', { path: 'a.py', content: 'print(1)' })
@@ -48,7 +50,7 @@ test('wave 072: write_file sólo se considera repetida si el contenido es igual'
 });
 
 test('wave 072: el dispatcher corta la repetición y el reset limpia el registro', () => {
-    const tools = read('chatTools.js');
+    const tools = read('chatToolApproval.js', 'chatWebTools.js', 'chatTools.js');
     assert.match(tools, /if \(entry && entry\.count >= maxSame\) \{/);
     assert.match(tools, /seenCalls\.push\(\{ key: callKey, count: 1 \}\);/);
     assert.match(tools, /const maxSame = effectful \? 2 : 1;/);
@@ -58,7 +60,8 @@ test('wave 072: el dispatcher corta la repetición y el reset limpia el registro
 });
 
 test('wave 082: la clave incluye el comando (dos exec distintos no colisionan)', () => {
-    const key = (a, c) => vm.runInContext(`turnToolCallKey(${JSON.stringify(a)}, ${JSON.stringify(c)})`, sandbox);
+    const key = (a, c) =>
+        vm.runInContext(`turnToolCallKey(${JSON.stringify(a)}, ${JSON.stringify(c)})`, sandbox);
     assert.notEqual(
         key('exec', { command: 'python3 -m venv .venv' }),
         key('exec', { command: '.venv/bin/pip install pdfplumber' }),
@@ -105,10 +108,17 @@ test('wave 082: tres exec distintos se ejecutan; sólo se bloquea el repetido', 
         flushToolBatch: () => {}
     };
     vm.createContext(sb);
-    for (const f of ['chatUtils.js', 'chatToolParser.js', 'chatTools.js']) {
+    for (const f of [
+        'chatUtils.js',
+        'chatToolParser.js',
+        'chatToolApproval.js',
+        'chatWebTools.js',
+        'chatTools.js'
+    ]) {
         vm.runInContext(fs.readFileSync(path.join(root, 'media', f), 'utf8'), sb);
     }
-    const dispatch = (cmd) => vm.runInContext(`dispatchToolCalls([{action:'exec', command:${JSON.stringify(cmd)}, args:[]}])`, sb);
+    const dispatch = (cmd) =>
+        vm.runInContext(`dispatchToolCalls([{action:'exec', command:${JSON.stringify(cmd)}, args:[]}])`, sb);
     dispatch('python3 -m venv .venv');
     dispatch('.venv/bin/pip install pdfplumber');
     dispatch('python3 -c "print(1)"');
@@ -165,7 +175,13 @@ test('wave 087: al segundo bloqueo se corta el turno (no realimenta el bucle)', 
         flushToolBatch: () => {}
     };
     vm.createContext(sb);
-    for (const f of ['chatUtils.js', 'chatToolParser.js', 'chatTools.js']) {
+    for (const f of [
+        'chatUtils.js',
+        'chatToolParser.js',
+        'chatToolApproval.js',
+        'chatWebTools.js',
+        'chatTools.js'
+    ]) {
         vm.runInContext(fs.readFileSync(path.join(root, 'media', f), 'utf8'), sb);
     }
     const run = () =>
@@ -219,9 +235,15 @@ test('wave 089: dos tools en un batch se ejecutan en orden (no en paralelo)', ()
         flushToolBatch: () => {}
     };
     vm.createContext(sb);
-    for (const f of ['chatUtils.js', 'chatToolParser.js', 'chatTools.js']) {
+    for (const f of [
+        'chatUtils.js',
+        'chatToolParser.js',
+        'chatToolApproval.js',
+        'chatWebTools.js',
+        'chatTools.js'
+    ]) {
         vm.runInContext(fs.readFileSync(path.join(root, 'media', f), 'utf8'), sb);
-        if (f === 'chatTools.js') {
+        if ((f === 'chatToolApproval.js', 'chatWebTools.js', 'chatTools.js')) {
             vm.runInContext(
                 `function resumeToolQueue(){ if (typeof _toolSeqBusy!=='undefined'){ _toolSeqBusy=false; runNextQueuedTool(); } }`,
                 sb

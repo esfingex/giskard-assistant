@@ -79,7 +79,7 @@ function sandboxFor() {
     for (const file of [
         'chatUtils.js',
         'chatToolParser.js',
-        'chatTools.js',
+        'chatToolApproval.js', 'chatWebTools.js', 'chatTools.js',
         'chatMarkdown.js',
         'chatState.js',
         'chatToolFollowUp.js',

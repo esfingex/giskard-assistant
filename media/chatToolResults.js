@@ -130,6 +130,37 @@ function handleToolResultMessage(message) {
             }
             break;
 
+        case 'toolWebSearchResult':
+            if (message.error) {
+                appendActivityPill('❌ Error en web_search: ' + escapeHtml(message.error), '❌');
+                queueToolFeedback(
+                    'web_search ' + (message.query || ''),
+                    'ERROR en web_search: ' + message.error
+                );
+            } else {
+                appendActivityPill('🌐 web_search «' + escapeHtml(message.query || '') + '» OK', '🌐');
+                recordToolResult('web_search:' + (message.query || ''), message.output || '(sin resultados)');
+                if (_readFileTimer) clearTimeout(_readFileTimer);
+                _readFileTimer = setTimeout(function () {
+                    flushToolBatch();
+                }, 600);
+            }
+            break;
+
+        case 'toolWebFetchResult':
+            if (message.error) {
+                appendActivityPill('❌ Error en web_fetch: ' + escapeHtml(message.error), '❌');
+                queueToolFeedback('web_fetch ' + (message.url || ''), 'ERROR en web_fetch: ' + message.error);
+            } else {
+                appendActivityPill('🌐 web_fetch ' + escapeHtml(message.url || '') + ' OK', '🌐');
+                recordToolResult('web_fetch:' + (message.url || ''), message.output || '(página vacía)');
+                if (_readFileTimer) clearTimeout(_readFileTimer);
+                _readFileTimer = setTimeout(function () {
+                    flushToolBatch();
+                }, 600);
+            }
+            break;
+
         case 'toolGlobResult':
             if (message.error) {
                 appendActivityPill('❌ Error en glob: ' + escapeHtml(message.error), '❌');

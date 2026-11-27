@@ -230,6 +230,18 @@ export interface ToolSearchMessage {
     id: number;
 }
 
+export interface ToolWebSearchMessage {
+    type: 'toolWebSearch';
+    query: string;
+    id: number;
+}
+
+export interface ToolWebFetchMessage {
+    type: 'toolWebFetch';
+    url: string;
+    id: number;
+}
+
 export interface ToolGlobMessage {
     type: 'toolGlob';
     pattern: string;
@@ -337,6 +349,8 @@ export type WebviewToHostMessage =
     | ToolListDirMessage
     | ToolSearchMessage
     | ToolGlobMessage
+    | ToolWebSearchMessage
+    | ToolWebFetchMessage
     | ToolExecMessage
     | ToolCheckMessage
     | OpenDiagnosticMessage

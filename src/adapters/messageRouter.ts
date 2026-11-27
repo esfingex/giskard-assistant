@@ -60,6 +60,7 @@ import {
     handleToolSearch,
     handleToolGlob
 } from './toolHandlers';
+import { handleToolWebSearch, handleToolWebFetch } from './toolWeb';
 import { AgentLoopContext } from './agentLoop';
 import { handleToolCheck, handleOpenDiagnostic } from './toolCheck';
 import { handleSavePermissionSettings, sendPermissionSettings } from './permissionSettingsHandlers';
@@ -315,6 +316,14 @@ export function setWebviewMessageListener(webview: vscode.Webview, deps: ChatRou
                 case 'toolGlob':
                     setAgentActivity(`glob ${data.pattern}…`);
                     await handleToolGlob(deps.getView(), data.pattern, data.id);
+                    break;
+                case 'toolWebSearch':
+                    setAgentActivity(`buscando en la web «${data.query}»…`);
+                    await handleToolWebSearch(deps.getView(), data.query, data.id);
+                    break;
+                case 'toolWebFetch':
+                    setAgentActivity(`leyendo ${data.url}…`);
+                    await handleToolWebFetch(deps.getView(), data.url, data.id);
                     break;
                 case 'toolExec':
                     setAgentActivity(`ejecutando ${data.command}…`);

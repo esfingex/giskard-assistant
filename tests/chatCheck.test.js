@@ -44,7 +44,7 @@ vm.createContext(sandbox);
 for (const file of [
     'chatUtils.js',
     'chatToolParser.js',
-    'chatTools.js',
+    'chatToolApproval.js', 'chatWebTools.js', 'chatTools.js',
     'chatCheck.js',
     'chatToolResults.js'
 ]) {

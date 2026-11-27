@@ -309,6 +309,22 @@ export interface ToolSearchResultMessage {
     error?: string;
 }
 
+export interface ToolWebSearchResultMessage {
+    type: 'toolWebSearchResult';
+    id: number;
+    query?: string;
+    output?: string;
+    error?: string;
+}
+
+export interface ToolWebFetchResultMessage {
+    type: 'toolWebFetchResult';
+    id: number;
+    url?: string;
+    output?: string;
+    error?: string;
+}
+
 export interface ToolGlobResultMessage {
     type: 'toolGlobResult';
     id: number;
@@ -357,6 +373,8 @@ export type HostToWebviewMessage =
     | ToolCheckConfigMessage
     | ToolSearchResultMessage
     | ToolGlobResultMessage
+    | ToolWebSearchResultMessage
+    | ToolWebFetchResultMessage
     | ToolMcpResultMessage;
 
 export type { WebviewToHostMessage } from './webviewContractToHost';
