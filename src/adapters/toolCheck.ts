@@ -16,6 +16,7 @@ import * as vscode from 'vscode';
 import { detectCheckPlan } from '../core/projectCheck';
 import { formatDiagnostics, onlyErrors, summarize, type DiagnosticItem } from '../core/diagnostics';
 import { resolveExecCwd, runLocalCommand } from '../core/localExec';
+import { buildSandboxExec, findBwrap } from '../core/execSandbox';
 import { isUriAllowed, resolveWorkspaceUri } from './toolWorkspace';
 
 const MAX_LINES = 40;
@@ -163,7 +164,23 @@ export async function handleToolCheck(
         const cfg = vscode.workspace.getConfiguration('giskard-assistant');
         const timeoutSec = Math.max(5, Math.min(900, Number(cfg.get<number>('checkTimeoutSec', 180)) || 180));
         const cwd = resolveExecCwd(folder.uri.fsPath);
-        const res = await runLocalCommand(plan.command, plan.args, {
+        // Wave 108: el chequeo del proyecto también corre jaulado (los scripts
+        // de package.json pueden hacer cualquier cosa).
+        const sandboxOn = cfg.get<boolean>('workspaceSandbox', true);
+        let runCmd = plan.command;
+        let runArgs = plan.args;
+        if (sandboxOn) {
+            const sandbox = buildSandboxExec({
+                bin: plan.command,
+                args: plan.args,
+                workspace: cwd,
+                bwrapPath: findBwrap()
+            });
+            if ('error' in sandbox) throw new Error(sandbox.error);
+            runCmd = sandbox.command;
+            runArgs = sandbox.args;
+        }
+        const res = await runLocalCommand(runCmd, runArgs, {
             cwd,
             timeoutMs: timeoutSec * 1000
         });

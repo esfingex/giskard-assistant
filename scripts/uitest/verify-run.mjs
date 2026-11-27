@@ -75,7 +75,7 @@ async function readLogTail(file, fromBytes) {
 }
 
 async function connectToChat() {
-    let fallback = null;
+    let best = null;
     const list = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
     for (const t of list.filter((x) => x.type === 'iframe')) {
         const ws = new WebSocket(t.webSocketDebuggerUrl);
@@ -126,11 +126,24 @@ async function connectToChat() {
             returnByValue: true
         });
         const score = Number(probe.result?.result?.value || 0);
-        if (score === 2) return { ws, send };
-        if (score === 1 && !fallback) fallback = { ws, send };
-        else ws.close();
+        // Wave 108: elegir el webview MÁS GRANDE (el panel de editor), no el
+        // primero: el sidebar puede quedar 300x150 y oculto, con clicks muertos.
+        const size = Number(
+            (
+                await send('Runtime.evaluate', {
+                    expression: `(()=>{const f=document.querySelector('#active-frame');if(!f)return 0;const r=f.getBoundingClientRect();return Math.round(r.width*r.height);})()`,
+                    returnByValue: true
+                })
+            ).result?.result?.value || 0
+        );
+        if (score === 2 || score === 1) {
+            if (!best || size > best.size) {
+                if (best) best.ws.close();
+                best = { ws, send, size, visible: score === 2 };
+            } else ws.close();
+        } else ws.close();
     }
-    if (fallback) return fallback;
+    if (best) return best;
     throw new Error('no encontré el webview del chat');
 }
 
@@ -173,9 +186,17 @@ async function askForChatPanel() {
 }
 
 async function connectChatWithPanel() {
-    for (let attempt = 0; attempt < 3; attempt++) {
+    for (let attempt = 0; attempt < 4; attempt++) {
         try {
-            return await connectToChat();
+            const conn = await connectToChat();
+            // Un webview chico es el sidebar oculto: pedir el panel de editor.
+            if (conn.size && conn.size < 120000 && attempt < 3) {
+                conn.ws.close();
+                await askForChatPanel();
+                await sleep(2500);
+                continue;
+            }
+            return conn;
         } catch (err) {
             if (attempt === 2) throw err;
             await askForChatPanel();
@@ -210,7 +231,23 @@ const clickAt = async (x, y) => {
             buttons: type === 'mousePressed' ? 1 : 0
         });
 };
+/** Trae el chat al frente con el hook oculto (sin robar foco al operador). */
+const focusChatHook = async () => {
+    await ev(
+        `const f=d.querySelector('#active-frame');const b=f&&f.contentDocument&&f.contentDocument.getElementById('focus-chat');if(b){b.click();return true}return false`
+    ).catch(() => false);
+};
+
+const approveButtonCount = async () =>
+    Number(
+        await ev(
+            `return [...d.querySelectorAll('button')].filter(b=>(b.textContent||'').trim()==='Aprobar'&&b.offsetParent!==null).length`
+        )
+    );
+
 const clickApprove = async () => {
+    const before = await approveButtonCount();
+    if (!before) return false;
     const rect = JSON.parse(
         await ev(
             `const els=[...d.querySelectorAll('button')].filter(b=>(b.textContent||'').trim()==='Aprobar'&&b.offsetParent!==null);const el=els[els.length-1];if(!el)return 'null';el.scrollIntoView({block:'center'});const r=el.getBoundingClientRect();if(r.top<0||r.bottom>window.innerHeight)return 'null';return JSON.stringify({x:r.x+r.width/2,y:r.y+r.height/2})`
@@ -218,7 +255,13 @@ const clickApprove = async () => {
     );
     if (!rect || rect.x === undefined) return false;
     await clickAt(rect.x, rect.y);
-    return true;
+    await sleep(400);
+    // Wave 108: sólo cuenta como aprobación si la tarjeta desapareció. Un
+    // botón restaurado sin handler se clickeaba 38 veces sin aprobar nada.
+    if ((await approveButtonCount()) < before) return true;
+    // El chat quedó detrás del archivo que abrió write_file: traerlo y reintentar.
+    await focusChatHook();
+    return false;
 };
 const sendPrompt = async (text) => {
     // Click real en el input: da foco al webview (el .focus() del DOM no basta

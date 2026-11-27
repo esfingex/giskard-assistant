@@ -10,6 +10,7 @@ import * as vscode from 'vscode';
 import { ConnectionModelsGroup } from '../core/api';
 import { ConnectionStore } from '../core/connectionStore';
 import { getModelMaxContextWindow } from '../core/contextWindow';
+import { isLoopbackUrl } from '../core/localUrl';
 import { AgentState, AgentLoopContext, loadProjectRules, agentLoopOllama } from './agentLoop';
 import { buildTabHistoryKey } from '../core/chatHistory';
 import { DiffContext, maybeAutoTriggerDiff } from './diffHandlers';
@@ -256,7 +257,12 @@ export async function handlePrompt(
 
         // 2. REMOTE AI MODELS (Direct communication with remote AI provider endpoints)
         if (isRemoteConnection) {
-            if (!apiKey || !apiKey.trim()) {
+            // Wave 108: loopback sin key = proveedor local (LM Studio, vLLM,
+            // proveedor falso del harness). No exigir API Key ahí.
+            const connUrlForKey =
+                resolvedRemoteUrl || host.store.getConnectionByTag(targetTag)?.url || activeConn?.url || '';
+            const localWithoutKey = isLoopbackUrl(connUrlForKey);
+            if ((!apiKey || !apiKey.trim()) && !localWithoutKey) {
                 const vendorTag =
                     targetTag ||
                     (targetModel.includes('/') ? targetModel.split('/')[0].toLowerCase() : 'remote');

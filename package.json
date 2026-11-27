@@ -325,7 +325,7 @@
           "type": "boolean",
           "scope": "machine",
           "default": true,
-          "description": "Sandbox del workspace: las tools del agente (read/write/glob) solo pueden tocar archivos dentro del directorio del workspace. Bloquea rutas absolutas externas y traversal '../'."
+          "description": "Sandbox del workspace: las tools del agente (read/write/glob) solo pueden tocar archivos dentro del directorio del workspace y exec corre en una jaula bubblewrap (solo workspace + sistema en lectura). Bloquea rutas absolutas externas y traversal '../'."
         },
         "giskard-assistant.allowedWriteRoots": {
           "type": "array",

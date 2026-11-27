@@ -23,6 +23,15 @@ if (openChatPanelBtn) {
     });
 }
 
+// Wave 108: hook del harness — traer el chat al frente cuando write_file abrió
+// el archivo en el editor (la tarjeta de la tool siguiente queda detrás).
+const focusChatBtn = document.getElementById('focus-chat');
+if (focusChatBtn) {
+    focusChatBtn.addEventListener('click', function () {
+        vscode.postMessage({ type: 'focusChat' });
+    });
+}
+
 if (clearCtxBtn) {
     clearCtxBtn.addEventListener('click', () => {
         // Wave 086: el chat (y su cassette del harness) se van a la basura juntos.

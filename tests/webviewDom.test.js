@@ -62,3 +62,13 @@ test('wave 100: el router entrega toolCheckResult a los handlers de tools', () =
     assert.match(checkBlock.slice(0, 400), /handleToolResultMessage\(message\)/);
     assert.match(htmlShell, /'chatCheck\.js'/);
 });
+
+test('wave 108: las tarjetas de aprobación no se persisten ni se restauran', () => {
+    // Regresión: una tarjeta restaurada no tiene handler → botón "Aprobar"
+    // muerto. El harness lo clickeó 38 veces creyendo que aprobaba.
+    const messages = fs.readFileSync(path.join(root, 'media/chatMessages.js'), 'utf8');
+    assert.match(messages, /function stripApprovalCards/);
+    assert.match(messages, /Aprobación requerida/);
+    assert.match(messages, /messagesHtml: stripApprovalCards\(t\.messagesHtml \|\| ''\)/);
+    assert.match(messages, /messagesHtml: stripApprovalCards\(String\(t\.messagesHtml\)\)/);
+});

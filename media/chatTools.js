@@ -420,7 +420,7 @@ function executeToolCall(rawCall) {
                 // Gate real (wave 012): sin aprobacion NO se ejecuta.
                 showToolApprovalCard(
                     'Ejecutar comando: <code>' + escapeHtml(cmdStr) + '</code>',
-                    'Se ejecuta en el workspace, sin shell (args literales), con timeout.',
+                    'Se ejecuta en el workspace, sin shell (args literales), con timeout y jaula (bubblewrap) si el sandbox está activo.',
                     () => {
                         appendSystemMessage(
                             '✅ Aprobado: ejecutando <code>' + escapeHtml(cmdStr) + '</code>',

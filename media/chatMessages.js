@@ -222,6 +222,25 @@ function showPlanCard(planText, modelName, tabId) {
     }
 }
 
+/**
+ * Wave 108: las tarjetas de aprobación NO se persisten. Restauradas no tienen
+ * handler: quedan como botones muertos ("Aprobar" que no hace nada) y el
+ * usuario/harness las clickea para siempre. Visto en vivo: 38 "aprobaciones"
+ * cuando sólo hubo 4 tarjetas reales.
+ */
+function stripApprovalCards(html) {
+    if (!html) return html || '';
+    if (typeof document === 'undefined') return html;
+    var tmp = document.createElement('div');
+    tmp.innerHTML = html;
+    var cards = tmp.querySelectorAll('.giskard-card');
+    for (var i = 0; i < cards.length; i++) {
+        var text = cards[i].textContent || '';
+        if (text.indexOf('Aprobación requerida') !== -1) cards[i].remove();
+    }
+    return tmp.innerHTML;
+}
+
 /** Fase 4a: serialize current tabs and persist them in the extension host */
 function persistChatHistory() {
     try {
@@ -234,7 +253,7 @@ function persistChatHistory() {
                 title: t.title || '',
                 model: t.model || '',
                 chatId: t.chatId || '',
-                messagesHtml: t.messagesHtml || '',
+                messagesHtml: stripApprovalCards(t.messagesHtml || ''),
                 rawText: t.rawText || ''
             };
         });
@@ -257,7 +276,7 @@ function restoreChatHistory(tabs) {
                     model: t.model || '',
                     // Wave 086: el chat recupera su id (y con él su cassette).
                     chatId: String(t.chatId || '') || 'chat-' + Math.random().toString(36).slice(2, 10),
-                    messagesHtml: String(t.messagesHtml),
+                    messagesHtml: stripApprovalCards(String(t.messagesHtml)),
                     rawText: t.rawText || '',
                     isGenerating: false
                 };

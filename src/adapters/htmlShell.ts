@@ -437,7 +437,7 @@ export function getHtmlForWebview(extensionUri: vscode.Uri, webview: vscode.Webv
             </div>
         </div>
 
-        <button id="open-chat-panel" style="display:none" aria-hidden="true"></button><div class="messages" id="messages"></div>
+        <button id="open-chat-panel" style="display:none" aria-hidden="true"></button><button id="focus-chat" style="display:none" aria-hidden="true"></button><div class="messages" id="messages"></div>
 
         <!-- Wave 039: jump-to-bottom (opencode-style) — visible al scrollear arriba -->
         <button id="jump-to-bottom" class="jump-to-bottom" title="Ir al final de la conversación" type="button">↓</button>

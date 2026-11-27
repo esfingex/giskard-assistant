@@ -13,6 +13,7 @@ import { appendAppLog } from '../core/appLog';
 import { applyTextReplacement } from '../core/textEdits';
 import { formatReadWindow, readLineWindow } from '../core/readWindow';
 import { normalizeExec, resolveExecCwd, runLocalCommand } from '../core/localExec';
+import { buildSandboxExec, findBwrap } from '../core/execSandbox';
 import { describeDelta, diffSnapshots, snapshotTree } from '../core/workspaceSnapshot';
 // Ciclo ESM seguro: function declarations hoisted, sin uso a nivel de evaluación de módulo.
 import { applyCodeToDocument } from './toolApply';
@@ -302,6 +303,9 @@ export async function handleToolExec(
         });
         return;
     }
+    // Wave 108: para traducir errores de la jaula en el catch.
+    let execBin = command;
+    let sandboxUsed = false;
     try {
         // Wave 079: el comando corre LOCAL, en el cwd del workspace. El
         // connector queda sólo como proveedor de modelos: su allowlist es para
@@ -311,13 +315,32 @@ export async function handleToolExec(
         if (normalized.error) throw new Error(normalized.error);
         const bin = normalized.command;
         const argv = normalized.args;
+        execBin = bin;
         const cfg = vscode.workspace.getConfiguration('giskard-assistant');
         const timeoutSec = Math.max(1, Math.min(3600, Number(cfg.get<number>('execTimeoutSec', 120)) || 120));
         const cwd = resolveExecCwd(folder?.uri.fsPath);
+        // Wave 108: jaula. Con workspaceSandbox activo (default), el comando
+        // corre dentro de bubblewrap: sólo el workspace + dirs de sistema (ro).
+        // El modelo ya no puede leer `../otro-proyecto` ni el HOME real.
+        const sandboxOn = cfg.get<boolean>('workspaceSandbox', true);
+        let runBin = bin;
+        let runArgv = argv;
+        if (sandboxOn) {
+            const sandbox = buildSandboxExec({
+                bin,
+                args: argv,
+                workspace: cwd,
+                bwrapPath: findBwrap()
+            });
+            if ('error' in sandbox) throw new Error(sandbox.error);
+            runBin = sandbox.command;
+            runArgv = sandbox.args;
+            sandboxUsed = true;
+        }
         // Wave 084: snapshot antes/después. El modelo ve el efecto real en disco
         // (creados/modificados/borrados) en vez de suponerlo.
         const before = await snapshotTree(cwd).catch(() => null);
-        const res = await runLocalCommand(bin, argv, { cwd, timeoutMs: timeoutSec * 1000 });
+        const res = await runLocalCommand(runBin, runArgv, { cwd, timeoutMs: timeoutSec * 1000 });
         const after = await snapshotTree(cwd).catch(() => null);
         const deltaText = before && after ? describeDelta(diffSnapshots(before, after)) : '';
         const line = `${bin} ${argv.join(' ')}`.trim();
@@ -344,7 +367,7 @@ export async function handleToolExec(
                 (res.error || 'Error ejecutando comando') + (tail ? `\n${tail}` : '') + deltaText + venvHint
             );
         }
-        appendAppLog(`exec OK: ${line}`);
+        appendAppLog(`exec OK${sandboxOn ? ' (sandbox)' : ''}: ${line}`);
         view.webview.postMessage({
             type: 'toolExecResult',
             id,
@@ -352,8 +375,17 @@ export async function handleToolExec(
             output: (res.output || '') + deltaText
         });
     } catch (err: any) {
-        appendAppLog(`exec ERROR: ${command} ${args.join(' ')}: ${err?.message || err}`.trim());
-        view.webview.postMessage({ type: 'toolExecResult', id, command, error: err.message });
+        let message = String(err?.message || err);
+        // Wave 108: dentro de la jaula, un binario inexistente lo reporta
+        // bwrap ("execvp X: No such file or directory"). Devolvemos el mismo
+        // error accionable de siempre en vez de un mensaje de bubblewrap.
+        if (sandboxUsed && /execvp\s+.*No such file or directory/i.test(message)) {
+            message =
+                `No se encontró '${execBin}' en PATH. Instalalo o usá la ruta completa. ` +
+                `(Se ejecuta en jaula bubblewrap; el binario no existe dentro del sandbox.)`;
+        }
+        appendAppLog(`exec ERROR: ${command} ${args.join(' ')}: ${message}`.trim());
+        view.webview.postMessage({ type: 'toolExecResult', id, command, error: message });
     }
 }
 

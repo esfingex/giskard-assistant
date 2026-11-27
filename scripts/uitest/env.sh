@@ -119,6 +119,13 @@ PY
         say "       cerrá esa instancia o usá otro CDP_PORT"
         return 1
     fi
+    # Perfil del harness: conexión al proveedor falso habilitada. Sin esto un
+    # perfil nuevo arranca con giskard-sys y el chat no tiene modelos.
+    if [ "${SKIP_PROVIDER:-0}" != "1" ]; then
+        PROFILE_DIR="$PROFILE_DIR" PROVIDER_PORT="$PROVIDER_PORT" \
+            node "$ROOT/scripts/uitest/seed-profile.mjs" | tee -a "$LOG"
+    fi
+
     say "lanzando VS Code (perfil del harness)"
     export DISPLAY=:0
     # lock viejo tras un kill -9: VS Code se queda esperando el Singleton
@@ -150,10 +157,20 @@ PY
 
     say "abriendo el chat por CDP (sin tocar el foco del operador)"
     # La vista del sidebar puede quedar oculta en un perfil restaurado; la
-    # pestaña de editor siempre se resuelve.
-    (cd "$ROOT" && CDP_PORT="$CDP_PORT" node scripts/uitest/keys.mjs palette \
-        "Giskard Assistant: Open Chat in Editor Tab" >/dev/null 2>&1)
-    sleep 6
+    # pestaña de editor siempre se resuelve. Hook oculto primero (determinista),
+    # paleta como fallback.
+    if ! (cd "$ROOT" && CDP_PORT="$CDP_PORT" node scripts/uitest/open-chat.mjs >/dev/null 2>&1); then
+        (cd "$ROOT" && CDP_PORT="$CDP_PORT" node scripts/uitest/keys.mjs palette \
+            "Giskard Assistant: Open Chat in Editor Tab" >/dev/null 2>&1)
+    fi
+    # Esperar a que el panel de editor exista como webview (además del sidebar).
+    # Sin esto el verificador se conecta al sidebar oculto y no llega el prompt.
+    for _ in $(seq 1 20); do
+        N=$(curl -s -m 2 "http://127.0.0.1:${CDP_PORT}/json/list" | grep -c '"type": "iframe"')
+        [ "$N" -ge 2 ] && break
+        sleep 1
+    done
+    sleep 3
 
     # Chequeo acotado: no abrir WebSockets desde el shell (eso colgaba el script).
     if curl -s -m 3 "http://127.0.0.1:${CDP_PORT}/json/list" | grep -q '"type": "iframe"'; then
