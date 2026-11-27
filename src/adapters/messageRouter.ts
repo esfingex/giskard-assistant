@@ -13,7 +13,6 @@
 import * as vscode from 'vscode';
 import * as fs from 'fs';
 import * as path from 'path';
-import { getPeakInfo, isOfficialDeepSeekApi } from '../core/deepseekPeak';
 import { recordDiag } from '../core/chatDiagnostics';
 import { appendAppLog } from '../core/appLog';
 import { WebviewToHostMessage } from '../core/webviewContract';
@@ -97,26 +96,9 @@ export function setWebviewMessageListener(webview: vscode.Webview, deps: ChatRou
         try {
             switch (data.type) {
                 case 'sendPrompt': {
-                    // Regla del usuario (2026-09-09): DeepSeek oficial solo en off-peak.
-                    // Wave 106: sólo aplica a api.deepseek.com. Un "deepseek-*"
-                    // servido por OpenCode Go / OpenRouter / NIM no tiene peak.
-                    const group = deps.stateCtx().modelConnectionMap.get(String(data.model || ''));
-                    const connInfo = group
-                        ? { tag: group.connectionTag, url: group.connectionUrl }
-                        : undefined;
-                    if (isOfficialDeepSeekApi(connInfo)) {
-                        const peak = getPeakInfo();
-                        if (peak.isPeak) {
-                            const choice = await vscode.window.showWarningMessage(
-                                `Horario PEAK de DeepSeek API (ventanas 01:00-04:00 y 06:00-10:00 UTC, lun-vie). Proxima transicion: ${peak.nextTransitionUtc} UTC. Las corridas pagadas en peak cuestan mas.`,
-                                { modal: true },
-                                'Continuar de todos modos'
-                            );
-                            if (choice !== 'Continuar de todos modos') {
-                                break;
-                            }
-                        }
-                    }
+                    // Wave 106b (decisión del operador): sin aviso de horario
+                    // peak. Cada usuario administra sus costos; el modal
+                    // interrumpía el envío sin aportar al flujo.
                     resetVerifyIterations();
                     appendAppLog(
                         `prompt: model=${data.model || 'auto'} tab=${data.tabId || '_main'} ` +

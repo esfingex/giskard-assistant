@@ -13,5 +13,3 @@ export async function fetchDeepseekModels(
 ): Promise<string[]> {
     return await fetchOpenAiCompatibleModels(baseUrl, apiKey);
 }
-
-export { getPeakInfo, isOfficialDeepSeekApi, type PeakInfo } from '../deepseekPeak';
