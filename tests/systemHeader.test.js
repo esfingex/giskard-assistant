@@ -61,5 +61,9 @@ test('wave 040: .giskard/instructions.md se inyecta con las reglas del proyecto'
         path.join(__dirname, '..', 'src', 'adapters', 'agentLoopProject.ts'),
         'utf8'
     );
-    assert.match(loopSrc, /\.giskard\/instructions\.md/, 'la ventana de instrucciones entra por loadProjectRules');
+    assert.match(
+        loopSrc,
+        /\.giskard\/instructions\.md/,
+        'la ventana de instrucciones entra por loadProjectRules'
+    );
 });

@@ -8,8 +8,12 @@ const path = require('node:path');
 const os = require('node:os');
 const fs = require('node:fs');
 
-const { isSensitivePath, isPathInside, isBlockedWorkspacePath, isAllowedProjectRulePath } =
-    require('../out/core/security.js');
+const {
+    isSensitivePath,
+    isPathInside,
+    isBlockedWorkspacePath,
+    isAllowedProjectRulePath
+} = require('../out/core/security.js');
 
 test('secretos: .env, claves y credenciales quedan bloqueados', () => {
     const blocked = [
@@ -90,18 +94,12 @@ test('artefactos: bloqueo por segmento, no por substring (wave 052)', () => {
 test('reglas de proyecto: solo realpath dentro del workspace y no sensible (wave 052)', () => {
     const root = path.join(os.tmpdir(), 'giskard-rules-root');
     assert.equal(isAllowedProjectRulePath(root, path.join(root, 'AGENTS.md')), true);
-    assert.equal(
-        isAllowedProjectRulePath(root, path.join(root, '.giskard', 'instructions.md')),
-        true
-    );
+    assert.equal(isAllowedProjectRulePath(root, path.join(root, '.giskard', 'instructions.md')), true);
     // Symlink a un secreto (el adapter resuelve el realpath antes de decidir).
     assert.equal(isAllowedProjectRulePath(root, path.join(root, '.env')), false);
     assert.equal(isAllowedProjectRulePath(root, path.join(root, '.ssh', 'id_rsa')), false);
     // Symlink que sale del workspace, incluso con el prefijo parecido.
-    assert.equal(
-        isAllowedProjectRulePath(root, path.join(root, '..', 'evil', 'AGENTS.md')),
-        false
-    );
+    assert.equal(isAllowedProjectRulePath(root, path.join(root, '..', 'evil', 'AGENTS.md')), false);
     assert.equal(isAllowedProjectRulePath(root, path.join(`${root}-evil`, 'AGENTS.md')), false);
 });
 

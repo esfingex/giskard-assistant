@@ -31,9 +31,7 @@ const sources = walk(path.join(root, 'src'))
     .join('\n');
 
 const declared = pkg.contributes.commands.map((entry) => entry.command);
-const registered = [...sources.matchAll(/registerCommand\(\s*['"]([^'"]+)['"]/g)].map(
-    (match) => match[1]
-);
+const registered = [...sources.matchAll(/registerCommand\(\s*['"]([^'"]+)['"]/g)].map((match) => match[1]);
 
 test('wave 109a: todo comando declarado está registrado', () => {
     const missing = declared.filter((command) => !registered.includes(command));

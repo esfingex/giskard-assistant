@@ -79,5 +79,8 @@ test('wave 076: el scroll ocurre después de pintar, no antes', () => {
     const scrollAt = render.indexOf('followStreamScroll()');
     assert.ok(updateAt > -1 && scrollAt > updateAt, 'primero render, después scroll');
     assert.match(src, /function followStreamScroll\(\)/);
-    assert.match(fs.readFileSync(path.join(root, 'media/chatView.js'), 'utf8'), /distance < 40\) _autoFollowStream = true/);
+    assert.match(
+        fs.readFileSync(path.join(root, 'media/chatView.js'), 'utf8'),
+        /distance < 40\) _autoFollowStream = true/
+    );
 });

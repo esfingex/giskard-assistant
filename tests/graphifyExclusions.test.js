@@ -137,7 +137,10 @@ test('indexa vía /project/map con la fusión de exclusiones y respeta data.data
     assert.ok(body.exclude.includes('dist_especial'), 'patrón de files.exclude fusionado');
     assert.ok(!body.exclude.includes('apagado'), 'files.exclude en false no entra');
 
-    const tokens = messages.filter((m) => m.type === 'streamToken').map((m) => m.token).join('');
+    const tokens = messages
+        .filter((m) => m.type === 'streamToken')
+        .map((m) => m.token)
+        .join('');
     assert.ok(tokens.includes('Indexando estructura del proyecto'), 'token inicial de indexado');
     assert.ok(tokens.includes('mapeado: 8 símbolos'), 'el mensaje reproduce data.data del backend');
     assert.ok(messages.some((m) => m.type === 'streamComplete'));
@@ -163,7 +166,10 @@ test('persiste exclusiones por proyecto con el basename y tolera fallo del endpo
     assert.deepEqual(body.exclude, getExclusionPatterns());
 
     // El fallo de persistencia no rompe ni degrada el indexado
-    const tokens = messages.filter((m) => m.type === 'streamToken').map((m) => m.token).join('');
+    const tokens = messages
+        .filter((m) => m.type === 'streamToken')
+        .map((m) => m.token)
+        .join('');
     assert.ok(tokens.includes('mapeado: 8 símbolos'), 'el indexado sigue OK');
 });
 
@@ -191,7 +197,10 @@ test('el endpoint antiguo /extensions/graphify/run ya no se contacta', async () 
     await settle();
 
     assert.ok(!calls.some((c) => c.url.includes('/extensions/graphify/run')), 'sin llamadas al CLI antiguo');
-    assert.ok(calls.some((c) => c.url.endsWith('/project/map')), 'solo el pipeline nuevo');
+    assert.ok(
+        calls.some((c) => c.url.endsWith('/project/map')),
+        'solo el pipeline nuevo'
+    );
 });
 
 test('red caída → aviso honesto, sin el falso mensaje de éxito', async () => {
@@ -203,7 +212,10 @@ test('red caída → aviso honesto, sin el falso mensaje de éxito', async () =>
     await runGraphify({ view });
     await settle();
 
-    const tokens = messages.filter((m) => m.type === 'streamToken').map((m) => m.token).join('');
+    const tokens = messages
+        .filter((m) => m.type === 'streamToken')
+        .map((m) => m.token)
+        .join('');
     assert.ok(tokens.includes('⚠️'), 'aviso de fallo');
     assert.ok(tokens.includes('No se pudo indexar'), 'explica que nada se indexó');
     assert.ok(!tokens.includes('persistente actualizado'), 'ya no existe el falso positivo de éxito');
@@ -219,7 +231,10 @@ test('respuesta !ok del backend → aviso honesto', async () => {
     await runGraphify({ view });
     await settle();
 
-    const tokens = messages.filter((m) => m.type === 'streamToken').map((m) => m.token).join('');
+    const tokens = messages
+        .filter((m) => m.type === 'streamToken')
+        .map((m) => m.token)
+        .join('');
     assert.ok(tokens.includes('No se pudo indexar'), 'fallo reportado como tal');
     assert.ok(!tokens.includes('persistente actualizado'), 'sin mensaje falso');
 });
@@ -247,7 +262,13 @@ test('wave 026: los patrones con globs no se prometen al índice y se avisa (BCF
     const persistBody = JSON.parse(persistCall.init.body);
     assert.deepEqual(persistBody.exclude, ['node_modules', 'logs/2023']);
 
-    const tokens = messages.filter((m) => m.type === 'streamToken').map((m) => m.token).join('');
-    assert.ok(tokens.includes('*.log') && tokens.includes('NO aplican'), 'aviso honesto del patrón no aplicable');
+    const tokens = messages
+        .filter((m) => m.type === 'streamToken')
+        .map((m) => m.token)
+        .join('');
+    assert.ok(
+        tokens.includes('*.log') && tokens.includes('NO aplican'),
+        'aviso honesto del patrón no aplicable'
+    );
     assert.ok(tokens.includes('mapeado: 8 símbolos'), 'el indexado sigue OK');
 });

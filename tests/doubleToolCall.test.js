@@ -25,11 +25,7 @@ test('wave 075: recupera TODOS los tool calls sin cierre', () => {
     const actions = parsed.toolCalls.map((c) => c.action);
     assert.ok(actions.includes('write_file'), 'la escritura no se debe perder');
     assert.ok(actions.includes('run_in_terminal'), 'el segundo tag también se recupera');
-    assert.equal(
-        sandbox.canonicalToolAction('run_in_terminal'),
-        'exec',
-        'el dispatcher lo normaliza a exec'
-    );
+    assert.equal(sandbox.canonicalToolAction('run_in_terminal'), 'exec', 'el dispatcher lo normaliza a exec');
     const write = parsed.toolCalls.find((c) => c.action === 'write_file');
     assert.equal(write.path, 'stats.py');
     assert.match(String(write.content), /count_pages|contar_paginas|Total de páginas/);

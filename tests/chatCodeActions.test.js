@@ -76,10 +76,7 @@ const sandbox = {
     }
 };
 vm.createContext(sandbox);
-vm.runInContext(
-    fs.readFileSync(path.join(root, 'media', 'chatUtils.js'), 'utf8'),
-    sandbox
-);
+vm.runInContext(fs.readFileSync(path.join(root, 'media', 'chatUtils.js'), 'utf8'), sandbox);
 
 function codeBlock(codeText, className, inThinking) {
     const code = makeNode('code', { innerText: codeText, className: className || '' });
@@ -97,9 +94,7 @@ function hasApplyBar(container) {
 }
 
 test('attachCodeBlockActions: código dentro del razonamiento no ofrece aplicar', () => {
-    const container = answerWith([
-        codeBlock('linea 1\nlinea 2\nlinea 3\nlinea 4', 'language-ts', true)
-    ]);
+    const container = answerWith([codeBlock('linea 1\nlinea 2\nlinea 3\nlinea 4', 'language-ts', true)]);
     sandbox.attachCodeBlockActions(container);
     assert.equal(hasApplyBar(container), false);
     assert.equal(
@@ -131,7 +126,11 @@ test('attachCodeBlockActions: bloque con ruta declara un único aplicar', () => 
     assert.equal(bars.length, 1);
     const [btn, hint] = bars[0].children;
     assert.equal(btn.textContent, 'Aplicar bloque');
-    assert.equal(btn.className, 'giskard-btn giskard-btn-primary', 'acción única de la barra = peso primario');
+    assert.equal(
+        btn.className,
+        'giskard-btn giskard-btn-primary',
+        'acción única de la barra = peso primario'
+    );
     assert.equal(hint.textContent, 'src/foo.ts');
     assert.equal(hint.className, 'apply-last-code-hint', 'path como chip legible (badge)');
     assert.doesNotMatch(btn.textContent, /🚀|último/i);
@@ -153,9 +152,7 @@ test('wave 039: prosa previa que menciona un archivo NO hace aplicable el bloque
 });
 
 test('attachCodeBlockActions: un comando shell no se propone como cambio de archivo', () => {
-    const container = answerWith([
-        codeBlock('npm test\nnpm run verify\ngit status', 'language-bash')
-    ]);
+    const container = answerWith([codeBlock('npm test\nnpm run verify\ngit status', 'language-bash')]);
     sandbox.attachCodeBlockActions(container);
     assert.equal(hasApplyBar(container), false);
 });

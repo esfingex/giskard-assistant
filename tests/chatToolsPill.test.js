@@ -35,7 +35,13 @@ const sandbox = {
     }
 };
 vm.createContext(sandbox);
-for (const file of ['chatUtils.js', 'chatToolParser.js', 'chatToolApproval.js', 'chatWebTools.js', 'chatTools.js']) {
+for (const file of [
+    'chatUtils.js',
+    'chatToolParser.js',
+    'chatToolApproval.js',
+    'chatWebTools.js',
+    'chatTools.js'
+]) {
     vm.runInContext(fs.readFileSync(path.join(root, 'media', file), 'utf8'), sandbox);
 }
 

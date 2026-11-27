@@ -51,6 +51,13 @@ function setupWorkspace() {
         'a-research',
         '---\nname: autoresearch\ndescription:Investiga temas en profundidad.\n---\nCuerpo B'
     );
+    // Wave 119: skill ANIDADA a profundidad 2 (caso real de gaoyuan.skills-vscode)
+    mkSkill(
+        root,
+        '.agents/skills',
+        'pack-grande/.claude/skills/banner',
+        '---\nname: banner-design\ndescription: Diseña banners para campañas.\n---\n'
+    );
     mkSkill(root, '.agents/skills', 'broken-sin-frontmatter', '# solo markdown, sin frontmatter');
     mkSkill(root, '.agents/skills', 'broken-sin-name', '---\ndescription: sin nombre\n---\n');
     mkSkill(
@@ -65,11 +72,11 @@ function setupWorkspace() {
 test('collectWorkspaceSkills: escanea carpetas, salta rotos, ordena y dedup', async () => {
     const root = setupWorkspace();
     const entries = await ws.collectWorkspaceSkills(root);
-    assert.equal(entries.length, 3); // 2 de .agents + 1 de .claude; los 2 rotos fuera
+    assert.equal(entries.length, 4); // 2 + anidada de .agents + 1 de .claude; los 2 rotos fuera
     // orden alfabético por name
     assert.deepEqual(
         entries.map((e) => e.name),
-        ['autoresearch', 'gamma-docs', 'ui-design']
+        ['autoresearch', 'banner-design', 'gamma-docs', 'ui-design']
     );
     // rutas relativas al workspace
     const design = entries.find((e) => e.name === 'ui-design');

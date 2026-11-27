@@ -14,7 +14,14 @@ vm.createContext(sandbox);
 
 // wave E: el código se dividió en chatUtils + chatTools + chatMarkdown
 // (mismo scope global compartido; se cargan en orden como en htmlShell).
-for (const file of ['chatUtils.js', 'chatToolParser.js', 'chatToolApproval.js', 'chatWebTools.js', 'chatTools.js', 'chatMarkdown.js']) {
+for (const file of [
+    'chatUtils.js',
+    'chatToolParser.js',
+    'chatToolApproval.js',
+    'chatWebTools.js',
+    'chatTools.js',
+    'chatMarkdown.js'
+]) {
     const part = fs.readFileSync(path.join(__dirname, '..', 'media', file), 'utf8');
     vm.runInContext(part, sandbox);
 }

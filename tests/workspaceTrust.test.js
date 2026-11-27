@@ -25,10 +25,7 @@ test('wave 078: el bloqueo por trust deja rastro en el log', () => {
 });
 
 test('wave 078: la tuerca recibe el estado de trust del host', () => {
-    assert.match(
-        read('src/adapters/permissionSettingsHandlers.ts'),
-        /trusted: vscode\.workspace\.isTrusted/
-    );
+    assert.match(read('src/adapters/permissionSettingsHandlers.ts'), /trusted: vscode\.workspace\.isTrusted/);
     assert.match(read('src/core/webviewContract.ts'), /trusted\?: boolean/);
 });
 

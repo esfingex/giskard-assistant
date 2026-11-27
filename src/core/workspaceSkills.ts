@@ -68,16 +68,12 @@ export async function collectWorkspaceSkills(workspaceRoot: string): Promise<Ski
     for (const folder of SKILLS_FOLDERS) {
         const dir = path.join(workspaceRoot, folder);
         if (!fs.existsSync(dir)) continue;
-        let dirents: fs.Dirent[];
-        try {
-            dirents = fs.readdirSync(dir, { withFileTypes: true });
-        } catch {
-            continue;
-        }
-        const subdirs = dirents.filter((e) => e.isDirectory()).map((e) => e.name);
-        for (const sub of subdirs) {
-            const skillMd = path.join(dir, sub, 'SKILL.md');
-            if (!fs.existsSync(skillMd)) continue;
+        // Wave 119: escaneo RECURSIVO (profundidad ≤3) — los gestores como
+        // gaoyuan.skills-vscode instalan skills anidadas (p. ej.
+        // ui-ux-pro-max-skill/.claude/skills/banner-design/SKILL.md).
+        const skillFiles: string[] = [];
+        walkSkillMds(dir, 0, skillFiles);
+        for (const skillMd of skillFiles) {
             try {
                 const parsed = parseFrontmatter(fs.readFileSync(skillMd, 'utf-8'));
                 if (!parsed || seen.has(parsed.name)) continue;
@@ -95,6 +91,22 @@ export async function collectWorkspaceSkills(workspaceRoot: string): Promise<Ski
     entries.sort((a, b) => a.name.localeCompare(b.name));
     cache = { root: workspaceRoot, at: Date.now(), entries };
     return entries;
+}
+
+/** Recolecta SKILL.md recursivamente con tope de profundidad. */
+function walkSkillMds(dir: string, depth: number, out: string[]): void {
+    if (depth > 5) return;
+    let dirents: fs.Dirent[];
+    try {
+        dirents = fs.readdirSync(dir, { withFileTypes: true });
+    } catch {
+        return;
+    }
+    for (const d of dirents) {
+        const full = path.join(dir, d.name);
+        if (d.isDirectory()) walkSkillMds(full, depth + 1, out);
+        else if (d.name === 'SKILL.md') out.push(full);
+    }
 }
 
 /** Arma el bloque de índice para el system prompt ('' si no hay skills). */

@@ -35,12 +35,16 @@ test('paridad: budget identico a la formula pre-refactor en todos los casos', ()
     for (const [model, overrides, defaultNumPredict] of CASES) {
         const expected = oldFormula(model, overrides, defaultNumPredict);
         const got = ab.calculateLoopBudget(model, overrides, defaultNumPredict);
-        assert.deepStrictEqual(got, {
-            numCtx: expected.numCtx,
-            predictBudget: expected.predictBudget,
-            margin: expected.margin,
-            inputBudget: expected.inputBudget
-        }, `paridad fallida para ${model} ${JSON.stringify(overrides)} default=${defaultNumPredict}`);
+        assert.deepStrictEqual(
+            got,
+            {
+                numCtx: expected.numCtx,
+                predictBudget: expected.predictBudget,
+                margin: expected.margin,
+                inputBudget: expected.inputBudget
+            },
+            `paridad fallida para ${model} ${JSON.stringify(overrides)} default=${defaultNumPredict}`
+        );
     }
 });
 
@@ -66,7 +70,10 @@ test('el caller del chat documenta su default (8192)', () => {
     const manager = ab.calculateLoopBudget('modelo-a', {}, 4096);
     assert.notEqual(chat.predictBudget, manager.predictBudget);
     assert.match(
-        require('node:fs').readFileSync(path.join(__dirname, '..', 'src', 'adapters', 'agentLoop.ts'), 'utf8'),
+        require('node:fs').readFileSync(
+            path.join(__dirname, '..', 'src', 'adapters', 'agentLoop.ts'),
+            'utf8'
+        ),
         /calculateLoopBudget\(\s*model,\s*\{[^}]*\},\s*8192\s*\)/m
     );
 });

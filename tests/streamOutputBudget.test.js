@@ -13,7 +13,11 @@ const cw = require(path.join(__dirname, '..', 'out', 'core', 'contextWindow.js')
 test('ventana 128k: default 16384 (no 4096) — el 550B ya no amputa el informe', () => {
     cw.setModelContextWindow('nemotron-ultra-test', 128000);
     assert.equal(cw.streamOutputBudget(128000), 16384);
-    assert.equal(cw.streamOutputBudget(128000, 4096), 16384, 'el default combinado NO es decisión del operador');
+    assert.equal(
+        cw.streamOutputBudget(128000, 4096),
+        16384,
+        'el default combinado NO es decisión del operador'
+    );
 });
 
 test('ventanas chicas: escala 8192 (16k+) y cap mitad-de-ventana domina en 4k/2k', () => {
@@ -25,7 +29,11 @@ test('ventanas chicas: escala 8192 (16k+) y cap mitad-de-ventana domina en 4k/2k
 
 test('override explícito > default: se respeta, acotado al cap', () => {
     assert.equal(cw.streamOutputBudget(128000, 6144), 6144, 'el operador pidió 6144 → 6144');
-    assert.equal(cw.streamOutputBudget(128000, 99000), 16384, 'clamp al cap (50% de 256k → 128k… cap 16k para 128k)');
+    assert.equal(
+        cw.streamOutputBudget(128000, 99000),
+        16384,
+        'clamp al cap (50% de 256k → 128k… cap 16k para 128k)'
+    );
     cw.setModelContextWindow('small-override-test', 8192);
     assert.equal(cw.streamOutputBudget(8192, 6000), 4096, 'override clamp al cap de ventana (4096)');
 });

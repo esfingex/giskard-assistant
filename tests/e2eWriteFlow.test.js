@@ -108,7 +108,14 @@ function loadWebview() {
         flushToolBatch: () => feedback.push({ flush: true })
     };
     vm.createContext(sandbox);
-    for (const file of ['chatUtils.js', 'chatToolParser.js', 'chatToolApproval.js', 'chatWebTools.js', 'chatTools.js', 'chatToolResults.js']) {
+    for (const file of [
+        'chatUtils.js',
+        'chatToolParser.js',
+        'chatToolApproval.js',
+        'chatWebTools.js',
+        'chatTools.js',
+        'chatToolResults.js'
+    ]) {
         vm.runInContext(fs.readFileSync(path.join(root, 'media', file), 'utf8'), sandbox);
     }
     return { sandbox, messages, posted, feedback };

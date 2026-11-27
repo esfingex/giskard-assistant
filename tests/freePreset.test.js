@@ -20,7 +20,7 @@ const vscodeMock = {
     workspace: {
         workspaceFolders: [{ uri: { fsPath: '/tmp/ws' }, name: 'ws', index: 0 }],
         getConfiguration: () => ({ get: (_k, d) => d, update: async () => {} }),
-        onDidChangeConfiguration: () => ({ dispose(){} })
+        onDidChangeConfiguration: () => ({ dispose() {} })
     },
     window: {
         showInformationMessage: async (...args) => {
@@ -34,14 +34,18 @@ const vscodeMock = {
         }
     },
     EventEmitter: class {
-        constructor() { this._listeners = new Set(); }
+        constructor() {
+            this._listeners = new Set();
+        }
         get event() {
             return (listener) => {
                 this._listeners.add(listener);
                 return { dispose: () => this._listeners.delete(listener) };
             };
         }
-        fire(value) { this._listeners.forEach((l) => l(value)); }
+        fire(value) {
+            this._listeners.forEach((l) => l(value));
+        }
         dispose() {}
     },
     ThemeIcon: class {},
@@ -51,7 +55,7 @@ const vscodeMock = {
     commands: {
         registerCommand: (id, fn) => {
             handlers[id] = fn;
-            return { dispose(){} };
+            return { dispose() {} };
         },
         executeCommand: async () => {}
     }
@@ -65,7 +69,9 @@ function makeContext(initial = {}) {
     return {
         globalState: {
             get: (key, fallback) => (state.has(key) ? state.get(key) : fallback),
-            update: async (key, value) => { state.set(key, value); },
+            update: async (key, value) => {
+                state.set(key, value);
+            },
             keys: () => [...state.keys()],
             setKeysForSync: () => {}
         },
@@ -110,10 +116,10 @@ function makeHarness() {
     const store = new ConnectionStore(makeContext({ [ENABLED]: [], [ACTIVE]: 'org/base:free' }));
     const ctx = {
         store,
-        localModelsTree: { refresh(){} },
-        remoteConnsTree: { refresh(){} },
-        fileExclusionsTree: { refresh(){} },
-        modelSettingsProvider: { refresh(){} },
+        localModelsTree: { refresh() {} },
+        remoteConnsTree: { refresh() {} },
+        fileExclusionsTree: { refresh() {} },
+        modelSettingsProvider: { refresh() {} },
         provider: { refreshState: async () => {} }
     };
     registerTreeCommands(ctx);

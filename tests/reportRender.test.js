@@ -97,7 +97,10 @@ test('wave 031: el bold a mitad de frase já no se rompe por el split de listas'
     const line = 'Final validation: 4.5**%** cap **5. Revisar** done. middle **(p.ej., "x")**.';
     const html = sandbox.formatMarkdown(line);
     assert.ok(/<strong>5\. Revisar<\/strong>/.test(html), 'el bold del item numerado queda parseado');
-    assert.ok(!/<strong>[^<]*\n/.test(html) && !/<br\s*\/?>\s*<strong>5/.test(html), 'sin newline insertado a mitad de bold');
+    assert.ok(
+        !/<strong>[^<]*\n/.test(html) && !/<br\s*\/?>\s*<strong>5/.test(html),
+        'sin newline insertado a mitad de bold'
+    );
     // El único `**` restante es basura del MODELO (4.5**%** — CommonMark no
     // abre bold ahí), no daño del pipeline; el test solo exige que el
     // render no pierda strong legítimos.

@@ -12,13 +12,34 @@ function createRouter() {
     const calls = [];
 
     const providers = {
-        nvidia: async (url, apiKey) => { calls.push({ prov: 'nvidia', url, apiKey }); return ['nv-model-1']; },
-        deepseek: async (url, apiKey) => { calls.push({ prov: 'deepseek', url, apiKey }); return ['ds-model-1']; },
-        kimi: async (url, apiKey) => { calls.push({ prov: 'kimi', url, apiKey }); return ['kimi-model-1']; },
-        qwen: async (url, apiKey) => { calls.push({ prov: 'qwen', url, apiKey }); return ['qwen-model-1']; },
-        openrouter: async (url, apiKey) => { calls.push({ prov: 'openrouter', url, apiKey }); return ['or-model-1']; },
-        giskardSys: async (url) => { calls.push({ prov: 'giskard-sys', url }); return ['gs-model-1']; },
-        ollama: async (url) => { calls.push({ prov: 'ollama', url }); return ['ollama-model-1']; },
+        nvidia: async (url, apiKey) => {
+            calls.push({ prov: 'nvidia', url, apiKey });
+            return ['nv-model-1'];
+        },
+        deepseek: async (url, apiKey) => {
+            calls.push({ prov: 'deepseek', url, apiKey });
+            return ['ds-model-1'];
+        },
+        kimi: async (url, apiKey) => {
+            calls.push({ prov: 'kimi', url, apiKey });
+            return ['kimi-model-1'];
+        },
+        qwen: async (url, apiKey) => {
+            calls.push({ prov: 'qwen', url, apiKey });
+            return ['qwen-model-1'];
+        },
+        openrouter: async (url, apiKey) => {
+            calls.push({ prov: 'openrouter', url, apiKey });
+            return ['or-model-1'];
+        },
+        giskardSys: async (url) => {
+            calls.push({ prov: 'giskard-sys', url });
+            return ['gs-model-1'];
+        },
+        ollama: async (url) => {
+            calls.push({ prov: 'ollama', url });
+            return ['ollama-model-1'];
+        }
     };
 
     async function route(url, tag, apiKey, connType) {
@@ -54,8 +75,7 @@ function createRouter() {
         const cleanUrl = (url || '').toLowerCase();
         if (cleanUrl.includes(':3500') || cleanTag.includes('giskard'))
             return await providers.giskardSys(url);
-        if (cleanUrl.includes(':11434') || cleanTag.includes('ollama'))
-            return await providers.ollama(url);
+        if (cleanUrl.includes(':11434') || cleanTag.includes('ollama')) return await providers.ollama(url);
 
         // Default fallback
         let models = await providers.nvidia(url, apiKey);
@@ -153,16 +173,29 @@ test('router: connType=remote busca en cascada nvidia→deepseek→kimi→qwen c
 
     async function routeWithSpies(url, tag, apiKey, connType) {
         const cleanTag = (tag || '').toLowerCase().trim();
-        if (cleanTag.includes('nvidia')) { spyCalls.push('nvidia-direct'); return ['nv']; }
-        if (cleanTag.includes('deepseek')) { spyCalls.push('deepseek-direct'); return ['ds']; }
-        if (cleanTag.includes('kimi')) { spyCalls.push('kimi-direct'); return ['kimi']; }
-        if (cleanTag.includes('qwen')) { spyCalls.push('qwen-direct'); return ['qwen']; }
+        if (cleanTag.includes('nvidia')) {
+            spyCalls.push('nvidia-direct');
+            return ['nv'];
+        }
+        if (cleanTag.includes('deepseek')) {
+            spyCalls.push('deepseek-direct');
+            return ['ds'];
+        }
+        if (cleanTag.includes('kimi')) {
+            spyCalls.push('kimi-direct');
+            return ['kimi'];
+        }
+        if (cleanTag.includes('qwen')) {
+            spyCalls.push('qwen-direct');
+            return ['qwen'];
+        }
 
         if (connType === 'remote') {
             spyCalls.push('nvidia-cascade'); /* returns [] */
             spyCalls.push('deepseek-cascade'); /* returns [] */
             spyCalls.push('kimi-cascade'); /* returns [] */
-            spyCalls.push('qwen-cascade'); return ['qwen-model'];
+            spyCalls.push('qwen-cascade');
+            return ['qwen-model'];
         }
         return [];
     }

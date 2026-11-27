@@ -41,9 +41,7 @@ function readAll(dir, filter, acc = []) {
 const contractSrc =
     fs.readFileSync(path.join(root, 'src/core/webviewContract.ts'), 'utf8') +
     fs.readFileSync(path.join(root, 'src/core/webviewContractToHost.ts'), 'utf8');
-const contractTypes = new Set(
-    [...contractSrc.matchAll(/type:\s*'([a-zA-Z]+)'/g)].map(m => m[1])
-);
+const contractTypes = new Set([...contractSrc.matchAll(/type:\s*'([a-zA-Z]+)'/g)].map((m) => m[1]));
 assert.ok(contractTypes.size > 40, 'el contrato debe definir los dos union completos');
 
 /** Collect `type: 'x'` sent inside postMessage payloads (bounded lookahead window). */

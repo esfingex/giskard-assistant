@@ -25,8 +25,7 @@ test('messagesTokenCost: suma el coste de todos los mensajes', { skip }, () => {
         { role: 'system', content: 'a'.repeat(32) },
         { role: 'user', content: 'b'.repeat(64) }
     ];
-    const expected =
-        cw.estimateTokens(messages[0].content) + cw.estimateTokens(messages[1].content);
+    const expected = cw.estimateTokens(messages[0].content) + cw.estimateTokens(messages[1].content);
     assert.equal(cw.messagesTokenCost(messages), expected);
 });
 

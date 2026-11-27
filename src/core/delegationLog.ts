@@ -31,12 +31,7 @@ export function startDelegation(prompt: string, model?: string): string {
     return id;
 }
 
-export function endDelegation(
-    id: string,
-    status: 'ok' | 'error',
-    sessionID?: string,
-    chars?: number
-): void {
+export function endDelegation(id: string, status: 'ok' | 'error', sessionID?: string, chars?: number): void {
     const entry = log.find((e) => e.id === id);
     if (!entry) return;
     entry.status = status;

@@ -37,7 +37,10 @@ test('toolContextShare: remoto conserva historial (35%), giskard-sys no (75%)', 
 test('resolveToolContextTokens: automático remoto = 35% del prompt disponible', () => {
     const maxCtx = cw.getModelMaxContextWindow('modelo-remoto-desconocido');
     const prompt = cw.promptTokenBudget(maxCtx, cw.outputTokenBudget(maxCtx));
-    assert.equal(tb.resolveToolContextTokens('modelo-remoto-desconocido', undefined, 0.35), Math.floor(prompt * 0.35));
+    assert.equal(
+        tb.resolveToolContextTokens('modelo-remoto-desconocido', undefined, 0.35),
+        Math.floor(prompt * 0.35)
+    );
     assert.ok(tb.resolveToolContextTokens('modelo-remoto-desconocido', undefined, 0.35) > 40000);
 });
 
@@ -76,10 +79,7 @@ test('resolveToolContextTokens: modelos pequeños no bajan de 768 tokens', () =>
 test('estimador JS del webview = estimador TS del host', () => {
     const sandbox = { acquireVsCodeApi: () => ({ postMessage: () => {} }), console };
     vm.createContext(sandbox);
-    vm.runInContext(
-        fs.readFileSync(path.join(__dirname, '..', 'media', 'chatUtils.js'), 'utf8'),
-        sandbox
-    );
+    vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'media', 'chatUtils.js'), 'utf8'), sandbox);
 
     const samples = [
         '',

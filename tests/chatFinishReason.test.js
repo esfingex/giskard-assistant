@@ -28,10 +28,17 @@ test('Anthropic: message_delta.stop_reason max_tokens → finish', () => {
 });
 
 test('stop normal end_turn también viaja — el caller decide qué avisar', () => {
-    const open = transport.parseChatSseData('openai', JSON.stringify({ choices: [{ delta: {}, finish_reason: 'stop' }] }));
+    const open = transport.parseChatSseData(
+        'openai',
+        JSON.stringify({ choices: [{ delta: {}, finish_reason: 'stop' }] })
+    );
     const anthro = transport.parseChatSseData(
         'anthropic',
-        JSON.stringify({ type: 'message_delta', delta: { stop_reason: 'end_turn' }, usage: { output_tokens: 10 } })
+        JSON.stringify({
+            type: 'message_delta',
+            delta: { stop_reason: 'end_turn' },
+            usage: { output_tokens: 10 }
+        })
     );
     assert.equal(open.finish, 'stop');
     assert.equal(anthro.finish, 'end_turn');

@@ -18,10 +18,7 @@ const ROOT = path.join(__dirname, '..');
 const loadPrompt = () => import('../evals/lib/prompt.mjs');
 const loadChecks = () => import('../evals/lib/checks.mjs');
 
-const productPrompt = fs.readFileSync(
-    path.join(ROOT, 'src', 'adapters', 'promptBuilder.ts'),
-    'utf8'
-);
+const productPrompt = fs.readFileSync(path.join(ROOT, 'src', 'adapters', 'promptBuilder.ts'), 'utf8');
 
 test('drift guard: el protocolo del eval existe en el prompt real del producto', async () => {
     const { EVAL_SYSTEM_PROMPT } = await loadPrompt();

@@ -16,10 +16,7 @@ test('isolate=false: continuidad por pestaña, byte-idéntico a pre-wave', () =>
 });
 
 test('isolate=true: compuesto pestaña::modelo::proveedor normalizado', () => {
-    assert.equal(
-        h.buildTabHistoryKey('tab-1', 'DeepSeek/X', 'NVIDIA ', true),
-        'tab-1::deepseek/x::nvidia'
-    );
+    assert.equal(h.buildTabHistoryKey('tab-1', 'DeepSeek/X', 'NVIDIA ', true), 'tab-1::deepseek/x::nvidia');
     assert.equal(
         h.buildTabHistoryKey('tab-1', 'deepseek/x', 'nvidia', true),
         'tab-1::deepseek/x::nvidia',

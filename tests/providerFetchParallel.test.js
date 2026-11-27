@@ -31,11 +31,9 @@ Module._load = function (request, parent, isMain) {
     return originalLoad.call(this, request, parent, isMain);
 };
 
-const {
-    fetchModelsForProvider,
-    clearNvidiaModelCache,
-    clearOpenRouterModelCache
-} = require(path.join(__dirname, '..', 'out', 'core', 'providers', 'index.js'));
+const { fetchModelsForProvider, clearNvidiaModelCache, clearOpenRouterModelCache } = require(
+    path.join(__dirname, '..', 'out', 'core', 'providers', 'index.js')
+);
 Module._load = originalLoad;
 
 /** Los caches de sesión must die entre tests (nvidia + openrouter). */
@@ -76,7 +74,10 @@ test('prioridad: el primer fetcher no-vacío EN ORDEN gana, aunque todos respond
     // El ganador es el resultado del PRIMER fetcher del orden (custom sobre
     // {base}/v1/models, llamada 1), no el de un slot posterior.
     assert.match(models[0], /^C1-/, 'gana el slot 1 (custom), no un posterior');
-    assert.ok(seen.some((u) => u.includes('/v1/models')), 'custom pidió /v1/models');
+    assert.ok(
+        seen.some((u) => u.includes('/v1/models')),
+        'custom pidió /v1/models'
+    );
     assert.ok(seen.length >= 6, 'los 6 fetchers corrieron en paralelo');
 });
 
@@ -92,7 +93,10 @@ test('prioridad con vacío en el slot 1: gana la PRIMERA respuesta no-vacía del
     // ('/models', que responde NVX): su lista final fue la primera no-vacía
     // del orden — y ningún slot posterior (M2..M5) la pisó.
     assert.equal(models[0], 'NVX', 'gana el primer slot no-vacío del orden');
-    assert.ok(models.every((m) => m === 'NVX'), 'un solo proveedor ganó la respuesta');
+    assert.ok(
+        models.every((m) => m === 'NVX'),
+        'un solo proveedor ganó la respuesta'
+    );
 });
 
 test('todas las requests fallan: [] sin lanzar (allSettled tolerante)', async () => {

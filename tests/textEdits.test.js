@@ -8,7 +8,15 @@ const path = require('node:path');
 
 const te = require(path.join(__dirname, '..', 'out', 'core', 'textEdits.js'));
 
-const SOURCE = ['export function a() {', '    return 1;', '}', '', 'export function b() {', '    return 1;', '}'].join('\n');
+const SOURCE = [
+    'export function a() {',
+    '    return 1;',
+    '}',
+    '',
+    'export function b() {',
+    '    return 1;',
+    '}'
+].join('\n');
 
 test('reemplazo único: exacto byte a byte (indentación incluida)', () => {
     const res = te.applyTextReplacement(SOURCE, 'export function a() {', 'export function aX() {');

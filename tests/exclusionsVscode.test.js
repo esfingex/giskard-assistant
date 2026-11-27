@@ -53,7 +53,8 @@ test.after(() => {
 });
 
 test('las entradas objeto de files.exclude se aplanan por su clave', () => {
-    filesExclude = { '**/*.js': { when: '$(basename).js' }, '**/.cache': true, 'apagado': false };    setConnectionStore({
+    filesExclude = { '**/*.js': { when: '$(basename).js' }, '**/.cache': true, apagado: false };
+    setConnectionStore({
         getAll: () => [],
         getActive: () => null,
         getExclusionPatterns: () => []

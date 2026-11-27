@@ -44,6 +44,11 @@ test('wave 088: una tool inexistente en el servidor reporta error, no cuelga', a
 });
 
 test('wave 088: flattenMcpContent une bloques de texto', () => {
-    const text = mcp.flattenMcpContent({ content: [{ type: 'text', text: 'uno' }, { type: 'text', text: 'dos' }] });
+    const text = mcp.flattenMcpContent({
+        content: [
+            { type: 'text', text: 'uno' },
+            { type: 'text', text: 'dos' }
+        ]
+    });
     assert.equal(text, 'uno\ndos');
 });

@@ -19,26 +19,14 @@ const secrets = { get: async (ref) => keys[ref] || null };
 
 test('tag exacto: devuelve la key y URL de esa conexión', async () => {
     const cache = new Map();
-    const result = await resolveApiKeyForTag(
-        connections,
-        connections[1],
-        secrets,
-        cache,
-        'nvidia'
-    );
+    const result = await resolveApiKeyForTag(connections, connections[1], secrets, cache, 'nvidia');
     assert.equal(result.apiKey, 'nvapi-key');
     assert.equal(result.url, 'https://nvidia.example');
 });
 
 test('tag sin key: falla cerrado aunque la conexión activa tenga una key', async () => {
     const cache = new Map();
-    const result = await resolveApiKeyForTag(
-        connections,
-        connections[1],
-        secrets,
-        cache,
-        'deepseek'
-    );
+    const result = await resolveApiKeyForTag(connections, connections[1], secrets, cache, 'deepseek');
     assert.equal(result, null, 'no debe usar la key de openrouter/nvidia');
 });
 
