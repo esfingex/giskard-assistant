@@ -18,6 +18,7 @@ import { clampToolRounds, DEFAULT_MAX_TOOL_ROUNDS } from '../core/toolBudget';
 import { runAgentLoopCore, toolTargetOf } from '../core/agentLoopCore';
 import { runLocalCommand } from '../core/localExec';
 import { executeReadOnlyTool } from './toolHandlers';
+import { skillsIndexForChat } from '../core/workspaceSkills';
 import { setAgentActivity, clearAgentActivity } from './statusBar';
 import { errMsg } from '../core/errMsg';
 
@@ -136,9 +137,16 @@ export async function agentLoopOllama(
     try {
         // Wave 056: el protocolo de delegación solo existe en el loop local y
         // solo si el operador lo habilitó; el webview remoto no lo ve.
-        const systemWithDelegation = opencodeDelegationEnabled()
-            ? `${system}\n\n${OPENCODE_DELEGATION_PROTOCOL}`
-            : system;
+        // Wave 109: índice de skills del workspace (gaoyuan.skills-vscode y
+        // otros gestores) — cacheado, '' si no hay skills o setting apagado.
+        const skillsBlock = await skillsIndexForChat();
+        const systemWithDelegation = [
+            system,
+            skillsBlock,
+            opencodeDelegationEnabled() ? OPENCODE_DELEGATION_PROTOCOL : null
+        ]
+            .filter(Boolean)
+            .join('\n\n');
         const result = await runAgentLoopCore(
             {
                 streamChat: (messages) => ctx.streamChat(messages, model, ollamaUrl, tabId),

@@ -34,6 +34,7 @@ import { registerTreeCommands } from './adapters/treeCommands';
 import { registerChatCommands, passiveStartupCheck } from './adapters/chatCommands';
 import { registerDiagnosticsCommands } from './adapters/diagnosticsCommands';
 import { errMsg } from './core/errMsg';
+import { collectWorkspaceSkills, invalidateSkillsCache } from './core/workspaceSkills';
 
 export async function activate(context: vscode.ExtensionContext) {
     console.log('🚀 Giskard Assistant v4.2.0 activada (GPL-3.0)');
@@ -82,6 +83,18 @@ export async function activate(context: vscode.ExtensionContext) {
 
     // 1.1 Adapter de Comandos Sandbox
     registerSandboxCommands(context);
+
+    // Wave 109: re-escaneo manual de skills del workspace (sin reabrir el chat)
+    context.subscriptions.push(
+        vscode.commands.registerCommand('giskard-assistant.rescanWorkspaceSkills', async () => {
+            invalidateSkillsCache();
+            const root = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+            const found = root ? (await collectWorkspaceSkills(root)).length : 0;
+            vscode.window.showInformationMessage(
+                `✓ Skills del workspace re-escaneadas: ${found} encontradas.`
+            );
+        })
+    );
 
     // 2. Adapters de comandos (conexiones, MCP, árboles, chat)
     context.subscriptions.push(

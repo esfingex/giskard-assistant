@@ -1,565 +1,574 @@
 {
-  "name": "giskard-assistant",
-  "displayName": "Giskard Assistant \u2014 Local AI Connector",
-  "description": "Asistente IA para VSCode con soporte nativo para Ollama local, NVIDIA NIM, DeepSeek, Moonshot Kimi, Qwen y conector opcional Giskard-Sys con Sandbox Jail.",
-  "version": "0.9.0",
-  "preview": true,
-  "publisher": "giskard",
-  "icon": "resources/icon.png",
-  "repository": {
-    "type": "git",
-    "url": "https://github.com/esfingex/giskard-assistant"
-  },
-  "license": "GPL-3.0",
-  "engines": {
-    "vscode": "^1.80.0",
-    "node": ">=18.0.0"
-  },
-  "categories": [
-    "Machine Learning",
-    "Programming Languages",
-    "Other"
-  ],
-  "main": "./out/extension.js",
-  "capabilities": {
-    "untrustedWorkspaces": {
-      "supported": "limited",
-      "description": "En un workspace no confiable se deshabilitan exec/write/edit, el inline completion remoto y las settings de seguridad aportadas por el workspace.",
-      "restrictedConfigurations": [
-        "giskard-assistant.connectorUrl",
-        "giskard-assistant.clientToken",
-        "giskard-assistant.toolPermissions",
-        "giskard-assistant.workspaceSandbox",
-        "giskard-assistant.allowedWriteRoots",
-        "giskard-assistant.inlineCompletionAllowRemote",
-        "giskard-assistant.opencodeDelegation.enabled"
-      ]
-    }
-  },
-  "scripts": {
-    "compile": "tsc -p ./",
-    "clean": "node -e \"require('fs').rmSync('out', { recursive: true, force: true })\"",
-    "test": "node --test tests/*.test.js",
-    "e2e:core": "node --test tests/e2eCore.test.js",
-    "size": "node scripts/check-file-size.mjs --strict",
-    "eval": "node evals/run.mjs",
-    "eval:stub": "node evals/run.mjs --stub",
-    "verify": "npm run compile && npm run format:check && npm run lint && npm run size && npm run eval:stub && npm test",
-    "package": "npm run clean && npm run compile && npx --yes @vscode/vsce package --no-dependencies",
-    "lint": "eslint src/",
-    "lint:fix": "eslint src/ --fix",
-    "format": "prettier --write src/ media/",
-    "format:check": "prettier --check src/ media/",
-    "ui:scenario": "node scripts/uitest/run-scenario.mjs",
-    "ui:record": "node scripts/uitest/fake-provider.mjs --record --dir tests/cassettes --port 4010",
-    "ui:replay": "node scripts/uitest/fake-provider.mjs --replay --dir tests/cassettes --port 4010",
-    "ui:verify": "node scripts/uitest/verify-run.mjs",
-    "ui:doctor": "node scripts/uitest/input-doctor.mjs",
-    "ui:demo": "bash scripts/uitest/demo.sh",
-    "ui:env": "bash scripts/uitest/env.sh"
-  },
-  "activationEvents": [
-    "onView:giskard.chatView",
-    "onView:giskard-local-models",
-    "onView:giskard-remote-connections",
-    "onView:giskard-model-settings",
-    "onView:giskard-mcp-servers",
-    "onView:giskard-file-exclusions",
-    "onView:giskard-theme-palette"
-  ],
-  "contributes": {
-    "viewsContainers": {
-      "activitybar": [
-        {
-          "id": "giskard-explorer",
-          "title": "Giskard",
-          "icon": "giskard.svg"
-        }
-      ]
+    "name": "giskard-assistant",
+    "displayName": "Giskard Assistant — Local AI Connector",
+    "description": "Asistente IA para VSCode con soporte nativo para Ollama local, NVIDIA NIM, DeepSeek, Moonshot Kimi, Qwen y conector opcional Giskard-Sys con Sandbox Jail.",
+    "version": "0.9.0",
+    "preview": true,
+    "publisher": "giskard",
+    "icon": "resources/icon.png",
+    "repository": {
+        "type": "git",
+        "url": "https://github.com/esfingex/giskard-assistant"
     },
-    "views": {
-      "giskard-explorer": [
-        {
-          "id": "giskard-local-models",
-          "name": "Active LLM Models",
-          "icon": "$(server-environment)"
-        },
-        {
-          "id": "giskard-remote-connections",
-          "name": "AI Connections & Providers",
-          "icon": "$(cloud)"
-        },
-        {
-          "id": "giskard-model-settings",
-          "name": "\u2699\ufe0f Model Settings",
-          "type": "webview"
-        },
-        {
-          "id": "giskard-mcp-servers",
-          "name": "\ud83d\udee0\ufe0f MCP Servers & Tools",
-          "icon": "$(tools)"
-        },
-        {
-          "id": "giskard-file-exclusions",
-          "name": "\ud83d\udeab File Exclusions & Gitignore",
-          "icon": "$(exclude)"
-        },
-        {
-          "id": "giskard-theme-palette",
-          "name": "\ud83c\udfa8 Visual Palette & UI Theme",
-          "icon": "$(symbol-color)"
-        },
-        {
-          "id": "giskard.chatView",
-          "name": "\ud83d\udcac Giskard Assistant Chat",
-          "type": "webview"
-        }
-      ]
+    "license": "GPL-3.0",
+    "engines": {
+        "vscode": "^1.80.0",
+        "node": ">=18.0.0"
     },
-    "commands": [
-      {
-        "command": "giskard-assistant.showDiagnostics",
-        "title": "Giskard: Diagn\u00f3sticos del chat (TTFB, cortes, errores)",
-        "category": "Giskard"
-      },
-      {
-        "command": "giskard-assistant.editAssistantInstructions",
-        "title": "Giskard: Instrucciones del asistente (abrir/editar .giskard/instructions.md)",
-        "category": "Giskard"
-      },
-      {
-        "command": "giskard-assistant.toggleConnectionActive",
-        "title": "Enable / Disable AI Connection",
-        "icon": "$(sync)"
-      },
-      {
-        "command": "giskard-assistant.removeLocalModelTree",
-        "title": "Remove / Unload Model",
-        "icon": "$(trash)"
-      },
-      {
-        "command": "giskard-assistant.clearEnabledModels",
-        "title": "\ud83e\uddf9 Vaciar modelos habilitados",
-        "icon": "$(clear-all)",
-        "category": "Giskard"
-      },
-      {
-        "command": "giskard-assistant.clearUnavailableModels",
-        "title": "\u267b\ufe0f Reactivar modelos no disponibles",
-        "icon": "$(refresh)",
-        "category": "Giskard"
-      },
-      {
-        "command": "giskard-assistant.presetFreeModels",
-        "title": "\ud83c\udf81 Preset modelos gratis (:free)",
-        "icon": "$(star-full)",
-        "category": "Giskard"
-      },
-      {
-        "command": "giskard-assistant.revertLastAiChange",
-        "title": "\u21a9\ufe0f Revertir \u00faltimo cambio de IA",
-        "icon": "$(discard)",
-        "category": "Giskard"
-      },
-      {
-        "command": "giskard-assistant.addModelOrConnection",
-        "title": "\u2795 Add / Pull AI Model (Ollama / Remote / Giskard-Sys)",
-        "icon": "$(add)"
-      },
-      {
-        "command": "giskard-assistant.removeRemoteConnectionTree",
-        "title": "Delete AI Connection",
-        "icon": "$(trash)"
-      },
-      {
-        "command": "giskard-assistant.addRemoteConnectionTree",
-        "title": "\u2795 Add AI Connection (Remote/Local)",
-        "icon": "$(add)"
-      },
-      {
-        "command": "giskard-assistant.addMcpServerTree",
-        "title": "\u2795 Add MCP Server",
-        "icon": "$(add)"
-      },
-      {
-        "command": "giskard-assistant.testMcpServerTree",
-        "title": "\ud83e\uddea Test MCP Connection & Discover Tools",
-        "icon": "$(beaker)"
-      },
-      {
-        "command": "giskard-assistant.removeMcpServerTree",
-        "title": "Delete MCP Server",
-        "icon": "$(trash)"
-      },
-      {
-        "command": "giskard-assistant.toggleMcpServerTree",
-        "title": "Enable / Disable MCP Server",
-        "icon": "$(sync)"
-      },
-      {
-        "command": "giskard-assistant.toggleMcpToolTree",
-        "title": "Enable / Disable MCP Tool",
-        "icon": "$(sync)"
-      },
-      {
-        "command": "giskard-assistant.addExclusionPatternTree",
-        "title": "\u2795 Add Exclusion Pattern",
-        "icon": "$(add)"
-      },
-      {
-        "command": "giskard-assistant.removeExclusionPatternTree",
-        "title": "Delete Exclusion Pattern",
-        "icon": "$(trash)"
-      },
-      {
-        "command": "giskard-assistant.selectThemeTree",
-        "title": "Apply Visual Theme",
-        "icon": "$(color-mode)"
-      },
-      {
-        "command": "giskard-assistant.newChatContext",
-        "title": "New Chat Context (\ud83d\udcac\u2728)",
-        "icon": "$(comment-discussion)"
-      },
-      {
-        "command": "giskard-assistant.openSettingsModal",
-        "title": "Open Configuration Settings",
-        "icon": "$(settings-gear)"
-      },
-      {
-        "command": "giskard-assistant.toggleModelForChat",
-        "title": "Toggle Model for Chat (Multi-Select)",
-        "icon": "$(check)"
-      },
-      {
-        "command": "giskard-assistant.manageApiKey",
-        "title": "Manage API Keys & Auth Tokens",
-        "icon": "$(key)"
-      },
-      {
-        "command": "giskard-assistant.filterCapabilities",
-        "title": "Filter Models by Capability (\ud83e\udde0 \ud83d\udee0\ufe0f \ud83d\udc41\ufe0f \ud83e\udde9)",
-        "icon": "$(filter)"
-      },
-      {
-        "command": "giskard-assistant.searchModels",
-        "title": "Search Models by Name",
-        "icon": "$(search)"
-      },
-      {
-        "command": "giskard-assistant.addServer",
-        "title": "Add AI Server / Connection",
-        "icon": "$(add)"
-      },
-      {
-        "command": "giskard-assistant.refreshTree",
-        "title": "Refresh Servers & Models",
-        "icon": "$(refresh)"
-      },
-      {
-        "command": "giskard-assistant.openChat",
-        "title": "Giskard Assistant: Open Chat in Primary Sidebar",
-        "icon": "$(robot)"
-      },
-      {
-        "command": "giskard-assistant.openChatRight",
-        "title": "Giskard Assistant: Open Chat in Secondary Sidebar",
-        "icon": "$(robot)"
-      },
-      {
-        "command": "giskard-assistant.openChatTab",
-        "title": "Giskard Assistant: Open Chat in Editor Tab",
-        "icon": "$(split-horizontal)"
-      },
-      {
-        "command": "giskard-assistant.syncState",
-        "title": "Giskard Assistant: Synchronize State"
-      },
-      {
-        "command": "giskard-assistant.listSandbox",
-        "title": "Giskard-Sys: List Sandbox Files"
-      },
-      {
-        "command": "giskard-assistant.readSandboxFile",
-        "title": "Giskard-Sys: Read File from Sandbox"
-      },
-      {
-        "command": "giskard-assistant.attachCodeToChat",
-        "title": "Giskard Assistant: Attach Selected Code to Chat (Ctrl+Shift+L)",
-        "icon": "$(code)"
-      },
-      {
-        "command": "giskard-assistant.delegateToOpenCode",
-        "title": "Giskard Assistant: Delegate Task to OpenCode (read-only)",
-        "icon": "$(rocket)"
-      }
+    "categories": [
+        "Machine Learning",
+        "Programming Languages",
+        "Other"
     ],
-    "keybindings": [
-      {
-        "command": "giskard-assistant.attachCodeToChat",
-        "key": "ctrl+shift+l",
-        "when": "editorTextFocus"
-      }
-    ],
-    "configuration": {
-      "title": "Giskard Assistant",
-      "properties": {
-        "giskard-assistant.connectorUrl": {
-          "type": "string",
-          "scope": "machine",
-          "default": "http://localhost:3500",
-          "description": "Backend API URL for Giskard Assistant."
-        },
-        "giskard-assistant.clientId": {
-          "type": "string",
-          "default": "giskard-assistant",
-          "description": "Client identifier sent in X-Client-Id header."
-        },
-        "giskard-assistant.clientToken": {
-          "type": "string",
-          "scope": "machine",
-          "default": "",
-          "description": "Token for Giskard-Sys auth_mode=strict. If set, sent as X-Client-Token header in all Giskard-Sys calls (must match client_tokens in ~/.giskard/config.json)."
-        },
-        "giskard-assistant.workspaceSandbox": {
-          "type": "boolean",
-          "scope": "machine",
-          "default": true,
-          "description": "Sandbox del workspace: las tools del agente (read/write/glob) solo pueden tocar archivos dentro del directorio del workspace y exec corre en una jaula bubblewrap (solo workspace + sistema en lectura). Bloquea rutas absolutas externas y traversal '../'."
-        },
-        "giskard-assistant.allowedWriteRoots": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          },
-          "scope": "machine",
-          "default": [],
-          "description": "Ra\u00edces absolutas extra permitidas para las tools (adem\u00e1s del workspace). Se resuelven con realpath y no pueden ser rutas sensibles. Vac\u00edo = solo el workspace."
-        },
-        "giskard-assistant.toolPermissions": {
-          "type": "string",
-          "scope": "machine",
-          "enum": [
-            "ask",
-            "auto"
-          ],
-          "enumDescriptions": [
-            "Pedir permiso con tarjeta antes de cada escritura de archivo o comando",
-            "Ejecutar sin pedir permiso (confianza total \u2014 \u00fasalo solo en workspaces desechables)"
-          ],
-          "default": "ask",
-          "description": "Permisos de las herramientas del agente: aprobar cada write_file/exec (ask) o confianza total (auto)."
-        },
-        "giskard-assistant.isolateHistoryByModel": {
-          "type": "boolean",
-          "default": false,
-          "description": "Historial aislado por modelo y conexi\u00f3n: cambiar de modelo (o de empresa) en una pesta\u00f1a arranca un hilo nuevo sin el contexto de los anteriores. Con false (default) las pesta\u00f1as comparten continuidad como siempre (handoff entre modelos)."
-        },
-        "giskard-assistant.toolApprovalTimeout": {
-          "type": "number",
-          "default": 0,
-          "minimum": 0,
-          "maximum": 3600,
-          "description": "Segundos antes del auto-descarte de las tarjetas de aprobaci\u00f3n (write_file/edit_file/exec). 0 (default) = la tarjeta espera SIN l\u00edmite hasta que decidas. Si configuras N, se descarta sola a los N segundos y el modelo recibe el rechazo."
-        },
-        "giskard-assistant.autoCheckAfterWrite": {
-          "type": "boolean",
-          "default": false,
-          "description": "Chequeo autom\u00e1tico tras cada escritura exitosa: corre el checker del proyecto (node --check, tsc, cargo check, go vet, python ast) y devuelve el resultado real al modelo para que corrija si falla."
-        },
-        "giskard-assistant.checkTimeoutSec": {
-          "type": "number",
-          "default": 180,
-          "minimum": 5,
-          "maximum": 900,
-          "description": "Segundos m\u00e1ximos por chequeo del proyecto (tool check)."
-        },
-        "giskard-assistant.diagnostics": {
-          "type": "boolean",
-          "default": false,
-          "description": "Diagn\u00f3sticos locales del streaming (TTFB, finish_reason, errores, tokens estimados) en el canal 'Giskard Diagnostics'. Todo queda en memoria local; nada sale de tu m\u00e1quina."
-        },
-        "giskard-assistant.maxToolRounds": {
-          "type": "number",
-          "default": 24,
-          "minimum": 1,
-          "maximum": 50,
-          "description": "Tope de seguridad de rondas autom\u00e1ticas de tools por mensaje del usuario. El l\u00edmite real es el presupuesto de tokens (maxToolContextTokens); este fusible solo corta bucles patol\u00f3gicos."
-        },
-        "giskard-assistant.maxToolContextTokens": {
-          "type": "number",
-          "default": 0,
-          "minimum": 0,
-          "maximum": 200000,
-          "description": "Tope de tokens para el contexto acumulado de tools en cada ronda. 0 = autom\u00e1tico seg\u00fan la ventana del modelo (35% en proveedores remotos, 75% en giskard-sys)."
-        },
-        "giskard-assistant.opencodeDelegation.enabled": {
-          "type": "boolean",
-          "scope": "machine",
-          "default": false,
-          "description": "Habilita la delegaci\u00f3n de tareas de solo lectura a un subagente OpenCode local (modelos free-tier incluidos). Requiere que OpenCode est\u00e9 corriendo; el subagente no puede editar archivos ni ejecutar shell."
-        },
-        "giskard-assistant.opencodeDelegation.model": {
-          "type": "string",
-          "scope": "machine",
-          "default": "",
-          "description": "Modelo de OpenCode para la delegaci\u00f3n: id (beam-free) o provider/id (opencode-go/beam-free). Vac\u00edo = modelo default de OpenCode."
-        },
-        "giskard-assistant.opencodeDelegation.timeoutSeconds": {
-          "type": "number",
-          "scope": "machine",
-          "default": 180,
-          "minimum": 15,
-          "maximum": 900,
-          "description": "Timeout de una delegaci\u00f3n a OpenCode. Al vencer se interrumpe la sesi\u00f3n y se borra."
-        },
-        "giskard-assistant.defaultModel": {
-          "type": "string",
-          "default": "auto",
-          "description": "Default selected model in chat ('auto' detects first available active model)."
-        },
-        "giskard-assistant.autoSync": {
-          "type": "boolean",
-          "default": true,
-          "description": "Automatic synchronization of state and models."
-        },
-        "giskard-assistant.mcpConfigPath": {
-          "type": "string",
-          "default": "./mcp_conf.js",
-          "description": "Path to MCP servers configuration file (mcp_conf.js or config.json, relative to workspace root)."
-        },
-        "giskard-assistant.ollama.enabled": {
-          "type": "boolean",
-          "default": true,
-          "description": "Enable Direct Local Ollama Mode (http://localhost:11434)."
-        },
-        "giskard-assistant.giskardSys.enabled": {
-          "type": "boolean",
-          "default": false,
-          "description": "Enable optional Giskard-Sys Backend Connector (http://localhost:3500) for Sandbox Jail, exec and workspace mounting."
-        },
-        "giskard-assistant.ollamaBaseUrl": {
-          "type": "string",
-          "default": "http://localhost:11434",
-          "description": "Base URL of local Ollama instance."
-        },
-        "giskard-assistant.language": {
-          "type": "string",
-          "enum": [
-            "en",
-            "es"
-          ],
-          "default": "en",
-          "description": "Interface language for Giskard Assistant (en: English [default], es: Spanish)."
-        },
-        "giskard-assistant.inlineCompletionModel": {
-          "type": "string",
-          "default": "",
-          "description": "Model ID for inline code completions (Ghost Text / FIM). Leave empty to use the default (qwen2.5-coder:1.5b)."
-        },
-        "giskard-assistant.inlineCompletionAllowRemote": {
-          "type": "boolean",
-          "scope": "machine",
-          "default": false,
-          "description": "Permitir que el inline completion env\u00ede fragmentos de c\u00f3digo a proveedores remotos. Con false (default) solo usa Ollama local (o giskard-sys local en 127.0.0.1)."
+    "main": "./out/extension.js",
+    "capabilities": {
+        "untrustedWorkspaces": {
+            "supported": "limited",
+            "description": "En un workspace no confiable se deshabilitan exec/write/edit, el inline completion remoto y las settings de seguridad aportadas por el workspace.",
+            "restrictedConfigurations": [
+                "giskard-assistant.connectorUrl",
+                "giskard-assistant.clientToken",
+                "giskard-assistant.toolPermissions",
+                "giskard-assistant.workspaceSandbox",
+                "giskard-assistant.allowedWriteRoots",
+                "giskard-assistant.inlineCompletionAllowRemote",
+                "giskard-assistant.opencodeDelegation.enabled"
+            ]
         }
-      }
     },
-    "menus": {
-      "view/title": [
-        {
-          "command": "giskard-assistant.clearEnabledModels",
-          "when": "view == giskard-local-models",
-          "group": "navigation@5"
+    "scripts": {
+        "compile": "tsc -p ./",
+        "clean": "node -e \"require('fs').rmSync('out', { recursive: true, force: true })\"",
+        "test": "node --test tests/*.test.js",
+        "e2e:core": "node --test tests/e2eCore.test.js",
+        "size": "node scripts/check-file-size.mjs --strict",
+        "eval": "node evals/run.mjs",
+        "eval:stub": "node evals/run.mjs --stub",
+        "verify": "npm run compile && npm run format:check && npm run lint && npm run size && npm run eval:stub && npm test",
+        "package": "npm run clean && npm run compile && npx --yes @vscode/vsce package --no-dependencies",
+        "lint": "eslint src/",
+        "lint:fix": "eslint src/ --fix",
+        "format": "prettier --write src/ media/",
+        "format:check": "prettier --check src/ media/",
+        "ui:scenario": "node scripts/uitest/run-scenario.mjs",
+        "ui:record": "node scripts/uitest/fake-provider.mjs --record --dir tests/cassettes --port 4010",
+        "ui:replay": "node scripts/uitest/fake-provider.mjs --replay --dir tests/cassettes --port 4010",
+        "ui:verify": "node scripts/uitest/verify-run.mjs",
+        "ui:doctor": "node scripts/uitest/input-doctor.mjs",
+        "ui:demo": "bash scripts/uitest/demo.sh",
+        "ui:env": "bash scripts/uitest/env.sh"
+    },
+    "activationEvents": [
+        "onView:giskard.chatView",
+        "onView:giskard-local-models",
+        "onView:giskard-remote-connections",
+        "onView:giskard-model-settings",
+        "onView:giskard-mcp-servers",
+        "onView:giskard-file-exclusions",
+        "onView:giskard-theme-palette"
+    ],
+    "contributes": {
+        "viewsContainers": {
+            "activitybar": [
+                {
+                    "id": "giskard-explorer",
+                    "title": "Giskard",
+                    "icon": "giskard.svg"
+                }
+            ]
         },
-        {
-          "command": "giskard-assistant.newChatContext",
-          "when": "view == giskard-local-models",
-          "group": "navigation@1"
+        "views": {
+            "giskard-explorer": [
+                {
+                    "id": "giskard-local-models",
+                    "name": "Active LLM Models",
+                    "icon": "$(server-environment)"
+                },
+                {
+                    "id": "giskard-remote-connections",
+                    "name": "AI Connections & Providers",
+                    "icon": "$(cloud)"
+                },
+                {
+                    "id": "giskard-model-settings",
+                    "name": "⚙️ Model Settings",
+                    "type": "webview"
+                },
+                {
+                    "id": "giskard-mcp-servers",
+                    "name": "🛠️ MCP Servers & Tools",
+                    "icon": "$(tools)"
+                },
+                {
+                    "id": "giskard-file-exclusions",
+                    "name": "🚫 File Exclusions & Gitignore",
+                    "icon": "$(exclude)"
+                },
+                {
+                    "id": "giskard-theme-palette",
+                    "name": "🎨 Visual Palette & UI Theme",
+                    "icon": "$(symbol-color)"
+                },
+                {
+                    "id": "giskard.chatView",
+                    "name": "💬 Giskard Assistant Chat",
+                    "type": "webview"
+                }
+            ]
         },
-        {
-          "command": "giskard-assistant.filterCapabilities",
-          "when": "view == giskard-local-models",
-          "group": "navigation@2"
+        "commands": [
+            {
+                "command": "giskard-assistant.showDiagnostics",
+                "title": "Giskard: Diagnósticos del chat (TTFB, cortes, errores)",
+                "category": "Giskard"
+            },
+            {
+                "command": "giskard-assistant.editAssistantInstructions",
+                "title": "Giskard: Instrucciones del asistente (abrir/editar .giskard/instructions.md)",
+                "category": "Giskard"
+            },
+            {
+                "command": "giskard-assistant.toggleConnectionActive",
+                "title": "Enable / Disable AI Connection",
+                "icon": "$(sync)"
+            },
+            {
+                "command": "giskard-assistant.removeLocalModelTree",
+                "title": "Remove / Unload Model",
+                "icon": "$(trash)"
+            },
+            {
+                "command": "giskard-assistant.clearEnabledModels",
+                "title": "🧹 Vaciar modelos habilitados",
+                "icon": "$(clear-all)",
+                "category": "Giskard"
+            },
+            {
+                "command": "giskard-assistant.clearUnavailableModels",
+                "title": "♻️ Reactivar modelos no disponibles",
+                "icon": "$(refresh)",
+                "category": "Giskard"
+            },
+            {
+                "command": "giskard-assistant.presetFreeModels",
+                "title": "🎁 Preset modelos gratis (:free)",
+                "icon": "$(star-full)",
+                "category": "Giskard"
+            },
+            {
+                "command": "giskard-assistant.revertLastAiChange",
+                "title": "↩️ Revertir último cambio de IA",
+                "icon": "$(discard)",
+                "category": "Giskard"
+            },
+            {
+                "command": "giskard-assistant.addModelOrConnection",
+                "title": "➕ Add / Pull AI Model (Ollama / Remote / Giskard-Sys)",
+                "icon": "$(add)"
+            },
+            {
+                "command": "giskard-assistant.removeRemoteConnectionTree",
+                "title": "Delete AI Connection",
+                "icon": "$(trash)"
+            },
+            {
+                "command": "giskard-assistant.addRemoteConnectionTree",
+                "title": "➕ Add AI Connection (Remote/Local)",
+                "icon": "$(add)"
+            },
+            {
+                "command": "giskard-assistant.addMcpServerTree",
+                "title": "➕ Add MCP Server",
+                "icon": "$(add)"
+            },
+            {
+                "command": "giskard-assistant.testMcpServerTree",
+                "title": "🧪 Test MCP Connection & Discover Tools",
+                "icon": "$(beaker)"
+            },
+            {
+                "command": "giskard-assistant.removeMcpServerTree",
+                "title": "Delete MCP Server",
+                "icon": "$(trash)"
+            },
+            {
+                "command": "giskard-assistant.toggleMcpServerTree",
+                "title": "Enable / Disable MCP Server",
+                "icon": "$(sync)"
+            },
+            {
+                "command": "giskard-assistant.toggleMcpToolTree",
+                "title": "Enable / Disable MCP Tool",
+                "icon": "$(sync)"
+            },
+            {
+                "command": "giskard-assistant.addExclusionPatternTree",
+                "title": "➕ Add Exclusion Pattern",
+                "icon": "$(add)"
+            },
+            {
+                "command": "giskard-assistant.removeExclusionPatternTree",
+                "title": "Delete Exclusion Pattern",
+                "icon": "$(trash)"
+            },
+            {
+                "command": "giskard-assistant.selectThemeTree",
+                "title": "Apply Visual Theme",
+                "icon": "$(color-mode)"
+            },
+            {
+                "command": "giskard-assistant.newChatContext",
+                "title": "New Chat Context (💬✨)",
+                "icon": "$(comment-discussion)"
+            },
+            {
+                "command": "giskard-assistant.openSettingsModal",
+                "title": "Open Configuration Settings",
+                "icon": "$(settings-gear)"
+            },
+            {
+                "command": "giskard-assistant.toggleModelForChat",
+                "title": "Toggle Model for Chat (Multi-Select)",
+                "icon": "$(check)"
+            },
+            {
+                "command": "giskard-assistant.manageApiKey",
+                "title": "Manage API Keys & Auth Tokens",
+                "icon": "$(key)"
+            },
+            {
+                "command": "giskard-assistant.filterCapabilities",
+                "title": "Filter Models by Capability (🧠 🛠️ 👁️ 🧩)",
+                "icon": "$(filter)"
+            },
+            {
+                "command": "giskard-assistant.searchModels",
+                "title": "Search Models by Name",
+                "icon": "$(search)"
+            },
+            {
+                "command": "giskard-assistant.addServer",
+                "title": "Add AI Server / Connection",
+                "icon": "$(add)"
+            },
+            {
+                "command": "giskard-assistant.refreshTree",
+                "title": "Refresh Servers & Models",
+                "icon": "$(refresh)"
+            },
+            {
+                "command": "giskard-assistant.openChat",
+                "title": "Giskard Assistant: Open Chat in Primary Sidebar",
+                "icon": "$(robot)"
+            },
+            {
+                "command": "giskard-assistant.openChatRight",
+                "title": "Giskard Assistant: Open Chat in Secondary Sidebar",
+                "icon": "$(robot)"
+            },
+            {
+                "command": "giskard-assistant.openChatTab",
+                "title": "Giskard Assistant: Open Chat in Editor Tab",
+                "icon": "$(split-horizontal)"
+            },
+            {
+                "command": "giskard-assistant.syncState",
+                "title": "Giskard Assistant: Synchronize State"
+            },
+            {
+                "command": "giskard-assistant.listSandbox",
+                "title": "Giskard-Sys: List Sandbox Files"
+            },
+            {
+                "command": "giskard-assistant.readSandboxFile",
+                "title": "Giskard-Sys: Read File from Sandbox"
+            },
+            {
+                "command": "giskard-assistant.attachCodeToChat",
+                "title": "Giskard Assistant: Attach Selected Code to Chat (Ctrl+Shift+L)",
+                "icon": "$(code)"
+            },
+            {
+                "command": "giskard-assistant.delegateToOpenCode",
+                "title": "Giskard Assistant: Delegate Task to OpenCode (read-only)",
+                "icon": "$(rocket)"
+            },
+            {
+                "command": "giskard-assistant.rescanWorkspaceSkills",
+                "title": "Giskard: Re-escanear Skills del Workspace"
+            }
+        ],
+        "keybindings": [
+            {
+                "command": "giskard-assistant.attachCodeToChat",
+                "key": "ctrl+shift+l",
+                "when": "editorTextFocus"
+            }
+        ],
+        "configuration": {
+            "title": "Giskard Assistant",
+            "properties": {
+                "giskard-assistant.connectorUrl": {
+                    "type": "string",
+                    "scope": "machine",
+                    "default": "http://localhost:3500",
+                    "description": "Backend API URL for Giskard Assistant."
+                },
+                "giskard-assistant.clientId": {
+                    "type": "string",
+                    "default": "giskard-assistant",
+                    "description": "Client identifier sent in X-Client-Id header."
+                },
+                "giskard-assistant.clientToken": {
+                    "type": "string",
+                    "scope": "machine",
+                    "default": "",
+                    "description": "Token for Giskard-Sys auth_mode=strict. If set, sent as X-Client-Token header in all Giskard-Sys calls (must match client_tokens in ~/.giskard/config.json)."
+                },
+                "giskard-assistant.workspaceSandbox": {
+                    "type": "boolean",
+                    "scope": "machine",
+                    "default": true,
+                    "description": "Sandbox del workspace: las tools del agente (read/write/glob) solo pueden tocar archivos dentro del directorio del workspace y exec corre en una jaula bubblewrap (solo workspace + sistema en lectura). Bloquea rutas absolutas externas y traversal '../'."
+                },
+                "giskard-assistant.allowedWriteRoots": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "scope": "machine",
+                    "default": [],
+                    "description": "Raíces absolutas extra permitidas para las tools (además del workspace). Se resuelven con realpath y no pueden ser rutas sensibles. Vacío = solo el workspace."
+                },
+                "giskard-assistant.toolPermissions": {
+                    "type": "string",
+                    "scope": "machine",
+                    "enum": [
+                        "ask",
+                        "auto"
+                    ],
+                    "enumDescriptions": [
+                        "Pedir permiso con tarjeta antes de cada escritura de archivo o comando",
+                        "Ejecutar sin pedir permiso (confianza total — úsalo solo en workspaces desechables)"
+                    ],
+                    "default": "ask",
+                    "description": "Permisos de las herramientas del agente: aprobar cada write_file/exec (ask) o confianza total (auto)."
+                },
+                "giskard-assistant.isolateHistoryByModel": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "Historial aislado por modelo y conexión: cambiar de modelo (o de empresa) en una pestaña arranca un hilo nuevo sin el contexto de los anteriores. Con false (default) las pestañas comparten continuidad como siempre (handoff entre modelos)."
+                },
+                "giskard-assistant.toolApprovalTimeout": {
+                    "type": "number",
+                    "default": 0,
+                    "minimum": 0,
+                    "maximum": 3600,
+                    "description": "Segundos antes del auto-descarte de las tarjetas de aprobación (write_file/edit_file/exec). 0 (default) = la tarjeta espera SIN límite hasta que decidas. Si configuras N, se descarta sola a los N segundos y el modelo recibe el rechazo."
+                },
+                "giskard-assistant.autoCheckAfterWrite": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "Chequeo automático tras cada escritura exitosa: corre el checker del proyecto (node --check, tsc, cargo check, go vet, python ast) y devuelve el resultado real al modelo para que corrija si falla."
+                },
+                "giskard-assistant.checkTimeoutSec": {
+                    "type": "number",
+                    "default": 180,
+                    "minimum": 5,
+                    "maximum": 900,
+                    "description": "Segundos máximos por chequeo del proyecto (tool check)."
+                },
+                "giskard-assistant.workspaceSkills": {
+                    "type": "boolean",
+                    "default": true,
+                    "description": "Wave 109: inyectar el índice de skills del workspace (.agents/skills/, .claude/skills/, etc.) en el system prompt del chat, para que el modelo conectado las vea y las siga. El cuerpo completo de cada skill se lee on-demand vía tool bridge."
+                },
+                "giskard-assistant.diagnostics": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "Diagnósticos locales del streaming (TTFB, finish_reason, errores, tokens estimados) en el canal 'Giskard Diagnostics'. Todo queda en memoria local; nada sale de tu máquina."
+                },
+                "giskard-assistant.maxToolRounds": {
+                    "type": "number",
+                    "default": 24,
+                    "minimum": 1,
+                    "maximum": 50,
+                    "description": "Tope de seguridad de rondas automáticas de tools por mensaje del usuario. El límite real es el presupuesto de tokens (maxToolContextTokens); este fusible solo corta bucles patológicos."
+                },
+                "giskard-assistant.maxToolContextTokens": {
+                    "type": "number",
+                    "default": 0,
+                    "minimum": 0,
+                    "maximum": 200000,
+                    "description": "Tope de tokens para el contexto acumulado de tools en cada ronda. 0 = automático según la ventana del modelo (35% en proveedores remotos, 75% en giskard-sys)."
+                },
+                "giskard-assistant.opencodeDelegation.enabled": {
+                    "type": "boolean",
+                    "scope": "machine",
+                    "default": false,
+                    "description": "Habilita la delegación de tareas de solo lectura a un subagente OpenCode local (modelos free-tier incluidos). Requiere que OpenCode esté corriendo; el subagente no puede editar archivos ni ejecutar shell."
+                },
+                "giskard-assistant.opencodeDelegation.model": {
+                    "type": "string",
+                    "scope": "machine",
+                    "default": "",
+                    "description": "Modelo de OpenCode para la delegación: id (beam-free) o provider/id (opencode-go/beam-free). Vacío = modelo default de OpenCode."
+                },
+                "giskard-assistant.opencodeDelegation.timeoutSeconds": {
+                    "type": "number",
+                    "scope": "machine",
+                    "default": 180,
+                    "minimum": 15,
+                    "maximum": 900,
+                    "description": "Timeout de una delegación a OpenCode. Al vencer se interrumpe la sesión y se borra."
+                },
+                "giskard-assistant.defaultModel": {
+                    "type": "string",
+                    "default": "auto",
+                    "description": "Default selected model in chat ('auto' detects first available active model)."
+                },
+                "giskard-assistant.autoSync": {
+                    "type": "boolean",
+                    "default": true,
+                    "description": "Automatic synchronization of state and models."
+                },
+                "giskard-assistant.mcpConfigPath": {
+                    "type": "string",
+                    "default": "./mcp_conf.js",
+                    "description": "Path to MCP servers configuration file (mcp_conf.js or config.json, relative to workspace root)."
+                },
+                "giskard-assistant.ollama.enabled": {
+                    "type": "boolean",
+                    "default": true,
+                    "description": "Enable Direct Local Ollama Mode (http://localhost:11434)."
+                },
+                "giskard-assistant.giskardSys.enabled": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "Enable optional Giskard-Sys Backend Connector (http://localhost:3500) for Sandbox Jail, exec and workspace mounting."
+                },
+                "giskard-assistant.ollamaBaseUrl": {
+                    "type": "string",
+                    "default": "http://localhost:11434",
+                    "description": "Base URL of local Ollama instance."
+                },
+                "giskard-assistant.language": {
+                    "type": "string",
+                    "enum": [
+                        "en",
+                        "es"
+                    ],
+                    "default": "en",
+                    "description": "Interface language for Giskard Assistant (en: English [default], es: Spanish)."
+                },
+                "giskard-assistant.inlineCompletionModel": {
+                    "type": "string",
+                    "default": "",
+                    "description": "Model ID for inline code completions (Ghost Text / FIM). Leave empty to use the default (qwen2.5-coder:1.5b)."
+                },
+                "giskard-assistant.inlineCompletionAllowRemote": {
+                    "type": "boolean",
+                    "scope": "machine",
+                    "default": false,
+                    "description": "Permitir que el inline completion envíe fragmentos de código a proveedores remotos. Con false (default) solo usa Ollama local (o giskard-sys local en 127.0.0.1)."
+                }
+            }
         },
-        {
-          "command": "giskard-assistant.searchModels",
-          "when": "view == giskard-local-models",
-          "group": "navigation@3"
-        },
-        {
-          "command": "giskard-assistant.refreshTree",
-          "when": "view == giskard-local-models",
-          "group": "navigation@4"
-        },
-        {
-          "command": "giskard-assistant.addRemoteConnectionTree",
-          "when": "view == giskard-remote-connections",
-          "group": "navigation@1"
-        },
-        {
-          "command": "giskard-assistant.addMcpServerTree",
-          "when": "view == giskard-mcp-servers",
-          "group": "navigation@1"
-        },
-        {
-          "command": "giskard-assistant.addExclusionPatternTree",
-          "when": "view == giskard-file-exclusions",
-          "group": "navigation@1"
+        "menus": {
+            "view/title": [
+                {
+                    "command": "giskard-assistant.clearEnabledModels",
+                    "when": "view == giskard-local-models",
+                    "group": "navigation@5"
+                },
+                {
+                    "command": "giskard-assistant.newChatContext",
+                    "when": "view == giskard-local-models",
+                    "group": "navigation@1"
+                },
+                {
+                    "command": "giskard-assistant.filterCapabilities",
+                    "when": "view == giskard-local-models",
+                    "group": "navigation@2"
+                },
+                {
+                    "command": "giskard-assistant.searchModels",
+                    "when": "view == giskard-local-models",
+                    "group": "navigation@3"
+                },
+                {
+                    "command": "giskard-assistant.refreshTree",
+                    "when": "view == giskard-local-models",
+                    "group": "navigation@4"
+                },
+                {
+                    "command": "giskard-assistant.addRemoteConnectionTree",
+                    "when": "view == giskard-remote-connections",
+                    "group": "navigation@1"
+                },
+                {
+                    "command": "giskard-assistant.addMcpServerTree",
+                    "when": "view == giskard-mcp-servers",
+                    "group": "navigation@1"
+                },
+                {
+                    "command": "giskard-assistant.addExclusionPatternTree",
+                    "when": "view == giskard-file-exclusions",
+                    "group": "navigation@1"
+                }
+            ],
+            "view/item/context": [
+                {
+                    "command": "giskard-assistant.testMcpServerTree",
+                    "when": "view == giskard-mcp-servers && viewItem == mcpServer",
+                    "group": "inline@1"
+                },
+                {
+                    "command": "giskard-assistant.toggleMcpServerTree",
+                    "when": "view == giskard-mcp-servers && viewItem == mcpServer",
+                    "group": "inline@2"
+                },
+                {
+                    "command": "giskard-assistant.removeMcpServerTree",
+                    "when": "view == giskard-mcp-servers && viewItem == mcpServer",
+                    "group": "inline@3"
+                },
+                {
+                    "command": "giskard-assistant.toggleMcpToolTree",
+                    "when": "view == giskard-mcp-servers && viewItem == mcpTool",
+                    "group": "inline"
+                },
+                {
+                    "command": "giskard-assistant.removeExclusionPatternTree",
+                    "when": "view == giskard-file-exclusions && viewItem == exclusionPattern",
+                    "group": "inline"
+                },
+                {
+                    "command": "giskard-assistant.toggleConnectionActive",
+                    "when": "view == giskard-remote-connections && viewItem == remoteConn",
+                    "group": "inline@1"
+                },
+                {
+                    "command": "giskard-assistant.removeRemoteConnectionTree",
+                    "when": "(view == giskard-remote-connections && viewItem == remoteConn) || (view == giskard-local-models && viewItem == connectionHeaderGroup)",
+                    "group": "inline"
+                },
+                {
+                    "command": "giskard-assistant.removeLocalModelTree",
+                    "when": "view == giskard-local-models && (viewItem == enabledLocalModel || viewItem == disabledLocalModel)",
+                    "group": "inline"
+                }
+            ]
         }
-      ],
-      "view/item/context": [
-        {
-          "command": "giskard-assistant.testMcpServerTree",
-          "when": "view == giskard-mcp-servers && viewItem == mcpServer",
-          "group": "inline@1"
-        },
-        {
-          "command": "giskard-assistant.toggleMcpServerTree",
-          "when": "view == giskard-mcp-servers && viewItem == mcpServer",
-          "group": "inline@2"
-        },
-        {
-          "command": "giskard-assistant.removeMcpServerTree",
-          "when": "view == giskard-mcp-servers && viewItem == mcpServer",
-          "group": "inline@3"
-        },
-        {
-          "command": "giskard-assistant.toggleMcpToolTree",
-          "when": "view == giskard-mcp-servers && viewItem == mcpTool",
-          "group": "inline"
-        },
-        {
-          "command": "giskard-assistant.removeExclusionPatternTree",
-          "when": "view == giskard-file-exclusions && viewItem == exclusionPattern",
-          "group": "inline"
-        },
-        {
-          "command": "giskard-assistant.toggleConnectionActive",
-          "when": "view == giskard-remote-connections && viewItem == remoteConn",
-          "group": "inline@1"
-        },
-        {
-          "command": "giskard-assistant.removeRemoteConnectionTree",
-          "when": "(view == giskard-remote-connections && viewItem == remoteConn) || (view == giskard-local-models && viewItem == connectionHeaderGroup)",
-          "group": "inline"
-        },
-        {
-          "command": "giskard-assistant.removeLocalModelTree",
-          "when": "view == giskard-local-models && (viewItem == enabledLocalModel || viewItem == disabledLocalModel)",
-          "group": "inline"
-        }
-      ]
+    },
+    "devDependencies": {
+        "@eslint/js": "^10.0.1",
+        "@types/node": "^18.0.0",
+        "@types/vscode": "^1.80.0",
+        "eslint": "^10.11.0",
+        "eslint-config-prettier": "^10.1.8",
+        "prettier": "^3.9.9",
+        "typescript": "^5.0.0",
+        "typescript-eslint": "^8.70.1"
     }
-  },
-  "devDependencies": {
-    "@eslint/js": "^10.0.1",
-    "@types/node": "^18.0.0",
-    "@types/vscode": "^1.80.0",
-    "eslint": "^10.11.0",
-    "eslint-config-prettier": "^10.1.8",
-    "prettier": "^3.9.9",
-    "typescript": "^5.0.0",
-    "typescript-eslint": "^8.70.1"
-  }
 }
