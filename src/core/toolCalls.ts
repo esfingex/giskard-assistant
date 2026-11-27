@@ -22,6 +22,8 @@ export interface HostToolCall {
     prompt?: string;
     /** Wave 112: URL para web_fetch. */
     url?: string;
+    /** Wave 117: sessionId de OpenCode para CONTINUAR una delegación previa. */
+    sessionId?: string;
     /** Wave 057: ventana de lectura 1-based (inclusive). */
     startLine?: number;
     endLine?: number;

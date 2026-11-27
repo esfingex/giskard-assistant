@@ -96,6 +96,7 @@ export function hostCallFromArgs(tool: string, args: Record<string, unknown>): H
         content: asStr(args.content),
         prompt: asStr(args.prompt),
         url: asStr(args.url),
+        sessionId: asStr(args.session_id ?? args.sessionId),
         startLine: optionalLine(args.start_line ?? args.startLine),
         endLine: optionalLine(args.end_line ?? args.endLine)
     };

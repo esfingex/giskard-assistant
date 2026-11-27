@@ -13,6 +13,7 @@ import { isSensitivePath } from '../core/security';
 import { isBinaryPath } from '../core/fileKind';
 import type { HostToolCall } from '../core/toolCalls';
 import { delegateToOpenCode } from '../core/opencodeDelegation';
+import { endDelegation, startDelegation } from '../core/delegationLog';
 import { formatReadWindow, readLineWindow } from '../core/readWindow';
 import {
     isExcludedUri,
@@ -61,17 +62,24 @@ export async function executeReadOnlyTool(
                 15,
                 Math.min(900, config.get<number>('opencodeDelegation.timeoutSeconds', 180))
             );
+            const delId = startDelegation(prompt, model);
             const result = await delegateToOpenCode({
                 prompt: prompt.slice(0, 8000),
                 directory: folder.uri.fsPath,
                 model,
-                timeoutMs: seconds * 1000
+                timeoutMs: seconds * 1000,
+                sessionID: call.sessionId
             });
             if (!result.ok) {
+                endDelegation(delId, 'error', result.sessionID);
                 return { ok: false, output: `Error delegando a OpenCode: ${result.error}` };
             }
+            endDelegation(delId, 'ok', result.sessionID, (result.text || '').length);
             const label = result.model ? `OpenCode (${result.model})` : 'OpenCode';
-            return { ok: true, output: `[${label} · solo lectura]\n${result.text}` };
+            // Wave 117: el sessionID viaja en la salida para que el modelo
+            // pueda CONTINUAR la sesión (multi-turno) con args.sessionId.
+            const sessionTag = result.sessionID ? ` · ses ${result.sessionID}` : '';
+            return { ok: true, output: `[${label} · solo lectura${sessionTag}]\n${result.text}` };
         }
         if (action === 'read_file') {
             if (isSensitivePath(call.path || '')) {

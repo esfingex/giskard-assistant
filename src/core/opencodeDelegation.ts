@@ -30,6 +30,12 @@ export interface DelegationOptions {
     /** id (beam-free) o provider/id (opencode-go/beam-free); vacío = default. */
     model?: string;
     timeoutMs?: number;
+    /**
+     * Wave 117: continuar una sesión existente en vez de crear una nueva —
+     * multi-turno: el resultado anterior incluye sessionID y el modelo puede
+     * pasarlo de vuelta para seguir el hilo con el subagente.
+     */
+    sessionID?: string;
 }
 
 export interface DelegationResult {
@@ -325,24 +331,38 @@ export async function delegateToOpenCode(
 
     let sessionID: string | undefined;
     try {
-        const model = await resolveModel(service, options.model || '', fetchImpl, timeoutMs);
+        // Wave 117: si viene sessionID, la sesión ya existe — se continúa con
+        // el MISMO modelo/contexto del subagente (multi-turno). Crear solo si
+        // falta.
+        if (options.sessionID) {
+            sessionID = String(options.sessionID);
+        }
+        let modelRef: { id: string; providerID: string } | null | undefined;
+        let modelLabel: string | undefined;
+        if (!sessionID) {
+            const model = await resolveModel(service, options.model || '', fetchImpl, timeoutMs);
+            modelRef = model.ref;
+            modelLabel = model.label;
+        }
 
-        const body: Record<string, unknown> = {
-            agent: 'explore',
-            title: `Giskard delegation: ${prompt.replace(/\s+/g, ' ').slice(0, 70)}`,
-            location: { directory: options.directory },
-            permissions: READ_ONLY_PERMISSIONS
-        };
-        if (model.ref) body.model = model.ref;
+        if (!sessionID) {
+            const body: Record<string, unknown> = {
+                agent: 'explore',
+                title: `Giskard delegation: ${prompt.replace(/\s+/g, ' ').slice(0, 70)}`,
+                location: { directory: options.directory },
+                permissions: READ_ONLY_PERMISSIONS
+            };
+            if (modelRef) body.model = modelRef;
 
-        const created = await requestJson<{ data?: { id?: string } }>(
-            fetchImpl,
-            apiUrl(service, '/api/session'),
-            { method: 'POST', headers, body: JSON.stringify(body) },
-            timeoutMs
-        );
-        sessionID = created?.data?.id;
-        if (!sessionID) throw new Error('OpenCode no devolvió el id de la sesión.');
+            const created = await requestJson<{ data?: { id?: string } }>(
+                fetchImpl,
+                apiUrl(service, '/api/session'),
+                { method: 'POST', headers, body: JSON.stringify(body) },
+                timeoutMs
+            );
+            sessionID = created?.data?.id;
+            if (!sessionID) throw new Error('OpenCode no devolvió el id de la sesión.');
+        }
 
         const text = `${DELEGATION_PREAMBLE}\n${prompt}`;
         await requestJson(
@@ -376,7 +396,7 @@ export async function delegateToOpenCode(
             ok: true,
             text: textOut,
             sessionID,
-            model: model.label,
+            model: modelLabel,
             cost: typeof last?.cost === 'number' ? last.cost : undefined
         };
     } catch (err: unknown) {
