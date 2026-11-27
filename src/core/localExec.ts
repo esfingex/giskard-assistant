@@ -102,6 +102,38 @@ export function normalizeExec(
 }
 
 /**
+ * Wave 114: pistas accionables según la clase de fallo. El agente debe
+ * reaccionar con autonomía (crear/usar venv, instalar deps, corregir
+ * sintaxis) en vez de repetir el mismo comando o quedarse mirando el
+ * traceback. Visto en vivo: exec con pdfplumber sin venv → el modelo no
+ * supo qué hacer con el ModuleNotFoundError.
+ */
+export function execErrorHint(output: string): string | null {
+    const mod = output.match(/ModuleNotFoundError: No module named '([^']+)'/);
+    if (mod) {
+        return (
+            `Módulo '${mod[1]}' no está en el python del sistema. Opciones: ` +
+            `(1) si existe .venv en el workspace, ejecutá .venv/bin/python; ` +
+            `(2) crealo: uv venv && uv pip install ${mod[1]} y luego .venv/bin/python; ` +
+            `(3) si no podés resolverlo, preguntale al operador antes de reintentar.`
+        );
+    }
+    if (/SyntaxError|IndentationError/.test(output)) {
+        return (
+            'El código inline tiene error de sintaxis (¿comentario sin #, indentación ' +
+            'mezclada?): corregí el código del comando y reenvialo; no lo repitas igual.'
+        );
+    }
+    if (/externally-managed-environment|EXTERNALLY-MANAGED/i.test(output)) {
+        return (
+            'El python del sistema es gestionado por la distro (PEP 668): nada de pip ' +
+            'global. Creá un venv (uv venv && uv pip install X) y ejecutá .venv/bin/python.'
+        );
+    }
+    return null;
+}
+
+/**
  * Ejecuta un comando local sin shell. Devuelve stdout+stderr combinado (con
  * tope) y falla con mensaje claro en ENOENT o timeout.
  */
@@ -176,7 +208,13 @@ export function runLocalCommand(
         child.on('close', (code) => {
             clearTimeout(timer);
             if (code === 0) finish({ success: true, output });
-            else finish({ success: false, output, error: `Salió con código ${code}` });
+            // Wave 114: hint accionable según la clase de fallo
+            const hint = execErrorHint(output);
+            finish({
+                success: false,
+                output,
+                error: `Salió con código ${code}` + (hint ? ` — ${hint}` : '')
+            });
         });
     });
 }
