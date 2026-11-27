@@ -60,6 +60,13 @@ export async function streamFromRemoteApi(
 
     const signal = ctx.abortController.signal;
     const endpoint = resolveChatEndpoint(baseUrl, apiKey, ctx.connectionTag, tabId);
+    // Wave 105: evidencia en el log de que el header que exige OpenCode Go
+    // viaja en la request (si no aparece, el build instalado es viejo).
+    if (endpoint.headers['x-opencode-session']) {
+        appendAppLog(
+            `opencode session=${endpoint.headers['x-opencode-session']} ua=${endpoint.headers['User-Agent']}`
+        );
+    }
 
     // Presupuesto por TOKENS (no chars): reserva la salida y reparte el resto
     // entre historial y pregunta actual. Antes los modelos de 4k fallaban y el
