@@ -65,7 +65,9 @@ export async function querySseMcpTools(serverUrl: string): Promise<McpTool[]> {
     const hostUrl = sseUrl.substring(0, sseUrl.indexOf('/sse'));
 
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 6000);
+    // Wave 113: 6s abortaba la primer conexión de servers stdio cuyo npx
+    // tenía que descargar el paquete (~30s). Con caché, spawn <1s.
+    const timeout = setTimeout(() => controller.abort(), 30000);
     try {
         const response = await fetch(sseUrl, {
             headers: { Accept: 'text/event-stream' },
@@ -222,7 +224,7 @@ export async function queryStdioMcpTools(commandOrUrl: string): Promise<McpTool[
             send({ jsonrpc: '2.0', id: 2, method: 'tools/list' });
         };
 
-        const timeout = setTimeout(() => settle([]), 6000);
+        const timeout = setTimeout(() => settle([]), 30000); // wave 113: idem, primer npx descarga
         // Fallback: algunos servidores no responden a initialize pero aceptan
         // tools/list igualmente. Se envía tras 1.5s si no hubo respuesta.
         const initTimer = setTimeout(sendInitializedAndList, 1500);
