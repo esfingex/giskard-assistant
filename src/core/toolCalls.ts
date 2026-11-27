@@ -20,6 +20,8 @@ export interface HostToolCall {
     content?: string;
     /** Wave 056: tarea para `opencode_delegate`. */
     prompt?: string;
+    /** Wave 112: URL para web_fetch. */
+    url?: string;
     /** Wave 057: ventana de lectura 1-based (inclusive). */
     startLine?: number;
     endLine?: number;
@@ -122,6 +124,7 @@ export function extractToolCalls(text: string): HostToolCall[] {
                             query: args.query || obj.query,
                             pattern: args.pattern || obj.pattern,
                             command: args.command || obj.command,
+                            url: args.url || obj.url,
                             args: Array.isArray(args.args) ? args.args : undefined,
                             content: args.content || obj.content,
                             prompt: args.prompt || obj.prompt,
@@ -166,7 +169,15 @@ export function extractToolCalls(text: string): HostToolCall[] {
  * `opencode_delegate` entra acá porque la sesión se crea con permisos de
  * solo lectura (wave 056): no escribe ni ejecuta shell en el workspace.
  */
-export const READ_ONLY_ACTIONS = ['read_file', 'list_dir', 'search', 'glob', 'opencode_delegate'] as const;
+export const READ_ONLY_ACTIONS = [
+    'read_file',
+    'list_dir',
+    'search',
+    'glob',
+    'web_search',
+    'web_fetch',
+    'opencode_delegate'
+] as const;
 
 export function isReadOnlyAction(action: string | undefined): boolean {
     return READ_ONLY_ACTIONS.includes((action || '').toLowerCase() as (typeof READ_ONLY_ACTIONS)[number]);

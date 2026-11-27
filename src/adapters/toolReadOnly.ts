@@ -22,6 +22,7 @@ import {
     toolExcludeGlob
 } from './toolWorkspace';
 import { errMsg } from '../core/errMsg';
+import { fetchPageText, searchWeb, searxngUrlFromSettings } from '../core/webSearch';
 
 export async function executeReadOnlyTool(
     call: HostToolCall,
@@ -191,6 +192,22 @@ export async function executeReadOnlyTool(
                 if (files.length >= 100) break;
             }
             return { ok: true, output: `Glob "${call.pattern}":\n${files.join('\n') || '(sin resultados)'}` };
+        }
+        if (action === 'web_search') {
+            // Wave 112: búsqueda en SearXNG local (sin API keys)
+            const results = await searchWeb(call.query || '', {
+                maxResults: 8,
+                searxngUrl: searxngUrlFromSettings()
+            });
+            const out = results.map((r) => `• ${r.title}\n  ${r.url}\n  ${r.snippet}`).join('\n\n');
+            return {
+                ok: true,
+                output: `Web search "${call.query}":\n${out || '(sin resultados)'}`
+            };
+        }
+        if (action === 'web_fetch') {
+            const text = await fetchPageText(String(call.url || call.query || ''), options.maxChars);
+            return { ok: true, output: text || '(página vacía)' };
         }
         return { ok: false, output: `Herramienta no soportada en el bucle agente: ${action}` };
     } catch (err: unknown) {

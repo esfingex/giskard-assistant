@@ -325,6 +325,11 @@
                     "default": "",
                     "description": "Token for Giskard-Sys auth_mode=strict. If set, sent as X-Client-Token header in all Giskard-Sys calls (must match client_tokens in ~/.giskard/config.json)."
                 },
+                "giskard-assistant.webSearch.searxngUrl": {
+                    "type": "string",
+                    "default": "http://localhost:8888",
+                    "description": "Wave 112: URL de tu SearXNG local (podman). La tool web_search del agente lo usa como motor. Arranca el contenedor con: podman start searxng"
+                },
                 "giskard-assistant.workspaceSandbox": {
                     "type": "boolean",
                     "scope": "machine",

@@ -95,6 +95,7 @@ export function hostCallFromArgs(tool: string, args: Record<string, unknown>): H
         args: Array.isArray(args.args) ? args.args.map((x) => String(x)) : undefined,
         content: asStr(args.content),
         prompt: asStr(args.prompt),
+        url: asStr(args.url),
         startLine: optionalLine(args.start_line ?? args.startLine),
         endLine: optionalLine(args.end_line ?? args.endLine)
     };
