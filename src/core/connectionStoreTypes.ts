@@ -31,6 +31,8 @@ export interface McpServer {
     commandOrUrl: string;
     isActive: boolean;
     tools?: McpTool[];
+    /** Wave 115 (patrón OpenCode mcp/stdio.ts): entorno extra del proceso. */
+    env?: Record<string, string>;
     createdAt: string;
 }
 

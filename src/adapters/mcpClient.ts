@@ -31,6 +31,26 @@ interface McpJsonRpc {
     error?: { message?: unknown };
 }
 
+/**
+ * Wave 115 (patrón OpenCode mcp/stdio.ts): soporta el prefijo `env K=V ...`
+ * en commandOrUrl — el cliente corre con shell:false y sin env propio, así
+ * que /usr/bin/env hace de wrapper para inyectar variables del server MCP.
+ * Devuelve argv limpio + el mapa de env; sin prefijo, env queda vacío.
+ */
+export function splitWithEnv(command: string): { argv: string[]; env: Record<string, string> } {
+    const argv = splitCommandLine(command);
+    const env: Record<string, string> = {};
+    if (argv[0] !== 'env') return { argv, env };
+    let i = 1;
+    while (i < argv.length && /^[A-Za-z_][A-Za-z0-9_]*=/.test(argv[i])) {
+        const token = argv[i];
+        const eq = token.indexOf('=');
+        env[token.slice(0, eq)] = token.slice(eq + 1);
+        i++;
+    }
+    return { argv: argv.slice(i), env };
+}
+
 function splitCommandLine(command: string): string[] {
     const parts: string[] = [];
     let current = '';
@@ -178,17 +198,18 @@ export async function querySseMcpTools(serverUrl: string): Promise<McpTool[]> {
 /** Queries live STDIO MCP process via JSON-RPC tools/list to dynamically autogenerate tools list */
 export async function queryStdioMcpTools(commandOrUrl: string): Promise<McpTool[]> {
     return new Promise((resolve) => {
-        const parts = splitCommandLine(commandOrUrl);
-        if (parts.length === 0) return resolve([]);
+        const { argv, env } = splitWithEnv(commandOrUrl);
+        if (argv.length === 0) return resolve([]);
 
         let proc: cp.ChildProcess;
         try {
             // shell:false — el comando se ejecuta como argv, no interpretado por
             // /bin/sh. Antes shell:true permitía inyección con `;`, `&&`, `$()`.
-            proc = cp.spawn(parts[0], parts.slice(1), {
+            proc = cp.spawn(argv[0], argv.slice(1), {
                 shell: false,
                 windowsHide: true,
-                cwd: vscode.workspace.workspaceFolders?.[0]?.uri.fsPath
+                cwd: vscode.workspace.workspaceFolders?.[0]?.uri.fsPath,
+                env: { ...process.env, ...env }
             });
         } catch {
             return resolve([]);
@@ -314,15 +335,16 @@ function callStdioMcpTool(
     timeoutMs: number
 ): Promise<McpCallResult> {
     return new Promise((resolve) => {
-        const parts = splitCommandLine(commandOrUrl);
-        if (parts.length === 0) return resolve({ ok: false, text: '', error: 'Comando MCP vacío.' });
+        const { argv, env } = splitWithEnv(commandOrUrl);
+        if (argv.length === 0) return resolve({ ok: false, text: '', error: 'Comando MCP vacío.' });
 
         let proc: cp.ChildProcess;
         try {
-            proc = cp.spawn(parts[0], parts.slice(1), {
+            proc = cp.spawn(argv[0], argv.slice(1), {
                 shell: false,
                 windowsHide: true,
-                cwd: vscode.workspace.workspaceFolders?.[0]?.uri.fsPath
+                cwd: vscode.workspace.workspaceFolders?.[0]?.uri.fsPath,
+                env: { ...process.env, ...env }
             });
         } catch (err: unknown) {
             return resolve({ ok: false, text: '', error: String(errMsg(err)) });
