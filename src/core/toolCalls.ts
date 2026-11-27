@@ -8,6 +8,8 @@
  * no mover los call-sites.
  */
 
+import { extractJsonTagCalls, extractNativeGrammarCalls, hostCallFromArgs } from './toolGrammar';
+
 export interface HostToolCall {
     action: string;
     path?: string;
@@ -34,40 +36,53 @@ export function extractToolCalls(text: string): HostToolCall[] {
     const calls: HostToolCall[] = [];
     if (!text) return calls;
 
+    /**
+     * Wave 110: mapeo compartido de objetos crudos {tool|action|name, args…}
+     * al shape del loop. Antes vivía inline en la fase 1; los nuevos scanners
+     * de gramática nativa (toolGrammar.ts) pasan por la misma normalización.
+     */
+    const mapToolObj = (obj: Record<string, unknown> | null): HostToolCall | null => {
+        if (!obj || typeof obj !== 'object') return null;
+        const action = String(obj.tool || obj.action || obj.name || '').trim();
+        if (!action) return null;
+        let rawArgs: unknown = obj.args || obj.arguments;
+        if (typeof rawArgs === 'string' && /^\s*\{/.test(rawArgs)) {
+            try {
+                rawArgs = JSON.parse(rawArgs);
+            } catch {
+                /* queda como string */
+            }
+        }
+        const args = rawArgs && typeof rawArgs === 'object' && !Array.isArray(rawArgs) ? rawArgs : obj;
+        const merged = { ...(obj as Record<string, unknown>), ...(args as Record<string, unknown>) };
+        return hostCallFromArgs(action, merged);
+    };
+
     // 1. Standard [TOOL_CALL] ... [/END_TOOL]
     const regex1 = /\[TOOL_CALL\]\s*([\s\S]*?)\s*\[\/END_TOOL\]/g;
     let m: RegExpExecArray | null;
     while ((m = regex1.exec(text)) !== null) {
         try {
-            const obj = JSON.parse(m[1].trim());
-            if (obj && typeof obj === 'object' && (obj.tool || obj.action || obj.name)) {
-                let rawArgs = obj.args || obj.arguments;
-                if (typeof rawArgs === 'string' && /^\s*\{/.test(rawArgs)) {
-                    try {
-                        rawArgs = JSON.parse(rawArgs);
-                    } catch {
-                        /* queda como string */
-                    }
-                }
-                const args =
-                    rawArgs && typeof rawArgs === 'object' && !Array.isArray(rawArgs) ? rawArgs : obj;
-                calls.push({
-                    action: obj.tool || obj.action || obj.name,
-                    path: args.path || obj.path,
-                    query: args.query || obj.query,
-                    pattern: args.pattern || obj.pattern,
-                    command: args.command || obj.command,
-                    args: Array.isArray(args.args) ? args.args : undefined,
-                    content: args.content || obj.content,
-                    prompt: args.prompt || obj.prompt,
-                    startLine: optionalLine(
-                        args.start_line ?? args.startLine ?? obj.start_line ?? obj.startLine
-                    ),
-                    endLine: optionalLine(args.end_line ?? args.endLine ?? obj.end_line ?? obj.endLine)
-                });
-            }
+            const call = mapToolObj(JSON.parse(m[1].trim()));
+            if (call) calls.push(call);
         } catch {
             /* ignore malformed */
+        }
+    }
+
+    // 1.5 Wave 110: gramáticas nativas de texto (DeepSeek DSML / GLM XML con
+    // pares arg_key/arg_value). Antes de JSON suelto: si el modelo usó su
+    // gramática nativa, es la verdad — el JSON suelto puede ser contenido.
+    if (calls.length === 0) {
+        calls.push(...extractNativeGrammarCalls(text));
+    }
+
+    // 1.6 Wave 110: JSON envuelto en el tag GLM (formato que enseña
+    // promptBuilder pero que antes sólo parseaba el webview, no el loop).
+    if (calls.length === 0) {
+        for (const obj of extractJsonTagCalls(text)) {
+            const call = mapToolObj(obj);
+            if (call) calls.push(call);
         }
     }
 

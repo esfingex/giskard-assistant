@@ -241,6 +241,80 @@ function parseToolCalls(text) {
         }
     }
 
+    // 1c. Wave 110: gramáticas nativas — DeepSeek DSML y GLM nativo (pares
+    //     arg_key/arg_value). El JSON envuelto en el tag de GLM ya lo cubren
+    //     bracketRe/xmlRe; acá van las que el JSON parser no entiende. Los
+    //     tags se arman por concatenación: la gramática cruda no vive acá.
+    var gOpen = '<' + 'tool_call' + '>';
+    var gClose = '</' + 'tool_call' + '>';
+    var dsmlRe = new RegExp(
+        '<\\s*[｜|]\\s*DSML[｜|]\\s*invoke\\s+name\\s*=\\s*"([^"]+)"\\s*>([\\s\\S]*?)<\\s*/\\s*[｜|]\\s*DSML[｜|]\\s*invoke\\s*>',
+        'g'
+    );
+    var dsmlParamRe = new RegExp(
+        '<\\s*[｜|]\\s*DSML[｜|]\\s*(\\w+)[^>]*?name\\s*=\\s*"([^"]+)"\\s*>([\\s\\S]*?)<\\s*/\\s*[｜|]\\s*DSML[｜|]\\s*\\1\\s*>',
+        'g'
+    );
+    var glmRe = new RegExp(
+        gOpen + '\\s*([^\\s<{][^<\\n]*?)?\\s*(<arg_key>[\\s\\S]*?)(?:' + gClose + '|$)',
+        'g'
+    );
+    var pairRe = new RegExp(
+        '<arg_key>([\\s\\S]*?)<\\/arg_key>\\s*<arg_value>([\\s\\S]*?)<\\/arg_value>',
+        'g'
+    );
+    var zeroRe = new RegExp(gOpen + '\\s*([a-zA-Z0-9_.\\-]+)\\s*' + gClose, 'g');
+    function coerceNativeValue(raw) {
+        var t = String(raw).trim();
+        if (!t) return '';
+        try {
+            return JSON.parse(t);
+        } catch (e) {
+            return raw;
+        }
+    }
+    function nativeArgsFrom(pairsText) {
+        var args = {};
+        var pm;
+        pairRe.lastIndex = 0;
+        while ((pm = pairRe.exec(pairsText)) !== null) {
+            var k = pm[1].trim();
+            if (!(k in args)) args[k] = coerceNativeValue(pm[2]);
+        }
+        return args;
+    }
+    var dsmlMatch;
+    while ((dsmlMatch = dsmlRe.exec(text)) !== null) {
+        var argsD = {};
+        var pD;
+        dsmlParamRe.lastIndex = 0;
+        while ((pD = dsmlParamRe.exec(dsmlMatch[2])) !== null) {
+            if (!(pD[2] in argsD)) argsD[pD[2]] = coerceNativeValue(pD[3]);
+        }
+        var callD = normalizeToolCall({ tool: dsmlMatch[1], args: argsD });
+        if (callD.action) {
+            toolCalls.push(callD);
+            removedRanges.push([dsmlMatch.index, dsmlMatch.index + dsmlMatch[0].length]);
+        }
+    }
+    var glmMatch;
+    while ((glmMatch = glmRe.exec(text)) !== null) {
+        if (!glmMatch[1]) continue;
+        var callG = normalizeToolCall({ tool: glmMatch[1].trim(), args: nativeArgsFrom(glmMatch[2]) });
+        if (callG.action) {
+            toolCalls.push(callG);
+            removedRanges.push([glmMatch.index, glmMatch.index + glmMatch[0].length]);
+        }
+    }
+    var zeroMatch;
+    while ((zeroMatch = zeroRe.exec(text)) !== null) {
+        var callZ = normalizeToolCall({ tool: zeroMatch[1], args: {} });
+        if (callZ.action) {
+            toolCalls.push(callZ);
+            removedRanges.push([zeroMatch.index, zeroMatch.index + zeroMatch[0].length]);
+        }
+    }
+
     // 1b. Wave 068: tag SIN cierre. NIM/otros cortan la respuesta por
     // finish_reason=length y dejan `<tool_call>{...}` sin `</tool_call>`.
     // Tomamos el JSON balanceado (ignorando llaves dentro de strings).
