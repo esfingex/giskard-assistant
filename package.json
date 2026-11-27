@@ -156,9 +156,9 @@
         "category": "Giskard"
       },
       {
-        "command": "giskard-assistant.createCheckpoint",
-        "title": "\ud83d\udccd Checkpoint del workspace (git)",
-        "icon": "$(git-commit)",
+        "command": "giskard-assistant.revertLastAiChange",
+        "title": "\u21a9\ufe0f Revertir \u00faltimo cambio de IA",
+        "icon": "$(discard)",
         "category": "Giskard"
       },
       {
