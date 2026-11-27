@@ -55,6 +55,25 @@ function trimBase(baseUrl: string): string {
     return (baseUrl || '').trim().replace(/\/+$/, '');
 }
 
+/** Versión del cliente para el User-Agent que pide OpenCode. */
+const CLIENT_VERSION = '0.9.0';
+let openCodeFallbackSession = '';
+
+/**
+ * Sesión estable para `x-opencode-session`. Con tab/conversación usa ese id;
+ * sin él, un id por proceso (estable, no cambia entre turnos).
+ */
+export function openCodeSessionId(explicit?: string): string {
+    const id = String(explicit || '').trim();
+    if (id) return `giskard-${id}`;
+    if (!openCodeFallbackSession) {
+        openCodeFallbackSession = `giskard-${Date.now().toString(36)}-${Math.random()
+            .toString(36)
+            .slice(2, 10)}`;
+    }
+    return openCodeFallbackSession;
+}
+
 function hostOf(url: string): string {
     try {
         return new URL(url).hostname.toLowerCase();
@@ -82,13 +101,27 @@ export function isGeminiBase(baseUrl: string, tag?: string): boolean {
 }
 
 /** Resuelve el endpoint de chat correcto sin depender de que el usuario escriba /v1. */
-export function resolveChatEndpoint(baseUrl: string, apiKey: string, tag?: string): ChatEndpoint {
+export function resolveChatEndpoint(
+    baseUrl: string,
+    apiKey: string,
+    tag?: string,
+    sessionId?: string
+): ChatEndpoint {
     const base = trimBase(baseUrl);
     const key = (apiKey || '').trim();
     const headers: Record<string, string> = {
         'Content-Type': 'application/json',
         Accept: 'text/event-stream'
     };
+
+    // Wave 105: OpenCode (Console y Go) pide identificar al cliente con su
+    // propio User-Agent y una sesión estable por conversación
+    // (x-opencode-session) para routing y prompt caching.
+    const host = hostOf(base);
+    if (host === 'opencode.ai' || host.endsWith('.opencode.ai')) {
+        headers['User-Agent'] = `giskard-assistant/${CLIENT_VERSION}`;
+        headers['x-opencode-session'] = openCodeSessionId(sessionId);
+    }
 
     if (isAnthropicBase(base, tag)) {
         let url = base;

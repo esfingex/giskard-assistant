@@ -33,16 +33,9 @@ test('resolveChatEndpoint: Anthropic con /v1 no duplica el prefijo', { skip }, (
 });
 
 test('resolveChatEndpoint: Gemini usa el endpoint OpenAI-compatible /v1beta/openai', { skip }, () => {
-    const ep = transport.resolveChatEndpoint(
-        'https://generativelanguage.googleapis.com',
-        'KEY',
-        'gemini'
-    );
+    const ep = transport.resolveChatEndpoint('https://generativelanguage.googleapis.com', 'KEY', 'gemini');
     assert.equal(ep.protocol, 'gemini-openai');
-    assert.equal(
-        ep.url,
-        'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions'
-    );
+    assert.equal(ep.url, 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions');
     assert.equal(ep.headers.Authorization, 'Bearer KEY');
 });
 
@@ -52,10 +45,7 @@ test('resolveChatEndpoint: Gemini con /v1beta tampoco duplica el prefijo', { ski
         'KEY',
         'gemini'
     );
-    assert.equal(
-        ep.url,
-        'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions'
-    );
+    assert.equal(ep.url, 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions');
 });
 
 test('resolveChatEndpoint: OpenRouter conserva /api/v1 y no es OpenAI directo', { skip }, () => {
@@ -78,11 +68,7 @@ test('resolveModelsEndpoint: Anthropic /v1/models con x-api-key', { skip }, () =
 });
 
 test('resolveModelsEndpoint: Gemini usa la API nativa con ?key=', { skip }, () => {
-    const ep = transport.resolveModelsEndpoint(
-        'https://generativelanguage.googleapis.com',
-        'gemini',
-        'KEY'
-    );
+    const ep = transport.resolveModelsEndpoint('https://generativelanguage.googleapis.com', 'gemini', 'KEY');
     assert.equal(ep.url, 'https://generativelanguage.googleapis.com/models?key=KEY');
 });
 
@@ -141,10 +127,7 @@ test('buildChatRequestBody: OpenAI reasoning usa max_completion_tokens y omite t
 
 test('parseChatSseData: OpenAI content/reasoning/done', { skip }, () => {
     assert.deepEqual(
-        transport.parseChatSseData(
-            'openai',
-            JSON.stringify({ choices: [{ delta: { content: 'hola' } }] })
-        ),
+        transport.parseChatSseData('openai', JSON.stringify({ choices: [{ delta: { content: 'hola' } }] })),
         { content: 'hola', reasoning: undefined }
     );
     assert.deepEqual(
@@ -183,10 +166,9 @@ test('parseChatSseData: Anthropic text_delta, thinking_delta y message_stop', { 
         ),
         { reasoning: 'pienso' }
     );
-    assert.deepEqual(
-        transport.parseChatSseData('anthropic', JSON.stringify({ type: 'message_stop' })),
-        { done: true }
-    );
+    assert.deepEqual(transport.parseChatSseData('anthropic', JSON.stringify({ type: 'message_stop' })), {
+        done: true
+    });
 });
 
 test('parseChatSseData: Anthropic type=error no se confunde con content', { skip }, () => {
@@ -213,4 +195,37 @@ test('parseChatCompletionResponse: OpenAI message.content', { skip }, () => {
         choices: [{ message: { content: 'respuesta' } }]
     });
     assert.equal(parsed.content, 'respuesta');
+});
+
+test('wave 105: opencode.ai recibe User-Agent propio y x-opencode-session', { skip }, () => {
+    const ep = transport.resolveChatEndpoint(
+        'https://opencode.ai/inference/go/openai/v1',
+        'KEY',
+        'opencode-go',
+        'tab-abc'
+    );
+    assert.equal(ep.url, 'https://opencode.ai/inference/go/openai/v1/chat/completions');
+    assert.equal(ep.headers.Authorization, 'Bearer KEY');
+    assert.match(String(ep.headers['User-Agent']), /^giskard-assistant\//);
+    assert.equal(ep.headers['x-opencode-session'], 'giskard-tab-abc');
+
+    // Estable por conversación: misma tab → mismo id.
+    const again = transport.resolveChatEndpoint(
+        'https://opencode.ai/inference/go/openai/v1',
+        'KEY',
+        'opencode-go',
+        'tab-abc'
+    );
+    assert.equal(again.headers['x-opencode-session'], 'giskard-tab-abc');
+
+    // Sin tab: fallback estable por proceso (no vacío y no cambia).
+    const noTab = transport.resolveChatEndpoint('https://opencode.ai/inference/v1', 'KEY', 'opencode');
+    const noTab2 = transport.resolveChatEndpoint('https://opencode.ai/inference/v1', 'KEY', 'opencode');
+    assert.match(String(noTab.headers['x-opencode-session']), /^giskard-/);
+    assert.equal(noTab.headers['x-opencode-session'], noTab2.headers['x-opencode-session']);
+
+    // Otros hosts no se contaminan.
+    const nim = transport.resolveChatEndpoint('https://integrate.api.nvidia.com/v1', 'KEY', 'nvidia');
+    assert.equal(nim.headers['x-opencode-session'], undefined);
+    assert.equal(nim.headers['User-Agent'], undefined);
 });

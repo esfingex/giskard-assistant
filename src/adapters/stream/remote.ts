@@ -59,7 +59,7 @@ export async function streamFromRemoteApi(
     if (!view) return;
 
     const signal = ctx.abortController.signal;
-    const endpoint = resolveChatEndpoint(baseUrl, apiKey, ctx.connectionTag);
+    const endpoint = resolveChatEndpoint(baseUrl, apiKey, ctx.connectionTag, tabId);
 
     // Presupuesto por TOKENS (no chars): reserva la salida y reparte el resto
     // entre historial y pregunta actual. Antes los modelos de 4k fallaban y el

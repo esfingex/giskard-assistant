@@ -82,7 +82,7 @@ export const PROVIDER_CATALOG: ProviderCatalogEntry[] = [
         url: OPENCODE_DEFAULT_URL,
         tag: 'opencode',
         type: 'remote',
-        detail: 'Modelos chat-completions pagos de OpenCode; los gratis requieren OpenCode local'
+        detail: 'Pay-as-you-go: cobra créditos de Console (sin saldo da HTTP 402). Para la suscripción Go elegí "OpenCode Go". Los gratis de Console requieren OpenCode local.'
     },
     {
         emoji: '🚀',
@@ -90,7 +90,7 @@ export const PROVIDER_CATALOG: ProviderCatalogEntry[] = [
         url: OPENCODE_GO_DEFAULT_URL,
         tag: 'opencode-go',
         type: 'remote',
-        detail: 'Modelos Go (suscripción) vía API OpenAI-compatible; incluye free de Go'
+        detail: 'Suscripción Go/Go Plus (misma API key, endpoint /inference/go): cubre los modelos Go, incluidos los free de Go.'
     },
     {
         emoji: '⚡',
