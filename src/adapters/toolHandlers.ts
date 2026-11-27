@@ -26,6 +26,7 @@ import {
     toolExcludeGlob
 } from './toolWorkspace';
 import { errMsg } from '../core/errMsg';
+import { policyDenied } from './toolPolicyGate';
 
 export { isLikelyFilePath, isUriInsideWorkspace } from './toolWorkspace';
 export { canWriteWorkspacePath, isUriAllowed, resolveWorkspaceFile, resolveWorkspaceUri };
@@ -102,6 +103,7 @@ export async function handleToolWriteFile(
     id: number
 ) {
     if (!view) return;
+    if (policyDenied(view, 'write_file', 'toolWriteFileResult', id, { path: targetPath })) return;
     if (!vscode.workspace.isTrusted) {
         // Wave 078: antes salía sin dejar rastro — el operador veía "APROBADA"
         // y ningún archivo, sin pista de que era Workspace Trust.
@@ -222,6 +224,7 @@ export async function handleToolEditFile(
     id: number
 ) {
     if (!view) return;
+    if (policyDenied(view, 'edit_file', 'toolEditFileResult', id, { path: targetPath })) return;
     if (!vscode.workspace.isTrusted) {
         view.webview.postMessage({
             type: 'toolEditFileResult',
@@ -295,6 +298,7 @@ export async function handleToolExec(
     id: number
 ) {
     if (!view) return;
+    if (policyDenied(view, 'exec', 'toolExecResult', id, { command })) return;
     if (!vscode.workspace.isTrusted) {
         view.webview.postMessage({
             type: 'toolExecResult',
