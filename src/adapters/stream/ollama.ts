@@ -125,6 +125,11 @@ export async function streamFromOllamaLegacy(
 
 // ─── Ollama /api/chat (structured message history) ────────────────────────────
 
+/** Wave 132: ¿este turno pide tools (loop)? → el body pide format json. */
+export function ollamaWantsJson(messages: { role: string; content: string }[]): boolean {
+    return messages.some((m) => m.role === 'system' && m.content.includes('TOOL EXECUTION'));
+}
+
 export async function streamOllamaChat(
     ctx: StreamContext,
     messages: { role: string; content: string }[],
@@ -154,6 +159,9 @@ export async function streamOllamaChat(
             messages,
             stream: true,
             keep_alive: '10m',
+            // Wave 132: loop agéntico → JSON FORZADO por gramática (el sampler
+            // no puede emitir nada inválido; adiós los parses de rescate).
+            ...(ollamaWantsJson(messages) ? { format: 'json' } : {}),
             ...(ctx.overrides?.think ? { think: true } : {}),
             options
         }),

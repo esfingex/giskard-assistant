@@ -11,6 +11,7 @@
 
 import { trimHistory, type ChatMessage } from './contextWindow';
 import { extractToolCalls, isReadOnlyAction, type HostToolCall } from './toolCalls';
+import { hostCallFromArgs } from './toolGrammar';
 
 export interface AgentLoopToolResult {
     ok: boolean;
@@ -76,6 +77,42 @@ export function toolTargetOf(call: HostToolCall): string {
  * Bucle agéntico puro: modelo → tools read-only → modelo, con presupuesto y
  * fusible de pasos. No toca vista alguna — el adapter decide el render.
  */
+/**
+ * Wave 132: parse del protocolo JSON forzado (ollama loop). Acepta
+ * {"thought","tool","args"} y variantes ({reply}, {calls:[…]}). Devuelve
+ * null si la respuesta no es ese protocolo (el caller cae al escaneo de
+ * texto con extractToolCalls).
+ */
+export function parseStructuredReply(reply: string): { visibleReply: string; calls: HostToolCall[] } | null {
+    const text = (reply || '').trim();
+    if (!text.startsWith('{')) return null;
+    try {
+        const j = JSON.parse(text) as Record<string, unknown>;
+        if (!j || typeof j !== 'object' || Array.isArray(j)) return null;
+        if (!('tool' in j) && !('calls' in j) && !('reply' in j) && !('thought' in j)) return null;
+        const visibleReply = String(j.reply ?? j.thought ?? '');
+        if (typeof j.tool === 'string' && j.tool.trim()) {
+            const args = (j.args || {}) as Record<string, unknown>;
+            const call = hostCallFromArgs(String(j.tool), args);
+            return { visibleReply, calls: call ? [call] : [] };
+        }
+        if (Array.isArray(j.calls)) {
+            const calls = (j.calls as Array<Record<string, unknown>>)
+                .map((c) =>
+                    hostCallFromArgs(
+                        String(c.tool || c.action || ''),
+                        (c.args || {}) as Record<string, unknown>
+                    )
+                )
+                .filter(Boolean) as HostToolCall[];
+            return { visibleReply, calls };
+        }
+        return { visibleReply, calls: [] };
+    } catch {
+        return null;
+    }
+}
+
 export async function runAgentLoopCore(
     ctx: AgentLoopCoreContext,
     opts: AgentLoopCoreOptions
@@ -114,12 +151,20 @@ export async function runAgentLoopCore(
                 reason: 'empty-reply'
             };
         }
+        // Wave 132: protocolo JSON forzado (ollama loop) — la respuesta puede
+        // venir como {"thought","tool","args"} puro. Parse estructurado primero,
+        // fallback al escaneo de texto.
+        const structured = parseStructuredReply(reply);
+        const visibleReply = structured ? structured.visibleReply : reply;
         // Paridad chat: el transcript se recorta tras CADA turno.
-        messages = trimHistory([...messages, { role: 'assistant', content: reply }], opts.budgetTokens);
+        messages = trimHistory(
+            [...messages, { role: 'assistant', content: visibleReply }],
+            opts.budgetTokens
+        );
 
-        const calls = extractToolCalls(reply);
+        const calls = structured ? structured.calls : extractToolCalls(reply);
         if (calls.length === 0) {
-            finalReply = reply;
+            finalReply = structured ? structured.visibleReply : reply;
             produced = true;
             reason = 'done';
             break;

@@ -147,9 +147,19 @@ export async function agentLoopOllama(
         // Wave 109: índice de skills del workspace (gaoyuan.skills-vscode y
         // otros gestores) — cacheado, '' si no hay skills o setting apagado.
         const skillsBlock = await skillsIndexForChat();
+        // Wave 132: protocolo JSON forzado — Ollama pide format:json y el
+        // modelo responde SÓLO el objeto (determinismo por gramática).
+        const JSON_PROTOCOL = [
+            '[PROTOCOLO DE RESPUESTA — OBLIGATORIO]',
+            'Respondé ÚNICAMENTE un objeto JSON válido, sin texto fuera de él:',
+            '{"thought": "<razonamiento breve>", "tool": "<nombre>|null", "args": {…}|null, "reply": "<texto final cuando no haya más tools>"}',
+            'Ejemplo con tool: {"thought": "leo el plan", "tool": "read_file", "args": {"path": "plan.md"}}',
+            'Ejemplo final: {"thought": "listo", "tool": null, "args": null, "reply": "Resumen de lo hecho…"}'
+        ].join('\n');
         const systemWithDelegation = [
             system,
             skillsBlock,
+            JSON_PROTOCOL,
             opencodeDelegationEnabled() ? OPENCODE_DELEGATION_PROTOCOL : null
         ]
             .filter(Boolean)

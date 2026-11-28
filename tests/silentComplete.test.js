@@ -37,12 +37,22 @@ test('openai-compat no-stream → choices[0].message.content', async () => {
 
 test('anthropic no-stream → content[].text concatenado + system fuera', async () => {
     let captured;
-    const out = await silentComplete(MSGS, { baseUrl: 'https://api.anthropic.com', tag: 'anthropic' }, 'claude-x', {
-        fetchImpl: async (url, init) => {
-            captured = { url, body: JSON.parse(init.body) };
-            return fakeFetch(200, { content: [{ type: 'text', text: 'hola ' }, { type: 'text', text: 'anthropic' }] })(url, init);
+    const out = await silentComplete(
+        MSGS,
+        { baseUrl: 'https://api.anthropic.com', tag: 'anthropic' },
+        'claude-x',
+        {
+            fetchImpl: async (url, init) => {
+                captured = { url, body: JSON.parse(init.body) };
+                return fakeFetch(200, {
+                    content: [
+                        { type: 'text', text: 'hola ' },
+                        { type: 'text', text: 'anthropic' }
+                    ]
+                })(url, init);
+            }
         }
-    });
+    );
     assert.equal(out, 'hola anthropic');
     assert.equal(captured.body.system, 'sys');
     assert.ok(!captured.body.messages.some((m) => m.role === 'system'));
@@ -50,12 +60,17 @@ test('anthropic no-stream → content[].text concatenado + system fuera', async 
 
 test('ollama: POST /api/chat no-stream → message.content', async () => {
     let captured;
-    const out = await silentComplete(MSGS, { baseUrl: 'http://localhost:11434/v1', tag: 'ollama' }, 'qwen3-coder:30b', {
-        fetchImpl: async (url, init) => {
-            captured = { url, body: JSON.parse(init.body) };
-            return fakeFetch(200, { message: { content: 'hola ollama' } })(url, init);
+    const out = await silentComplete(
+        MSGS,
+        { baseUrl: 'http://localhost:11434/v1', tag: 'ollama' },
+        'qwen3-coder:30b',
+        {
+            fetchImpl: async (url, init) => {
+                captured = { url, body: JSON.parse(init.body) };
+                return fakeFetch(200, { message: { content: 'hola ollama' } })(url, init);
+            }
         }
-    });
+    );
     assert.equal(out, 'hola ollama');
     assert.ok(captured.url.includes(':11434/api/chat'));
     assert.equal(captured.body.stream, false);

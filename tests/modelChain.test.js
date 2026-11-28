@@ -15,7 +15,10 @@ test('nextInChain: salta el fallado y los unavailable', () => {
     const chain = ['m1', 'm2', 'm3'];
     assert.equal(mc.nextInChain(chain, 'm1'), 'm2');
     assert.equal(mc.nextInChain(chain, 'm3'), 'm1'); // wrap: el primero que no falló
-    assert.equal(mc.nextInChain(chain, 'm1', (m) => m === 'm2'), 'm3');
+    assert.equal(
+        mc.nextInChain(chain, 'm1', (m) => m === 'm2'),
+        'm3'
+    );
     assert.equal(mc.nextInChain(['m1'], 'm1'), null); // cadena agotada
 });
 
