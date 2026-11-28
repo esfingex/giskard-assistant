@@ -35,6 +35,7 @@ import { registerChatCommands, passiveStartupCheck } from './adapters/chatComman
 import { registerDiagnosticsCommands } from './adapters/diagnosticsCommands';
 import { errMsg } from './core/errMsg';
 import { collectWorkspaceSkills, invalidateSkillsCache } from './core/workspaceSkills';
+import { generateCommitMessage } from './core/commitMessage';
 
 export async function activate(context: vscode.ExtensionContext) {
     console.log('🚀 Giskard Assistant v4.2.0 activada (GPL-3.0)');
@@ -83,6 +84,20 @@ export async function activate(context: vscode.ExtensionContext) {
 
     // 1.1 Adapter de Comandos Sandbox
     registerSandboxCommands(context);
+
+    // Wave 121: generador de mensajes de commit (staged diff → input SCM)
+    context.subscriptions.push(
+        vscode.commands.registerCommand('giskard-assistant.generateCommitMessage', async () => {
+            try {
+                await generateCommitMessage(
+                    store,
+                    vscode.workspace.workspaceFolders?.[0]?.uri.fsPath
+                );
+            } catch (err) {
+                vscode.window.showErrorMessage(`Commit generator: ${errMsg(err)}`);
+            }
+        })
+    );
 
     // Wave 109: re-escaneo manual de skills del workspace (sin reabrir el chat)
     context.subscriptions.push(

@@ -296,6 +296,10 @@
             {
                 "command": "giskard-assistant.rescanWorkspaceSkills",
                 "title": "Giskard: Re-escanear Skills del Workspace"
+            },
+            {
+                "command": "giskard-assistant.generateCommitMessage",
+                "title": "Giskard: Generar Mensaje de Commit (staged)"
             }
         ],
         "keybindings": [
@@ -324,6 +328,11 @@
                     "scope": "machine",
                     "default": "",
                     "description": "Token for Giskard-Sys auth_mode=strict. If set, sent as X-Client-Token header in all Giskard-Sys calls (must match client_tokens in ~/.giskard/config.json)."
+                },
+                "giskard-assistant.commitGen.model": {
+                    "type": "string",
+                    "default": "",
+                    "description": "Wave 121: modelo para llamadas silenciosas (ej. generador de commits). Vacío = pide configuración al usar."
                 },
                 "giskard-assistant.webSearch.searxngUrl": {
                     "type": "string",
