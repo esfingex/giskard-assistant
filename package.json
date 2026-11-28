@@ -329,6 +329,11 @@
                     "default": "",
                     "description": "Token for Giskard-Sys auth_mode=strict. If set, sent as X-Client-Token header in all Giskard-Sys calls (must match client_tokens in ~/.giskard/config.json)."
                 },
+                "giskard-assistant.modelFallback": {
+                    "type": "string",
+                    "default": "",
+                    "description": "Wave 122: cadena de modelos ante fallo del proveedor (502/timeout), separados por coma y EN ORDEN, de la MISMA conexión activa. Ej: 'nemotron-3.5-super-vl-120b-a12b,step-5-preview'. Vacío = sin cadena (caer directo a Ollama local)."
+                },
                 "giskard-assistant.commitGen.model": {
                     "type": "string",
                     "default": "",

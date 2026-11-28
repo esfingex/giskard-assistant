@@ -419,6 +419,30 @@ export async function handlePrompt(
                 return;
             }
 
+            // Wave 122: cadena de modelos — fallo de proveedor (502/timeout/
+            // rate-limit) → reintentar con el siguiente de la cadena configurada
+            // (misma conexión) antes de caer al Ollama local.
+            const chain = String(
+                vscode.workspace.getConfiguration('giskard-assistant').get('modelFallback', '') || ''
+            )
+                .split(',')
+                .map((m) => m.trim())
+                .filter(Boolean);
+            const next = chain.find(
+                (m) => m && m !== targetModel && !host.store.isModelUnavailable(m)
+            );
+            if (next) {
+                view.webview.postMessage({
+                    type: 'modelFallback',
+                    from: targetModel,
+                    to: next,
+                    reason: `Proveedor falló: ${errMsg(err).slice(0, 90)}`,
+                    tabId
+                });
+                await handlePrompt(host, prompt, next, includeActiveFile, contextType, tabId, autoFollowUp, chatId);
+                return;
+            }
+
             try {
                 view.webview.postMessage({ type: 'offlineMode', active: true });
                 view.webview.postMessage({
