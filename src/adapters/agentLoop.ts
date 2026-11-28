@@ -14,6 +14,7 @@ import * as vscode from 'vscode';
 import { GiskardResponse, fetchWithTimeout, getClientId, getConnectorUrl } from '../core/api';
 import { buildChatMessages, trimHistory, ChatMessage } from '../core/contextWindow';
 import { digestHistory } from '../core/compaction';
+import { outputBudgetFor, stepsFor } from '../core/modelProfiles';
 import { calculateLoopBudget } from '../core/agentBudget';
 import { clampToolRounds, DEFAULT_MAX_TOOL_ROUNDS } from '../core/toolBudget';
 import { runAgentLoopCore, toolTargetOf } from '../core/agentLoopCore';
@@ -118,7 +119,8 @@ export async function agentLoopOllama(
     const view = ctx.view;
     if (!view) return;
     // Wave 054: leer el fusible configurado una vez por turno.
-    const maxSteps = resolveMaxAgentSteps();
+    // Wave 131: los reasoners necesitan el doble de rondas (piensan entre rondas)
+    const maxSteps = stepsFor(model, resolveMaxAgentSteps());
     ctx.agentState.lastModel = model;
     ctx.agentState.lastOllamaUrl = ollamaUrl;
     // Wave 038: la clave del hilo la decide el host (conoce el proveedor
@@ -127,9 +129,10 @@ export async function agentLoopOllama(
     let history = ctx.tabHistory.get(key) || [];
     // Presupuesto dinámico unificado (wave 029): core/agentBudget.ts.
     const overrides = ctx.getOverrides?.(model);
+    // Wave 131: salida x4 para reasoners (el thinking consume el presupuesto)
     const loopBudget = calculateLoopBudget(
         model,
-        { numCtx: overrides?.numCtx, numPredict: overrides?.numPredict },
+        { numCtx: overrides?.numCtx, numPredict: overrides?.numPredict ?? outputBudgetFor(model, undefined) },
         8192
     ).inputBudget;
     // Wave 116: compactación mecánica — digiere turnos viejos (hilo preservado)

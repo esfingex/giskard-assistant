@@ -23,6 +23,7 @@ import { appendAppLog } from '../../core/appLog';
 import { clearAgentActivity } from '../statusBar';
 import { fetchWithRetry } from './http';
 import { createThinkingEmitter } from './thinking';
+import { outputBudgetFor } from '../../core/modelProfiles';
 import type { RemoteStreamContext } from './types';
 import { errMsg, isAbortErr } from '../../core/errMsg';
 
@@ -76,7 +77,11 @@ export async function streamFromRemoteApi(
     // Wave 032: presupuesto de salida escalado por ventana (el default
     // combinado numPredict=4096 amputaba a media respuesta los reportes de
     // los modelos 128k; el override solo manda si pidió MÁS).
-    const maxResponseTokens = streamOutputBudget(maxCtx, ctx.overrides?.numPredict);
+    // Wave 131: reasoner → salida x4 (el thinking consume el presupuesto)
+    const maxResponseTokens = streamOutputBudget(
+        maxCtx,
+        ctx.overrides?.numPredict ?? outputBudgetFor(model, undefined)
+    );
     // Wave 036: diagnósticos locales opt-in (TTFB, finish, errores).
     setDiagnosticsEnabled(Boolean(ctx.diagnosticsEnabled));
     recordDiag({
