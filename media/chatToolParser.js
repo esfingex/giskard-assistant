@@ -168,9 +168,18 @@ function repairJsonLiteralNewlines(text) {
             out += ch;
             continue;
         }
-        if (ch === '\n') { out += '\\n'; continue; }
-        if (ch === '\r') { out += '\\r'; continue; }
-        if (ch === '\t') { out += '\\t'; continue; }
+        if (ch === '\n') {
+            out += '\\n';
+            continue;
+        }
+        if (ch === '\r') {
+            out += '\\r';
+            continue;
+        }
+        if (ch === '\t') {
+            out += '\\t';
+            continue;
+        }
         out += ch;
     }
     return out;
