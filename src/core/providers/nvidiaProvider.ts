@@ -3,7 +3,8 @@
  * Copyright (C) 2025-2026 Giskard Project
  */
 
-import { ProviderModelsResponse, fetchWithTimeout, CLIENT_ID } from '../api';
+import { ProviderModelsResponse, fetchWithTimeout, CLIENT_ID, getClientId, getConnectorUrl } from '../api';
+import { fetchNimHealth, filterAliveByHealth } from './nimHealth';
 
 export const NVIDIA_NIM_DEFAULT_URL = 'https://integrate.api.nvidia.com/v1';
 
@@ -67,8 +68,12 @@ export async function fetchNvidiaModels(
                         .filter(filterModel)
                         .sort();
                     if (models.length > 0) {
-                        _cachedNvidiaModels = models;
-                        return models;
+                        // Wave 126: 'listed ≠ alive' — los probes reales del
+                        // backend deciden quién entra al picker.
+                        const health = await fetchNimHealth(getConnectorUrl(), getClientId(), fetch);
+                        const alive = health ? filterAliveByHealth(models, health) : models;
+                        _cachedNvidiaModels = alive;
+                        return alive;
                     }
                 }
             }

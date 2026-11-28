@@ -15,6 +15,8 @@ type TreeArg = {
     rawData?: string | { name?: string; model?: string };
     id?: string;
 };
+import { clearNvidiaModelCache } from '../core/providers/nvidiaProvider';
+import { getClientId, getConnectorUrl } from '../core/api';
 import { ConnectionStore } from '../core/connectionStore';
 import { EventBus } from '../core/eventBus';
 import { fetchOpenRouterFreeModels } from '../core/providers/openrouterProvider';
@@ -211,6 +213,13 @@ export function registerTreeCommands(ctx: TreeCommandsContext): vscode.Disposabl
         // proveedor reactiva el modelo, el usuario los re-selecciona aquí y
         // luego los habilita desde el árbol.
         vscode.commands.registerCommand('giskard-assistant.clearUnavailableModels', async () => {
+            // Wave 126: el actualizar ACTUALIZA — dispara re-probe de NIM en
+            // el backend y limpia el caché del picker para re-frescar vivo.
+            void fetch(`${getConnectorUrl()}/nim/refresh`, {
+                method: 'POST',
+                headers: { 'X-Client-Id': getClientId() }
+            }).catch(() => {});
+            clearNvidiaModelCache();
             const blocked = store.getUnavailableModels();
             if (blocked.length === 0) {
                 vscode.window.showInformationMessage('✓ No hay modelos bloqueados.');
