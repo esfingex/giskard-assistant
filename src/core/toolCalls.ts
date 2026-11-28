@@ -8,7 +8,12 @@
  * no mover los call-sites.
  */
 
-import { extractJsonTagCalls, extractNativeGrammarCalls, hostCallFromArgs } from './toolGrammar';
+import {
+    extractJsonTagCalls,
+    extractNativeGrammarCalls,
+    hostCallFromArgs,
+    repairWriteFileBody
+} from './toolGrammar';
 
 export interface HostToolCall {
     action: string;
@@ -27,12 +32,6 @@ export interface HostToolCall {
     /** Wave 057: ventana de lectura 1-based (inclusive). */
     startLine?: number;
     endLine?: number;
-}
-
-/** Convierte start_line/end_line a número; basura → undefined. */
-function optionalLine(value: unknown): number | undefined {
-    const n = Math.floor(Number(value));
-    return Number.isFinite(n) ? n : undefined;
 }
 
 /** Fase 2: host-side tool call parser — mirrors media/chatUtils.js parseToolCalls for the agent loop */
@@ -108,7 +107,17 @@ export function extractToolCalls(text: string): HostToolCall[] {
             }
             if (endIdx !== -1) {
                 try {
-                    const obj = JSON.parse(text.substring(idx, endIdx + 1));
+                    let obj: Record<string, unknown> | null = null;
+                    try {
+                        obj = JSON.parse(text.substring(idx, endIdx + 1));
+                    } catch {
+                        // Wave 130: write_file con JSON roto (comillas sin escapar)
+                        const seg = text.substring(idx, endIdx + 1);
+                        if (/write_file/.test(seg)) {
+                            const rep = repairWriteFileBody(seg);
+                            if (rep) obj = { tool: 'write_file', path: rep.path, content: rep.content };
+                        }
+                    }
                     if (obj && typeof obj === 'object' && (obj.tool || obj.action || obj.name)) {
                         let rawArgs = obj.args || obj.arguments;
                         if (typeof rawArgs === 'string' && /^\s*\{/.test(rawArgs)) {
@@ -118,31 +127,15 @@ export function extractToolCalls(text: string): HostToolCall[] {
                                 /* queda como string */
                             }
                         }
-                        const args =
-                            rawArgs && typeof rawArgs === 'object' && !Array.isArray(rawArgs) ? rawArgs : obj;
-                        const call: HostToolCall = {
-                            action: obj.tool || obj.action || obj.name,
-                            path: args.path || obj.path,
-                            query: args.query || obj.query,
-                            pattern: args.pattern || obj.pattern,
-                            command: args.command || obj.command,
-                            url: args.url || obj.url,
-                            args: Array.isArray(args.args) ? args.args : undefined,
-                            content: args.content || obj.content,
-                            prompt: args.prompt || obj.prompt,
-                            startLine: optionalLine(
-                                args.start_line ?? args.startLine ?? obj.start_line ?? obj.startLine
-                            ),
-                            endLine: optionalLine(
-                                args.end_line ?? args.endLine ?? obj.end_line ?? obj.endLine
-                            )
-                        };
+                        // Wave 130: mapeo unificado (mapToolObj tolera Record<string,unknown>)
+                        const call = mapToolObj(obj);
                         if (
-                            call.path ||
-                            call.query ||
-                            call.pattern ||
-                            call.command ||
-                            call.action === 'check'
+                            call &&
+                            (call.path ||
+                                call.query ||
+                                call.pattern ||
+                                call.command ||
+                                call.action === 'check')
                         ) {
                             calls.push(call);
                             break;

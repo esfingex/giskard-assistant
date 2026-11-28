@@ -141,50 +141,6 @@ function extractBalancedJson(text, startIndex) {
  * que lo hace inválido (visto en vivo con nemotron: el `write_file` se perdía).
  * Se sanea y se reintenta antes de descartar la tool call.
  */
-/**
- * Wave 129: los modelos emiten JSON con saltos de línea LITERALES dentro
- * de los strings (visto en vivo con nemotron-550b: el código de `exec -c`
- * viene con newlines reales → JSON.parse explota → 0 tool calls → el turno
- * "no hace nada"). Re-escapa \n \r \t literales SOLO dentro de strings.
- */
-function repairJsonLiteralNewlines(text) {
-    var out = '';
-    var inString = false;
-    for (var i = 0; i < text.length; i++) {
-        var ch = text[i];
-        if (!inString) {
-            if (ch === '"') inString = true;
-            out += ch;
-            continue;
-        }
-        if (ch === '\\' && i + 1 < text.length) {
-            // escape válido: copiar el par (evita doble-escapar \n ya legítimos)
-            out += ch + text[i + 1];
-            i++;
-            continue;
-        }
-        if (ch === '"') {
-            inString = false;
-            out += ch;
-            continue;
-        }
-        if (ch === '\n') {
-            out += '\\n';
-            continue;
-        }
-        if (ch === '\r') {
-            out += '\\r';
-            continue;
-        }
-        if (ch === '\t') {
-            out += '\\t';
-            continue;
-        }
-        out += ch;
-    }
-    return out;
-}
-
 function parseToolJson(jsonText) {
     if (!jsonText) return null;
     try {
@@ -283,7 +239,18 @@ function parseToolCalls(text) {
         while ((match = re.exec(text)) !== null) {
             removedRanges.push([match.index, match.index + match[0].length]);
             try {
-                const call = normalizeToolCall(parseToolJson(match[1].trim()));
+                let call = normalizeToolCall(parseToolJson(match[1].trim()));
+                // Wave 130: write_file con JSON roto (comillas sin escapar en content)
+                if (!call.action && /write_file/.test(match[1])) {
+                    const rep = repairWriteFileBody(match[1]);
+                    if (rep && rep.path) {
+                        call = normalizeToolCall({
+                            tool: 'write_file',
+                            path: rep.path,
+                            content: rep.content
+                        });
+                    }
+                }
                 if (call.action) toolCalls.push(call);
             } catch (e) {}
         }
@@ -433,7 +400,12 @@ function parseToolCalls(text) {
         const candidateStr = balanced || repairJsonEnvelope(text, idx);
         if (candidateStr) {
             try {
-                const obj = parseToolJson(candidateStr);
+                let obj = parseToolJson(candidateStr);
+                // Wave 130: write_file con JSON roto (comillas sin escapar en content)
+                if ((!obj || !obj.tool) && /write_file/.test(candidateStr)) {
+                    const rep = repairWriteFileBody(candidateStr);
+                    if (rep && rep.path) obj = { tool: 'write_file', path: rep.path, content: rep.content };
+                }
                 if (obj && typeof obj === 'object' && (obj.tool || obj.action || obj.name)) {
                     const call = normalizeToolCall(obj);
                     const hasTarget = call.path || call.query || call.pattern || call.command;

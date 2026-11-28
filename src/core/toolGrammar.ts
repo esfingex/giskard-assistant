@@ -61,6 +61,18 @@ const GLM_ZERO = new RegExp(T_OPEN + '\\s*([a-zA-Z0-9_.\\-]+)\\s*' + T_CLOSE, 'g
 /** JSON envuelto en el tag GLM (formato que enseña promptBuilder). */
 const JSON_IN_TAG = new RegExp(T_OPEN + '\\s*(\\{[\\s\\S]*?\\})\\s*' + T_CLOSE, 'g');
 
+/**
+ * Wave 130: write_file con JSON roto por comillas SIN escapar dentro de
+ * content (visto en vivo: pyproject.toml de nemotron). JSON.parse es
+ * imposible; se extraen path/content por delimitadores de campo.
+ */
+export function repairWriteFileBody(body: string): { path: string; content: string } | null {
+    const pm = body.match(/"path"\s*:\s*"([^"]+?)"/);
+    if (!pm) return null;
+    const cm = body.match(/"content"\s*:\s*"([\s\S]*)"[\s\S]{0,8}$/);
+    return { path: pm[1], content: cm ? cm[1] : '' };
+}
+
 /** Coerción de valor: JSON si parsea (número, bool, objeto), crudo si no. */
 function coerceValue(raw: string): unknown {
     const trimmed = raw.trim();
