@@ -64,7 +64,8 @@ test('tools de efecto: Workspace Trust y secretos se validan en el host', () => 
     const src = read('src/adapters/toolHandlers.ts');
     assert.match(src, /handleToolWriteFile[\s\S]*?isTrusted/);
     assert.match(src, /handleToolEditFile[\s\S]*?isTrusted/);
-    assert.match(src, /handleToolExec[\s\S]*?isTrusted/);
+    // Wave 128: handleToolExec se movió a su propia célula (gate de 500 líneas)
+    assert.match(read('src/adapters/toolExec.ts'), /handleToolExec[\s\S]*?isTrusted/);
     assert.match(src, /isSensitivePath/);
     assert.match(src, /canWriteWorkspacePath/);
 });

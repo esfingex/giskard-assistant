@@ -10,6 +10,7 @@
 
 import { spawn } from 'child_process';
 import * as path from 'path';
+import * as fs from 'fs';
 import { errMsg } from './errMsg';
 
 export interface LocalExecResult {
@@ -131,6 +132,61 @@ export function execErrorHint(output: string): string | null {
         );
     }
     return null;
+}
+
+/**
+ * Wave 128: ruteo automático de Python al venv del workspace. El modelo
+ * llamó `python3` pelado pese a las reglas (leídas en voz alta) — la
+ * disciplina no se enseña, se automatiza: si existe .venv/bin/python y el
+ * comando es python pelado, se re-enruta. También detecta código `-c`
+ * multi-línea sin indentación (bloques aplanados por el JSON) y lo
+ * rechaza pidiendo archivo.
+ */
+export function routePython(
+    command: string,
+    args: string[],
+    cwd: string | undefined
+): { argv: string[]; notice?: string; error?: string } {
+    const isPython = ['python', 'python3', 'python3.12'].includes(command);
+    if (!isPython || !cwd) return { argv: [command, ...args] };
+
+    // 1. código inline multi-línea con bloques aplanados → rechazo instructivo
+    //    (abridor de bloque seguido de línea en columna 0 = indentación perdida)
+    const ci = args.indexOf('-c');
+    if (ci !== -1 && args[ci + 1]) {
+        const code = args[ci + 1];
+        const codeLines = code.split('\n');
+        let flatBlock = false;
+        for (let i = 0; i < codeLines.length - 1; i++) {
+            if (!/^[ \t]*(with |for |def |if |while |class |elif |try:|else:|except )/.test(codeLines[i]))
+                continue;
+            const next = codeLines[i + 1];
+            if (next.length > 0 && !/^[ \t]/.test(next)) {
+                flatBlock = true;
+                break;
+            }
+        }
+        if (flatBlock) {
+            return {
+                argv: [],
+                error:
+                    'RECHAZADO: código Python inline con bloques llega sin indentación y tira ' +
+                    'IndentationError. Procedimiento: (1) write_file a scratch/script.py con el ' +
+                    'código COMPLETO e indentado, (2) ejecutá .venv/bin/python scratch/script.py. ' +
+                    'Si un módulo falta: .venv/bin/pip install <modulo>.'
+            };
+        }
+    }
+
+    // 2. python pelado con venv disponible → re-enrutar al venv
+    const venvPython = path.join(cwd, '.venv/bin/python3');
+    if (fs.existsSync(venvPython) && !command.includes('.venv')) {
+        return {
+            argv: [venvPython, ...args],
+            notice: `[wave 128] python re-enrutado al venv del workspace: ${venvPython}`
+        };
+    }
+    return { argv: [command, ...args] };
 }
 
 /**
