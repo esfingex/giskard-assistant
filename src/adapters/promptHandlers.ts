@@ -11,6 +11,7 @@ import { ConnectionModelsGroup } from '../core/api';
 import { ConnectionStore } from '../core/connectionStore';
 import { getModelMaxContextWindow } from '../core/contextWindow';
 import { isLoopbackUrl } from '../core/localUrl';
+import { onTurnComplete } from './turnNotifications';
 import { AgentState, AgentLoopContext, loadProjectRules, agentLoopOllama } from './agentLoop';
 import { buildTabHistoryKey } from '../core/chatHistory';
 import { DiffContext, maybeAutoTriggerDiff } from './diffHandlers';
@@ -85,6 +86,7 @@ export async function handlePrompt(
 ): Promise<void> {
     const view = host.getView();
     if (!view) return;
+    const turnStart = Date.now(); // wave 123: notificación de tarea larga
 
     // Auto-open file if prompt explicitly requests opening a file. En un
     // auto-follow-up el "prompt" es contexto de archivos, no una orden del
@@ -396,6 +398,8 @@ export async function handlePrompt(
                 return;
             }
             view.webview.postMessage({ type: 'streamComplete', model: targetModel, tabId });
+            // Waves 123/124: notificación de tarea larga + tokens de sesión
+            onTurnComplete(fullPrompt, answerText, targetModel, turnStart);
             await maybeAutoTriggerDiff(
                 host.diffCtx(),
                 prompt,
@@ -428,9 +432,7 @@ export async function handlePrompt(
                 .split(',')
                 .map((m) => m.trim())
                 .filter(Boolean);
-            const next = chain.find(
-                (m) => m && m !== targetModel && !host.store.isModelUnavailable(m)
-            );
+            const next = chain.find((m) => m && m !== targetModel && !host.store.isModelUnavailable(m));
             if (next) {
                 view.webview.postMessage({
                     type: 'modelFallback',
@@ -439,7 +441,16 @@ export async function handlePrompt(
                     reason: `Proveedor falló: ${errMsg(err).slice(0, 90)}`,
                     tabId
                 });
-                await handlePrompt(host, prompt, next, includeActiveFile, contextType, tabId, autoFollowUp, chatId);
+                await handlePrompt(
+                    host,
+                    prompt,
+                    next,
+                    includeActiveFile,
+                    contextType,
+                    tabId,
+                    autoFollowUp,
+                    chatId
+                );
                 return;
             }
 

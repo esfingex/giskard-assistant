@@ -85,14 +85,18 @@ export async function activate(context: vscode.ExtensionContext) {
     // 1.1 Adapter de Comandos Sandbox
     registerSandboxCommands(context);
 
+    // Wave 124: reset del contador de tokens de sesión
+    context.subscriptions.push(
+        vscode.commands.registerCommand('giskard-assistant.resetSessionTokens', () =>
+            statusBar.resetSessionTokens()
+        )
+    );
+
     // Wave 121: generador de mensajes de commit (staged diff → input SCM)
     context.subscriptions.push(
         vscode.commands.registerCommand('giskard-assistant.generateCommitMessage', async () => {
             try {
-                await generateCommitMessage(
-                    store,
-                    vscode.workspace.workspaceFolders?.[0]?.uri.fsPath
-                );
+                await generateCommitMessage(store, vscode.workspace.workspaceFolders?.[0]?.uri.fsPath);
             } catch (err) {
                 vscode.window.showErrorMessage(`Commit generator: ${errMsg(err)}`);
             }

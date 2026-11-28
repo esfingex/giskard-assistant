@@ -8,13 +8,33 @@ import { ConnectionStore } from '../core/connectionStore';
 
 export class GiskardStatusBar {
     private _item: vscode.StatusBarItem;
+    private _tokensItem: vscode.StatusBarItem;
     private _lastText = '';
+    private _sessionTokens = 0;
 
     constructor(private readonly store: ConnectionStore) {
         this._item = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 100);
         this._item.command = 'giskard-assistant.openChat';
+        this._tokensItem = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 99);
+        this._tokensItem.tooltip =
+            'Tokens estimados acumulados en esta sesión de chat (prompt+respuesta). Click para reiniciar.';
+        this._tokensItem.command = 'giskard-assistant.resetSessionTokens';
         this.updateStatus(true);
         this._item.show();
+    }
+
+    /** Wave 124: acumula tokens estimados de la sesión y refresca el badge. */
+    public addSessionTokens(n: number) {
+        if (n <= 0) return;
+        this._sessionTokens += n;
+        const tot = this._sessionTokens;
+        this._tokensItem.text = `$(symbol-numeric) ${tot >= 1000 ? (tot / 1000).toFixed(1) + 'k' : tot} tok`;
+        this._tokensItem.show();
+    }
+
+    public resetSessionTokens() {
+        this._sessionTokens = 0;
+        this._tokensItem.hide();
     }
 
     public updateStatus(online: boolean, activeModel?: string) {
@@ -66,4 +86,9 @@ export function setAgentActivity(text: string) {
 
 export function clearAgentActivity() {
     _statusBarInstance?.clearActivity();
+}
+
+/** Wave 124: acumular tokens estimados del turno (delegado a la instancia). */
+export function addSessionTokens(n: number) {
+    _statusBarInstance?.addSessionTokens(n);
 }

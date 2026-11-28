@@ -300,6 +300,10 @@
             {
                 "command": "giskard-assistant.generateCommitMessage",
                 "title": "Giskard: Generar Mensaje de Commit (staged)"
+            },
+            {
+                "command": "giskard-assistant.resetSessionTokens",
+                "title": "Giskard: Reiniciar Contador de Tokens de Sesión"
             }
         ],
         "keybindings": [

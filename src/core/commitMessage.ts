@@ -19,7 +19,8 @@ const MAX_DIFF_CHARS = 12000;
 
 /** Prompt generador: diff acotado + reglas de estilo del ecosistema giskard. */
 export function buildCommitPrompt(diff: string, recentStyle: string): ChatMessage[] {
-    const acotado = diff.length > MAX_DIFF_CHARS ? diff.slice(0, MAX_DIFF_CHARS) + '\n… [diff recortado]' : diff;
+    const acotado =
+        diff.length > MAX_DIFF_CHARS ? diff.slice(0, MAX_DIFF_CHARS) + '\n… [diff recortado]' : diff;
     return [
         {
             role: 'user',
@@ -71,9 +72,7 @@ export async function generateCommitMessage(
         return null;
     }
     const apiKey = conn.secretRef ? await store.getApiKey(conn.id) : undefined;
-    const model = vscode.workspace
-        .getConfiguration('giskard-assistant')
-        .get<string>('commitGen.model', '');
+    const model = vscode.workspace.getConfiguration('giskard-assistant').get<string>('commitGen.model', '');
     if (!model) {
         vscode.window.showWarningMessage(
             'Configurá giskard-assistant.commitGen.model (ej: qwen3-coder:30b o el de tu conexión) para generar commits.'
@@ -82,7 +81,7 @@ export async function generateCommitMessage(
     }
 
     // 3. estilo reciente: últimas 8 líneas-tema del log
-    let style = '';
+    let style: string;
     try {
         const { runLocalCommand } = await import('./localExec');
         const log = await runLocalCommand('git', ['log', '--oneline', '-8'], { cwd: cwd || process.cwd() });
@@ -110,7 +109,9 @@ export async function generateCommitMessage(
         const repo = api?.repositories?.[0];
         if (repo) {
             repo.inputBox.value = message;
-            vscode.window.showInformationMessage(`✓ Mensaje de commit generado (${message.length} chars) — revisalo en el input del SCM.`);
+            vscode.window.showInformationMessage(
+                `✓ Mensaje de commit generado (${message.length} chars) — revisalo en el input del SCM.`
+            );
         } else {
             await vscode.env.clipboard.writeText(message);
             vscode.window.showInformationMessage('Sin repo Git activo: mensaje copiado al portapapeles.');
