@@ -178,6 +178,7 @@ export const READ_ONLY_ACTIONS = [
     'glob',
     'web_search',
     'web_fetch',
+    'get_diagnostics',
     'opencode_delegate'
 ] as const;
 

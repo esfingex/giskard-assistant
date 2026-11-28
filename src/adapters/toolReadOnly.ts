@@ -201,6 +201,37 @@ export async function executeReadOnlyTool(
             }
             return { ok: true, output: `Glob "${call.pattern}":\n${files.join('\n') || '(sin resultados)'}` };
         }
+        if (action === 'get_diagnostics') {
+            // Wave 125: ojos sobre el panel Problemas — el modelo ve los
+            // diagnósticos del editor (tsc/eslint/pylance…), corrige y
+            // vuelve a mirar: lazo cerrado editor-nativo.
+            const all = vscode.languages.getDiagnostics();
+            const lines: string[] = [];
+            let count = 0;
+            for (const [uri, diags] of all) {
+                for (const d of diags) {
+                    if (
+                        d.severity !== vscode.DiagnosticSeverity.Error &&
+                        d.severity !== vscode.DiagnosticSeverity.Warning
+                    )
+                        continue;
+                    const rel = vscode.workspace.asRelativePath(uri);
+                    lines.push(
+                        `${rel}:${d.range.start.line + 1} [${d.severity === vscode.DiagnosticSeverity.Error ? 'ERROR' : 'WARN'}] ${d.message.slice(0, 160)} (${d.source || 'ls'})`
+                    );
+                    count++;
+                    if (count >= 40) break;
+                }
+                if (count >= 40) break;
+            }
+            return {
+                ok: true,
+                output:
+                    count === 0
+                        ? 'Panel Problemas: sin errores ni warnings. ✓'
+                        : `Diagnósticos del editor (${count}, tope 40):\n${lines.join('\n')}`
+            };
+        }
         if (action === 'web_search') {
             // Wave 112: búsqueda en SearXNG local (sin API keys)
             const results = await searchWeb(call.query || '', {
