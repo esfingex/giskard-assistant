@@ -6,7 +6,6 @@ evals/**
 tsconfig.json
 *.vsix
 .gitignore
-.codewhale/**
 .githooks/**
 scripts/**
 agent-framework/**
