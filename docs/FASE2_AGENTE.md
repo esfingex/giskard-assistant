@@ -128,7 +128,7 @@ garantizada dentro de la ventana y nunca más «se cae» por contexto desbordado
 
 ---
 
-## 5. El bucle agente (el corazón de Codewhale / Claude / Antigravity)
+## 5. El bucle agente (el corazón de OpenCode / Claude / Antigravity)
 
 Esto es lo que separa un *chat con IA* de un *agente*:
 

@@ -14,7 +14,7 @@ export default tseslint.config(
     {
         // Solo el código fuente TS de la extensión; media/ es JS vanilla con
         // globals del webview y tests/ usa node:test con fixtures propias.
-        ignores: ['out/**', 'media/**', 'tests/**', 'resources/**', 'node_modules/**', '.codewhale/**']
+        ignores: ['out/**', 'media/**', 'tests/**', 'resources/**', 'node_modules/**']
     },
     eslint.configs.recommended,
     ...tseslint.configs.recommended,
