@@ -32,7 +32,7 @@ export async function sendModelsList(ctx: ChatStateContext): Promise<void> {
 
     const activeConn = ctx.store.getActive();
     const activeTag = activeConn?.tag || 'giskard-sys';
-    const activeName = activeConn?.name || (activeConn?.type === 'remote' ? 'Remote API' : 'Giskard-Sys');
+    const activeName = activeConn?.name || (activeConn?.type === 'remote' ? 'Remote API' : 'Backend local');
 
     const groups = await fetchLlmModelsGrouped().catch(() => []);
 
@@ -95,10 +95,13 @@ export async function sendModelsList(ctx: ChatStateContext): Promise<void> {
         contextTokens: DEFAULT_TOOL_CONTEXT_TOKENS
     });
 
-    const isGiskardSysEnabled = config.get<boolean>('giskardSys.enabled', false);
+    const isGiskardSysEnabled = config.get<boolean>(
+        'localBackend.enabled',
+        config.get<boolean>('giskardSys.enabled', false)
+    );
     // Wave 014: el badge del chat refleja la conexión ACTIVA de verdad — no un
     // falso "Ollama Directo" cuando lo que hay montado es una conexión remota
-    // (NVIDIA NIM, DeepSeek, Kimi, Qwen…). Prioridad: setting giskard-sys >
+    // (NVIDIA NIM, DeepSeek, Kimi, Qwen…). Prioridad: setting backend local >
     // conexión remota activa > Ollama directo.
     const connectionMode = isGiskardSysEnabled
         ? 'giskardSysActive'

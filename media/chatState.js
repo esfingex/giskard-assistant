@@ -173,8 +173,8 @@ function refreshModelProviderBadge() {
     const tag = (model && _modelProviderMap[model] ? _modelProviderMap[model] : '').toUpperCase();
     offlineBadge.style.display = 'inline-block';
     if (tag === 'GISKARD') {
-        offlineBadge.textContent = '🛡️ Giskard-Sys';
-        offlineBadge.title = 'Conector Giskard-Sys activo — modelo: ' + (model || 'sin modelo');
+        offlineBadge.textContent = '🛡️ Backend local';
+        offlineBadge.title = 'Conector de backend local activo — modelo: ' + (model || 'sin modelo');
     } else if (tag === 'OLLAMA') {
         offlineBadge.textContent = '⚡ Ollama';
         offlineBadge.title = 'Modelo local Ollama: ' + model;
@@ -182,8 +182,8 @@ function refreshModelProviderBadge() {
         offlineBadge.textContent = '🌐 ' + tag;
         offlineBadge.title = 'Proveedor del modelo ' + (model || '') + ': ' + tag;
     } else if (_connBadgeState.mode === 'giskardSysActive') {
-        offlineBadge.textContent = '🛡️ Giskard-Sys';
-        offlineBadge.title = 'Conector Giskard-Sys activo con Sandbox Jail';
+        offlineBadge.textContent = '🛡️ Backend local';
+        offlineBadge.title = 'Conector de backend local activo con Sandbox Jail';
     } else if (_connBadgeState.mode === 'remoteActive' && _connBadgeState.tag) {
         offlineBadge.textContent = '🌐 ' + _connBadgeState.tag.toUpperCase();
         offlineBadge.title = 'Conexión remota activa: ' + _connBadgeState.tag.toUpperCase();

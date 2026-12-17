@@ -3,7 +3,7 @@
  * Copyright (C) 2025-2026 Giskard Project
  *
  * Contratos compartidos por los backends de streaming (remoto, Ollama y
- * giskard-sys). Sin lógica: solo tipos.
+ * backend local). Sin lógica: solo tipos.
  */
 
 import type * as vscode from 'vscode';

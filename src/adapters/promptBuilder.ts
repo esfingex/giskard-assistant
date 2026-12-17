@@ -127,19 +127,19 @@ export async function buildSystemHeader(inputs: SystemHeaderInputs): Promise<str
     header += SYSTEM_CAPABILITIES_HEADER;
 
     // Req 5 (wave 012): handoff comun — inyecta la memoria del proyecto
-    // (memorias y decisiones recientes) desde giskard-sys cuando esta activo.
+    // (memorias y decisiones recientes) desde backend local cuando esta activo.
     if (isGiskardActive) {
         const projectMemory = await fetchProjectMemory();
         if (projectMemory) {
-            header += `[PROJECT MEMORY (giskard-sys) — decisiones y recuerdos recientes del proyecto, respetalos]\n${projectMemory}\n`;
+            header += `[PROJECT MEMORY (backend local) — decisiones y recuerdos recientes del proyecto, respetalos]\n${projectMemory}\n`;
         }
-        header += `[Capa de Seguridad Giskard-Sys (${giskardUrl}): ACTIVA | Sandbox Jail + Grafo LTM + Auditoría RTK]\n`;
+        header += `[Capa de Seguridad del Backend Local (${giskardUrl}): ACTIVA | Sandbox Jail + Grafo LTM + Auditoría RTK]\n`;
     }
 
     if (mcpContext) {
         header += `${mcpContext}\n`;
     } else if (!isGiskardActive) {
-        header += `[Modo Chat Estándar: Sin herramientas MCP ni servidor Giskard-Sys activos]\n`;
+        header += `[Modo Chat Estándar: Sin herramientas MCP ni backend local activos]\n`;
     }
 
     return header;

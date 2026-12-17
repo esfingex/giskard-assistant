@@ -3,7 +3,7 @@
  * Copyright (C) 2025-2026 Giskard Project
  *
  * Wave 126: "listed ≠ alive" (2026-11-27: catálogo 30, probes 13 ok, los
- * grandes 502). El backend giskard-sys hace probes REALES (/nim/status con
+ * grandes 502). El backend backend local hace probes REALES (/nim/status con
  * X-Client-Id); la extensión filtra el picker con esa verdad en vez de
  * ofrecer modelos muertos. Fail-soft: sin backend, lista completa (el
  * comportamiento previo — wave 019 sigue cubriendo el 404 en chat).

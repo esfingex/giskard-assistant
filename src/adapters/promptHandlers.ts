@@ -109,7 +109,7 @@ export async function handlePrompt(
     // Reglas de proyecto automáticas: AGENTS.md / CLAUDE.md / .cursorrules / README.md
     const projectRules = await loadProjectRules();
 
-    // 1. Check if Giskard-Sys active connection is present
+    // 1. Check if Backend local active connection is present
     const giskardConn = host.store.getActiveLocal();
     const isGiskardActive =
         giskardConn && (giskardConn.tag === 'giskard-sys' || giskardConn.url.includes(':3500'));
@@ -220,7 +220,7 @@ export async function handlePrompt(
         const _tagUp = (targetTag || 'remote').toUpperCase();
         _providerDisplay = PROVIDER_DISPLAY_NAMES[_tagUp] || `${_tagUp} API`;
     } else {
-        _providerDisplay = targetTag === 'ollama' ? 'Ollama (local)' : 'Giskard-Sys Backend (local)';
+        _providerDisplay = targetTag === 'ollama' ? 'Ollama (local)' : 'Local Backend (local)';
     }
 
     view.webview.postMessage({
@@ -334,14 +334,14 @@ export async function handlePrompt(
             return;
         }
 
-        // 4. DEFAULT: Route through Giskard-Sys Backend Giskard-Sys
+        // 4. DEFAULT: Route through Local Backend
         const connectorUrl = resolvedRemoteUrl || activeConn?.url || getConnectorUrl();
 
-        // 4.1 MEJORA: si el backend giskard-sys sirve modelos locales de Ollama
+        // 4.1 MEJORA: si el backend backend local sirve modelos locales de Ollama
         // (active_provider == "ollama"), usar el bucle agente host-side con
         // lectura real de archivos y multi-paso, en vez del streaming ciego de
         // un solo paso. Las herramientas de escritura y /exec siguen pasando
-        // por giskard-sys (sandbox + auditoría), por lo que la seguridad se mantiene.
+        // por backend local (sandbox + auditoría), por lo que la seguridad se mantiene.
         const giskardSysOllama = await host.resolveGiskardSysOllama(connectorUrl);
         if (giskardSysOllama) {
             const systemMsg = systemHeader.trim();
@@ -380,7 +380,7 @@ export async function handlePrompt(
         };
 
         try {
-            // Una sola implementación de stream giskard-sys (streamManager):
+            // Una sola implementación de stream backend local (streamManager):
             // antes este archivo duplicaba el parser SSE y el manejo de headers.
             await streamFromGiskardSys(streamCtx, connectorUrl, fullPrompt, targetModel, tabId, prompt);
             const answerText = lastBotResponse.text;

@@ -491,7 +491,7 @@ export class GiskardChatWebviewProvider implements vscode.WebviewViewProvider {
 
     /** Fase 2: host-side agent loop for local Ollama models — model → read-only tools → model, with history + budget */
     /**
-     * Resuelve la URL de Ollama que sirve el backend giskard-sys consultando
+     * Resuelve la URL de Ollama que sirve el backend backend local consultando
      * GET /policy. Solo devuelve valor cuando el proveedor activo es "ollama".
      * Cacheada 60s para no golpear el conector en cada mensaje.
      * Delegada a streamManager.ts.

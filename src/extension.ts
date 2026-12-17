@@ -1,5 +1,5 @@
 /**
- * Giskard-Sys VSCode Extension — Entry Point (composition root)
+ * Backend local VSCode Extension — Entry Point (composition root)
  * Copyright (C) 2025-2026 Giskard Project
  *
  * This program is free software: you can redistribute it and/or modify

@@ -11,7 +11,7 @@
     "settings": "⚙️ Ajustes",
     "offline": "⚡ MODO OFFLINE",
     "ollamaDirect": "⚡ Ollama Directo",
-    "giskardSysActive": "🛡️ Giskard-Sys Activo"
+    "giskardSysActive": "🛡️ Backend Local Activo"
   },
   "connections": {
     "title": "🔌 Gestión de Conexiones IA",

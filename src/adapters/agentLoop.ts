@@ -271,7 +271,7 @@ export async function agentLoopOllama(
 }
 
 /**
- * Corre la suite del proyecto (cargo test / npm test) vía giskard-sys /exec
+ * Corre la suite del proyecto (cargo test / npm test) vía backend local /exec
  * después de aplicar cambios. Si falla, pide UNA corrección al modelo local
  * y muestra el diff propuesto (no se aplica automáticamente).
  */
@@ -384,7 +384,7 @@ export async function compressMemory(
     if (!view) return;
     try {
         const wsName = vscode.workspace.workspaceFolders?.[0]?.name || 'default';
-        // Guardar via giskard-sys /memory/add (memoria nativa por proyecto, wave 009)
+        // Guardar via backend local /memory/add (memoria nativa por proyecto, wave 009)
         const res = await fetchWithTimeout(
             `${getConnectorUrl()}/memory/add`,
             {
@@ -402,7 +402,7 @@ export async function compressMemory(
         const data: GiskardResponse<unknown> | null = await res.json().catch(() => null);
         const msg =
             data && data.success
-                ? '✓ Memoria BCF guardada exitosamente en giskard-sys (memoria nativa).'
+                ? '✓ Memoria BCF guardada exitosamente en el backend local (memoria nativa).'
                 : `Error guardando memoria: ${(data && data.error) || 'error de conexión'}`;
 
         // Req 5 (wave 012): handoff comun — nodo de continuidad para otros agentes

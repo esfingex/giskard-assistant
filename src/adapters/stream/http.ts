@@ -2,13 +2,13 @@
  * Giskard Assistant VSCode Extension — Stream HTTP helpers
  * Copyright (C) 2025-2026 Giskard Project
  *
- * Headers de giskard-sys y reintentos 429/5xx con Retry-After. Aislado del
+ * Headers de backend local y reintentos 429/5xx con Retry-After. Aislado del
  * transporte de cada backend.
  */
 
 import { getClientId, getClientToken } from '../../core/api';
 
-/** Headers de giskard-sys: el token solo se envía si está configurado. */
+/** Headers de backend local: el token solo se envía si está configurado. */
 export function giskardHeaders(extra: Record<string, string> = {}): Record<string, string> {
     const headers: Record<string, string> = {
         'Content-Type': 'application/json',

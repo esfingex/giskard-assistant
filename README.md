@@ -7,7 +7,7 @@
 
 **Giskard Assistant** es una extensión multiproveedor para Visual Studio Code diseñada para potenciar la programación asistida por Inteligencia Artificial de forma privada, versátil y de alto rendimiento.
 
-Integra directamente modelos locales (**Ollama**), el backend en Rust Axum (**giskard-sys** en puerto 3500), y proveedores de IA remotos de última generación (**NVIDIA NIM**, **DeepSeek**, **Moonshot Kimi**, **Qwen/DashScope**, **OpenAI**, **Anthropic Claude**, **Google Gemini**).
+Integra directamente modelos locales (**Ollama**), un conector opcional a backend local (HTTP en puerto 3500) y proveedores de IA remotos de última generación (**NVIDIA NIM**, **DeepSeek**, **Moonshot Kimi**, **Qwen/DashScope**, **OpenAI**, **Anthropic Claude**, **Google Gemini**).
 
 ---
 
@@ -28,7 +28,7 @@ automatizado en CI.
   (`npm run eval` real, `npm run eval:stub` sin modelo) con resultados en
   `evals/results/HISTORY.md`; solo hay mediciones de 3 modelos locales y
   ninguna gatea el merge.
-- **El índice del backend (giskard-sys) no excluye `*.log` server-side**;
+- **El índice del backend local opcional no excluye `*.log` server-side**;
   el cliente avisa pero el patrón no aplica al índice.
 - **El contrato de settings aún puede moverse** entre `0.9` y `1.0`.
 
@@ -37,7 +37,7 @@ automatizado en CI.
 ## 🌟 Características Principales
 
 ### 1. 🤖 Ruteador Multiproveedor
-* **Modelos Locales (Ollama & Giskard-Sys):** Ejecuta modelos locales en tu hardware (`qwen3-coder:30b`, `phi4:14b`, `aya-expanse:8b`, `deepseek-r1`, `gpt-oss:20b`).
+* **Modelos Locales (Ollama y backend local):** Ejecuta modelos locales en tu hardware (`qwen3-coder:30b`, `phi4:14b`, `aya-expanse:8b`, `deepseek-r1`, `gpt-oss:20b`).
 * **Proveedores Remotos Autenticados:** Streaming directo vía Server-Sent Events (SSE) autenticado de forma segura mediante **SecretStorage** (Keychain del SO) sin almacenar claves en texto plano.
 * **Badges y Clasificación por Capacidades:** Clasificación automática de modelos según sus capacidades:
   - 🧠 **Razonamiento Profundo** (`thinking`)
@@ -87,11 +87,11 @@ giskard-assistant/
 │   ├── extension.ts             # Punto de entrada y registro de comandos/vistas
 │   ├── adapters/                # Host VS Code: chatWebview, promptHandlers, messageRouter,
 │   │   │                        # toolHandlers/toolCheck/toolExec, agentLoop, mcpClient, htmlShell
-│   │   └── stream/              # SSE por backend: remote, ollama, giskardSys, http, thinking
+│   │   └── stream/              # SSE por backend: remote, ollama, backend local, http, thinking
 │   └── core/                    # Células puras: agentLoopCore, agentBudget, toolCalls, toolGrammar,
 │       │                        # execSandbox, security, exclusions, contextWindow, chatTransport
 │       └── providers/           # Ruteador e integraciones: NVIDIA, DeepSeek, Kimi, Qwen, OpenAI,
-│                                # Anthropic, Gemini, OpenRouter, OpenCode, Giskard-Sys, Ollama
+│                                # Anthropic, Gemini, OpenRouter, OpenCode, backend local, Ollama
 ├── tests/                       # 456 tests unitarios/E2E de núcleo (node --test) + fixtures
 ├── scripts/uitest/              # Arnés E2E con Chrome/CDP, proveedor fake, escenarios
 ├── evals/                       # Eval harness v2 (10 tareas) y resultados (HISTORY.md)
@@ -106,7 +106,7 @@ giskard-assistant/
 ### Requisitos Previos
 * **Visual Studio Code** `v1.80.0` o superior.
 * **Node.js** `v18+` y `npm`.
-* *(Opcional)* Instancia local de **Ollama** (`http://127.0.0.1:11434`) o servidor **Giskard-Sys** (`http://localhost:3500`).
+* *(Opcional)* Instancia local de **Ollama** (`http://127.0.0.1:11434`) o servidor local opcional (`http://localhost:3500`).
 
 ### 1. Instalación mediante Archivo VSIX
 Para instalar directamente el paquete compilado `.vsix`:
@@ -175,7 +175,7 @@ Puedes personalizar la extensión mediante los ajustes de VS Code (`settings.jso
 `giskard-assistant.maxToolContextTokens` es el límite real del bucle de tools:
 los tokens que puede ocupar el contexto acumulado (archivos leídos, listados,
 búsquedas) en cada ronda. `0` = automático según la ventana del modelo: 35% del
-prompt disponible en proveedores remotos y 75% en giskard-sys, que no conserva
+prompt disponible en proveedores remotos y 75% en el backend local, que no conserva
 historial. Si el contexto no cabe, se conservan los resultados más recientes y
 se listan las rutas omitidas para que el modelo pueda volver a pedirlas.
 

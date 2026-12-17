@@ -350,7 +350,7 @@ export class ConnectionStore {
         return findActiveRemote(this._getRawList());
     }
 
-    /** Get active local connection profile (giskard-sys or ollama) */
+    /** Get active local connection profile (backend local or ollama) */
     getActiveLocal(): Connection | null {
         return findActiveLocal(this._getRawList());
     }
@@ -364,7 +364,7 @@ export class ConnectionStore {
         return null;
     }
 
-    /** Find connection profile by exact provider tag (e.g. 'nvidia', 'openai', 'deepseek', 'openrouter', 'giskard-sys', 'ollama') */
+    /** Find connection profile by exact provider tag (e.g. 'nvidia', 'openai', 'deepseek', 'openrouter', 'backend local', 'ollama') */
     getConnectionByTag(tag: string): Connection | null {
         const cleanTag = (tag || '').toLowerCase().trim();
         if (!cleanTag) return null;

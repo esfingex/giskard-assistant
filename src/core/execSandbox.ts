@@ -4,7 +4,7 @@
  *
  * Wave 108: `exec` corría con el cwd del workspace pero SIN jaula: el modelo
  * podía hacer `ls ../otro-proyecto` y leer lo que hubiera al lado (visto en
- * vivo con `../giskard-sys`). El sandbox de archivos (`workspaceSandbox`) no
+ * vivo con `../backend local`). El sandbox de archivos (`workspaceSandbox`) no
  * aplicaba a comandos.
  *
  * Solución: envolver el comando en bubblewrap. La raíz de la jaula sólo tiene

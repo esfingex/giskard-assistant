@@ -1,5 +1,5 @@
 /**
- * Giskard Assistant VSCode Extension — Stream backend: giskard-sys
+ * Giskard Assistant VSCode Extension — Stream backend: backend local
  * Copyright (C) 2025-2026 Giskard Project
  *
  * SSE de /llm/stream y resolución cacheada de la URL de Ollama del backend.
@@ -18,7 +18,7 @@ import { giskardHeaders } from './http';
 import { createThinkingEmitter } from './thinking';
 import type { StreamContext } from './types';
 
-// ─── Giskard-Sys Backend (SSE via /llm/stream) ────────────────────────────────
+// ─── Backend local Backend (SSE via /llm/stream) ────────────────────────────────
 
 export async function streamFromGiskardSys(
     ctx: StreamContext,
@@ -33,7 +33,7 @@ export async function streamFromGiskardSys(
     const sessionName = vscode.workspace.workspaceFolders?.[0]?.name || 'default';
 
     // Presupuesto real por tokens: antes solo los remotos recortaban; el
-    // backend giskard-sys podía recibir prompts de 100k+ chars y fallar.
+    // backend backend local podía recibir prompts de 100k+ chars y fallar.
     const maxCtx = getModelMaxContextWindow(targetModel);
     const outputTokens = streamOutputBudget(maxCtx, ctx.overrides?.numPredict);
     let lastFinish: string | undefined;
@@ -150,7 +150,7 @@ export async function streamFromGiskardSys(
 
 // ─── Ollama /api/generate (legacy, streaming response field) ──────────────────
 
-// ─── Giskard-Sys Ollama URL resolution (cached 60s) ───────────────────────────
+// ─── Backend local Ollama URL resolution (cached 60s) ───────────────────────────
 
 let _giskardSysOllamaCache: { url: string; value: string | null; at: number } | null = null;
 
@@ -179,7 +179,7 @@ export async function resolveGiskardSysOllama(connectorUrl: string): Promise<str
             }
         }
     } catch {
-        /* sin conectividad con giskard-sys */
+        /* sin conectividad con backend local */
     }
 
     _giskardSysOllamaCache = { url: connectorUrl, value: result, at: now };

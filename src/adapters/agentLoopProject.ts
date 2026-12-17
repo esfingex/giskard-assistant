@@ -5,7 +5,7 @@
  * Wave 061: extraído de agentLoop.ts para mantener el adapter del loop por
  * debajo de 500 líneas. Carga AGENTS.md/CLAUDE.md/.cursorrules/README.md/
  * .giskard/instructions.md (con realpath + política de secretos) y la memoria
- * nativa de giskard-sys.
+ * nativa de backend local.
  */
 
 import * as vscode from 'vscode';
@@ -65,7 +65,7 @@ export async function loadProjectRules(): Promise<string> {
 
 /**
  * Req 5 (wave 012): lee la memoria nativa del proyecto (memorias y
- * decisiones recientes) desde giskard-sys para continuidad de sesion.
+ * decisiones recientes) desde backend local para continuidad de sesion.
  * Cacheada 60s.
  */
 export async function fetchProjectMemory(): Promise<string | null> {

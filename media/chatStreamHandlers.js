@@ -156,7 +156,7 @@ function handleStreamControlMessage(message) {
             // los tool calls (message.hostManaged), el webview NO debe
             // re-dispatcharlos (re-leía los mismos archivos y re-inyectaba el
             // prompt duplicado hasta agotar el contexto = muerte silenciosa).
-            // Para flujos webview-side (remoto, giskard-sys /llm/stream), el
+            // Para flujos webview-side (remoto, backend local /llm/stream), el
             // límite real es el presupuesto de tokens (wave 023); las rondas
             // solo son un fusible anti-bucle configurable.
             var _canDispatch =

@@ -2,7 +2,7 @@
  * Giskard Assistant VSCode Extension — Core: ejecución local de comandos
  * Copyright (C) 2025-2026 Giskard Project
  *
- * Wave 079: la extensión ya no delega `exec` al connector. giskard-sys es
+ * Wave 079: la extensión ya no delega `exec` al connector. backend local es
  * proveedor de modelos y dueño de sus propias políticas; correr un `pip
  * install` del chat no debería chocar con su allowlist. El comando corre en
  * el workspace, con cwd explícito, sin shell (args literales) y con timeout.

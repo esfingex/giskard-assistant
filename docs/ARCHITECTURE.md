@@ -2,16 +2,16 @@
 
 > Mapa interno del sistema. Actualizado en la wave 030; el detalle histórico
 > vive en `.planning/STATE.md` y las decisiones en memoria nativa
-> (`GET /memory/graph?filter=project:giskard-assistant` de giskard-sys).
+> (`GET /memory/graph?filter=project:giskard-assistant` de backend local).
 
 ## Qué es
 
 Extensión de VS Code con: chat multi-pestaña multi-proveedor (Ollama local,
 NVIDIA NIM, OpenAI, DeepSeek, Kimi, Qwen, Gemini, Anthropic, OpenRouter,
-giskard-sys), bucle agéntico host-side con tools read-only, Ediciones
+backend local), bucle agéntico host-side con tools read-only, Ediciones
 in-place con diff, contexto de
 archivo activo, File Exclusions, y conector opcional al backend
-[giskard-sys](../..) (sandbox `/exec`, memoria nativa, mapa de proyecto).
+backend local (sandbox `/exec`, memoria nativa, mapa de proyecto).
 
 Geografía: **core puro** (testeable con node), **adapters de células**
 (patrones: funciones puras de `this` con bolsa de contexto explícito) y
@@ -34,7 +34,7 @@ Webview (media/chatView.js send)
      ├─ local (loop host): cells/agentLoop.ts → core/agentLoopCore.ts
      │                      → executeReadOnlyTool (adapters/toolHandlers.ts)
      ├─ remoto: chatWebview.streamRemote → chatTransport
-     └─ giskard-sys: streamManager.ts (/llm/stream)
+     └─ backend local: streamManager.ts (/llm/stream)
   → HostToWebview { streamStatus | streamToken | streamComplete | streamError }
   → media/chatRouter.js → chatStreamHandlers.js / chatToolResults.js
 ```
@@ -88,7 +88,7 @@ Webview (media/chatView.js send)
 
 - `npm run verify` = `tsc` + `eslint` (0 errores) + size gate (≤500 líneas) +
   `node --test tests/*.test.js` (tests puros sobre `out/` compilado).
-- Remap del mapa estructural (giskard-sys `/project/map`) tras cada commit
+- Remap del mapa estructural (backend local `/project/map`) tras cada commit
   que toca fuente; ADRs a memoria nativa por wave.
 - Empaquetado: `npm run package` (vsce, sin dependencias — media vendida).
 - CI: `.github/workflows/ci.yml` corre `npm run verify` en push/PR.
@@ -97,7 +97,7 @@ Webview (media/chatView.js send)
 
 `giskard-assistant.maxToolRounds` (fusible rondas), `maxToolContextTokens`
 (override absoluto), `toolPermissions` (`ask`/`auto`), `workspaceSandbox`,
-`clientToken` (para giskard-sys en modo estricto), `connectorUrl`.
+`clientToken` (para backend local en modo estricto), `connectorUrl`.
 
 ## Deudas conocidas (vivas, con evidencia)
 

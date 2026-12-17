@@ -57,7 +57,7 @@ export function resolveToolContextTokens(
     return auto;
 }
 
-/** Reparto según el backend: remoto conserva historial; giskard-sys manda un prompt único. */
+/** Reparto según el backend: remoto conserva historial; backend local manda un prompt único. */
 export function toolContextShare(hasServerHistory: boolean): number {
     return hasServerHistory ? TOOL_CONTEXT_SHARE_REMOTE : TOOL_CONTEXT_SHARE_STATELESS;
 }

@@ -41,7 +41,7 @@ export function registerConnectionCommands(ctx: ConnectionCommandsContext): vsco
                         id: 'remote-conn'
                     },
                     {
-                        label: '🦀 Connect to Giskard-Sys Backend',
+                        label: '🦀 Connect to Local Backend',
                         detail: 'Connect to Rust Axum local backend (default port 3500)',
                         id: 'giskard-sys'
                     }
@@ -74,15 +74,15 @@ export function registerConnectionCommands(ctx: ConnectionCommandsContext): vsco
                 await vscode.commands.executeCommand('giskard-assistant.addRemoteConnectionTree');
             } else if (action.id === 'giskard-sys') {
                 const url = await vscode.window.showInputBox({
-                    prompt: 'Giskard-Sys Axum Server URL',
+                    prompt: 'Local Backend Server URL',
                     value: 'http://localhost:3500'
                 });
                 if (!url) return;
-                await store.addConnection('Giskard-Sys Backend', 'local', url, 'giskard-sys');
+                await store.addConnection('Local Backend', 'local', url, 'giskard-sys');
                 localModelsTree.refresh();
                 remoteConnsTree.refresh();
                 await provider.refreshState();
-                vscode.window.showInformationMessage(`✓ Giskard-Sys connection saved.`);
+                vscode.window.showInformationMessage(`✓ Local backend connection saved.`);
             }
         }),
         vscode.commands.registerCommand('giskard-assistant.addRemoteConnectionTree', async () => {

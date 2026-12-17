@@ -34,7 +34,7 @@ export async function fetchSkills(ctx: KnowledgeContext): Promise<void> {
     try {
         view.webview.postMessage({
             type: 'streamToken',
-            token: '\n\n🎯 [Agent Skills]: Consultando habilidades registradas en giskard-sys y workspace...'
+            token: '\n\n🎯 [Agent Skills]: Consultando habilidades registradas en el backend local y workspace...'
         });
 
         const res = await fetchWithTimeout(
@@ -51,15 +51,14 @@ export async function fetchSkills(ctx: KnowledgeContext): Promise<void> {
         skillsText += ' • 📄 **read_file / write_file** (Lectura/Escritura de Archivos)\n';
         skillsText += ' • 📝 **diff_apply** (Edición In-Place de Código)\n';
 
-        skillsText += '\n🔒 [Habilidades Exclusivas del Backend giskard-sys (Puerto 3500)]:\n';
+        skillsText += '\n🔒 [Habilidades Exclusivas del Backend Local (Puerto 3500)]:\n';
         if (isGiskardActive || (res && res.ok)) {
             skillsText += ' • 🕸️ **graphify_ltm** (Grafo de Conocimiento Persistente LTM — Activo ✅)\n';
-            skillsText += ' • 🧠 **giskard_bcf** (Memoria BCF nativa de giskard-sys — Activo ✅)\n';
+            skillsText += ' • 🧠 **giskard_bcf** (Memoria BCF nativa del backend local — Activa ✅)\n';
         } else {
+            skillsText += ' • 🕸️ **graphify_ltm** (Grafo de Conocimiento LTM — ⚠️ Requiere backend local)\n';
             skillsText +=
-                ' • 🕸️ **graphify_ltm** (Grafo de Conocimiento LTM — ⚠️ Requiere giskard-sys backend)\n';
-            skillsText +=
-                ' • 🧠 **giskard_bcf** (Memoria BCF nativa de giskard-sys — ⚠️ Requiere giskard-sys backend)\n';
+                ' • 🧠 **giskard_bcf** (Memoria BCF nativa del backend local — ⚠️ Requiere backend local)\n';
         }
 
         if (res && res.ok) {
@@ -68,7 +67,7 @@ export async function fetchSkills(ctx: KnowledgeContext): Promise<void> {
                 skills?: string[];
             }> | null;
             if (Array.isArray(agents) && agents.length > 0) {
-                skillsText += '\n🤖 [Agentes Registrados en giskard-sys]:\n';
+                skillsText += '\n🤖 [Agentes Registrados en el Backend Local]:\n';
                 agents.forEach((ag) => {
                     skillsText += ` • **${ag.name}**: ${(ag.skills || []).join(', ')}\n`;
                 });
@@ -92,7 +91,7 @@ export async function runGraphify(ctx: KnowledgeContext): Promise<void> {
 
     try {
         // Wave 021/026: las exclusiones activas (store + files.exclude +
-        // search.exclude) gobiernan el índice LTM. giskard-sys matchea por
+        // search.exclude) gobiernan el índice LTM. backend local matchea por
         // SEGMENTO literal (map.rs:458): patrones con globs (`*.log`,
         // `**/x/**`) NO pueden aplicarse en el índice — se separan, no se
         // envían y se avisa, en lugar de prometer exclusión imposible.

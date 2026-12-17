@@ -120,7 +120,7 @@ PY
         return 1
     fi
     # Perfil del harness: conexión al proveedor falso habilitada. Sin esto un
-    # perfil nuevo arranca con giskard-sys y el chat no tiene modelos.
+    # perfil nuevo arranca con backend local y el chat no tiene modelos.
     if [ "${SKIP_PROVIDER:-0}" != "1" ]; then
         PROFILE_DIR="$PROFILE_DIR" PROVIDER_PORT="$PROVIDER_PORT" \
             node "$ROOT/scripts/uitest/seed-profile.mjs" | tee -a "$LOG"

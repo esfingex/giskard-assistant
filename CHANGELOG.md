@@ -79,9 +79,9 @@
 ## [4.7.0] - 2026-10-28
 
 ### Added
-- **Transporte multi-proveedor único (`src/core/chatTransport.ts`):** endpoint, headers, body y parseo SSE por contrato (`openai`, `anthropic`, `gemini-openai`). Anthropic usa `/v1/messages` + `x-api-key` + `anthropic-version`; Gemini usa `/v1beta/openai/chat/completions`; OpenAI oficial usa `max_completion_tokens` y omite `temperature` en modelos de razonamiento. Chat remoto, agentes, inline completion y giskard-sys comparten el mismo parser.
+- **Transporte multi-proveedor único (`src/core/chatTransport.ts`):** endpoint, headers, body y parseo SSE por contrato (`openai`, `anthropic`, `gemini-openai`). Anthropic usa `/v1/messages` + `x-api-key` + `anthropic-version`; Gemini usa `/v1beta/openai/chat/completions`; OpenAI oficial usa `max_completion_tokens` y omite `temperature` en modelos de razonamiento. Chat remoto, agentes, inline completion y backend local comparten el mismo parser.
 - **OpenAI, Anthropic, Gemini y custom como proveedores de primera clase:** listado de modelos por contrato (`/v1/models`, `models?key=`), tags remotos y nombres de display propios; dejan de caer al fallback OpenAI genérico.
-- **Presupuesto de contexto por tokens (`contextWindow.ts`):** `messagesTokenCost`, `sliceTextByTokens` y `fitPromptPreservingQuestion` reservan la salida y conservan cabecera + pregunta. Se aplica a streams remotos, giskard-sys, Ollama y bucle agéntico — los modelos de 4k/8k dejan de morir por prompts gigantes.
+- **Presupuesto de contexto por tokens (`contextWindow.ts`):** `messagesTokenCost`, `sliceTextByTokens` y `fitPromptPreservingQuestion` reservan la salida y conservan cabecera + pregunta. Se aplica a streams remotos, backend local, Ollama y bucle agéntico — los modelos de 4k/8k dejan de morir por prompts gigantes.
 - **`streamAborted`:** cancelar la generación ya no es un error; conserva la respuesta parcial, cierra el spinner y persiste el histórico.
 - **Reintentos y timeout TTFB:** 429/5xx con `Retry-After` en streams remotos; el timeout cubre hasta el primer token y mantiene el latido de cola de los modelos grandes.
 - **Reconciliación del picker e historial:** el modelo activo cae al primero disponible si desaparece del catálogo; el historial restaurado reengancha copiar/rutas/bloques de código; las pestañas en segundo plano coalescen renders cada 50 ms y no pisan el acumulador de la pestaña activa.
@@ -90,18 +90,18 @@
 
 ### Fixed
 - Endpoints Gemini/Anthropic y listado de modelos por contrato.
-- `X-Client-Token` ya no se filtra a proveedores externos: solo se inyecta hacia giskard-sys.
-- `getConnectorUrl()` prioriza giskard-sys (`tag` o `:3500`) sobre la primera conexión activa.
+- `X-Client-Token` ya no se filtra a proveedores externos: solo se inyecta hacia backend local.
+- `getConnectorUrl()` prioriza backend local (`tag` o `:3500`) sobre la primera conexión activa.
 - El picker ya no se vacía si el catálogo falla por red; se cae a los modelos habilitados.
 - `sendModelsList` deja de duplicar todas las requests de modelos (llamaba dos veces al mismo fetch).
 - OpenRouter registra la ventana real (`context_length`) en vez de asumir 128k.
-- Inline completion usa `/api/chat` en Ollama, `/llm/stream` en giskard-sys y el transporte compartido en remotos.
+- Inline completion usa `/api/chat` en Ollama, `/llm/stream` en backend local y el transporte compartido en remotos.
 - Tests de regresión nuevos: transporte multi-proveedor (16), presupuesto de contexto (8) y contrato de `streamAborted`.
 
 ## [4.6.0] - 2026-10-28
 
 ### Added
-- **Razonamiento separado de la respuesta, en bloque colapsable:** los tokens de `reasoning_content` / `thinking` (NIM, DeepSeek, Qwen, Ollama, giskard-sys) ya no se mezclan con lo que dice el modelo. El host los envuelve en `<think>…</think>` y el webview los pinta en un bloque `<details>` **minimizado por defecto**, con botón **Mostrar/Ocultar**; el estado del toggle y su scroll se conservan mientras llegan tokens.
+- **Razonamiento separado de la respuesta, en bloque colapsable:** los tokens de `reasoning_content` / `thinking` (NIM, DeepSeek, Qwen, Ollama, backend local) ya no se mezclan con lo que dice el modelo. El host los envuelve en `<think>…</think>` y el webview los pinta en un bloque `<details>` **minimizado por defecto**, con botón **Mostrar/Ocultar**; el estado del toggle y su scroll se conservan mientras llegan tokens.
 - **El razonamiento no contamina el resto del flujo:** historial, diff automático, detección de tool-calls y el texto que copia el botón 📋 usan solo la respuesta visible (`stripThinking`).
 
 ## [4.5.2] - 2026-10-28
@@ -140,7 +140,7 @@
 ## [4.4.1] - 2026-10-28
 
 ### Fixed
-- **Badge del chat mentía sobre el modo activo:** con una conexión remota activa (NVIDIA NIM, DeepSeek, Kimi, Qwen) el encabezado mostraba «⚡ Ollama Directo». Ahora `sendModelsList` clasifica el modo real (`giskardSysActive` / `remoteActive` / `ollamaDirect`) y el badge muestra «🌐 <TAG>» del proveedor activo.
+- **Badge del chat mentía sobre el modo activo:** con una conexión remota activa (NVIDIA NIM, DeepSeek, Kimi, Qwen) el encabezado mostraba «⚡ Ollama Directo». Ahora `sendModelsList` clasifica el modo real (`backend local activo` / `remoteActive` / `ollamaDirect`) y el badge muestra «🌐 <TAG>» del proveedor activo.
 
 ## [4.4.0] - 2026-10-28
 
@@ -170,8 +170,8 @@
 - **`messageRouter` tipado con `WebviewToHostMessage` (T1):** cada case estrecha por discriminante; el compilador valida los campos que toca cada handler.
 
 ### Added
-- **`GiskardResponse<T>` (T2):** envelope tipado del contrato REST de giskard-sys aplicado en exec, /policy, memory, graph, graphify, sandbox list/read y `execCliCommand`.
-- **Providers tipados (T3):** `ProviderModelsResponse` para NVIDIA NIM, DeepSeek, Kimi, Qwen, Ollama; envelope para giskard-sys.
+- **`GiskardResponse<T>` (T2):** envelope tipado del contrato REST de backend local aplicado en exec, /policy, memory, graph, graphify, sandbox list/read y `execCliCommand`.
+- **Providers tipados (T3):** `ProviderModelsResponse` para NVIDIA NIM, DeepSeek, Kimi, Qwen, Ollama; envelope para backend local.
 - **`no-explicit-any`:** 107 → 82 warnings; el restante es MCP (protocolo dinámico) y glue interno — decisión consciente, no deuda.
 
 ### Refactored
@@ -185,7 +185,7 @@
 - **`cells/promptHandlers.ts` (wave 9):** el orquestador `_handlePrompt` (~450 líneas) extraído con interfaz `PromptHost`. `chatWebview.ts` final: **382 líneas** (desde 1.762).
 - **Streaming remoto migrado de verdad (wave 9):** la copia simplificada de `streamFromRemoteApi` en `streamManager.ts` (sin normalización de URL, sin truncado, sin timeouts) reemplazada por la implementación viva de chatWebview.
 - **Descomposición del Monolito `chatWebview.ts` (1.762 → ~1.150 líneas, waves 0-6):**
-  - `cells/streamManager.ts` — streaming SSE unificado (giskard-sys, Ollama, API remota).
+  - `cells/streamManager.ts` — streaming SSE unificado (backend local, Ollama, API remota).
   - `cells/connectionsHandlers.ts` — ciclo de vida de conexiones (list/add/remove/reset/activate/test).
   - `cells/agentLoop.ts` — bucle agéntico local, reglas de proyecto, memoria, auto-verificación, compresión BCF y aprobación de planes.
   - `cells/diffHandlers.ts` — auto-aplicación de diffs, smart-apply, snapshots y revert.
@@ -200,7 +200,7 @@
 
 ### Fixed
 - **Ctrl+L roto (wave 7a):** el host enviaba `injectCodeSnippet` pero el webview solo escuchaba `attachedContext` (tipo sin emisor). El listener maneja `injectCodeSnippet` con `contextBlock`.
-- **Botones de ejecución muertos (wave 7a):** `executeAction` → `actionBtn` (canal vivo `execCliCommand rtk`) y ⚡Shell `executeShellCommand` → `toolExec` (giskard-sys `/exec` enjaulado con approval gate).
+- **Botones de ejecución muertos (wave 7a):** `executeAction` → `actionBtn` (canal vivo `execCliCommand rtk`) y ⚡Shell `executeShellCommand` → `toolExec` (backend local `/exec` enjaulado con approval gate).
 - **Listeners muertos eliminados (wave 7a):** `memoryCompressed`, `policyError`, `setSelectedModel`, `stateRefreshed`, labels `settingsSaved`/`modelsLoaded`.
 - **Router de mensajes extraído (wave 6b):** `cells/messageRouter.ts` despacha los ~35 tipos `WebviewToHostMessage` con dependencias explícitas.
 - **Script `npm test` roto:** `node --test tests/` no expande directorios en Node 22 → glob `tests/*.test.js`.
@@ -213,7 +213,7 @@
 ### Fixed
 - **Aislamiento Total de Conexión por Sub-Chat y Modelo (`chatWebview.ts`):**
   - **Aislamiento 100% Independiente:** Cada pestaña de sub-chat (`Chat 1`, `Chat 2`, `Chat 3`...) resuelve su conexión destino analizando directamente la metadata del modelo seleccionado en dicha pestaña (`targetModel` ➔ `connGroup`).
-  - **Sin Interferencia Global:** Se eliminó la dependencia de la conexión activa global del sidebar (`activeConn`) para ruteos de chat. Tener seleccionada la pestaña de NVIDIA NIM API en el sidebar ya no altera ni interfiere con las peticiones de `Chat 1` ruteadas al backend local de `Giskard-Sys`.
+  - **Sin Interferencia Global:** Se eliminó la dependencia de la conexión activa global del sidebar (`activeConn`) para ruteos de chat. Tener seleccionada la pestaña de NVIDIA NIM API en el sidebar ya no altera ni interfiere con las peticiones de `Chat 1` ruteadas al backend local de `Backend local`.
 
 ## [4.2.5] - 2026-08-10
 
@@ -229,7 +229,7 @@
 - **Limpieza de Cadenas Hardcodeadas de Puertos/IPs (`chatWebview.ts`):**
   - **Refactorización:** Se eliminaron las comprobaciones manuales de strings con puertos e IPs (`:3500`, `:11434`, `localhost`, `127.0.0.1`) en la selección de `connectorUrl`.
   - **Metadata de Conexión:** La resolución de la URL del backend se realiza directamente sobre el objeto `Connection` y la propiedad `type: 'local' | 'remote'` e `id` asignados al grupo del modelo (`connGroup.connectionUrl`).
-  - **Compatibilidad:** Permite que `giskard-sys` u `Ollama` funcionen transparentemente en cualquier puerto configurado o IP remota de red sin requerir código de puerto hardcodeado.
+  - **Compatibilidad:** Permite que `backend local` u `Ollama` funcionen transparentemente en cualquier puerto configurado o IP remota de red sin requerir código de puerto hardcodeado.
 
 ## [4.2.3] - 2026-08-10
 
@@ -237,15 +237,15 @@
 - **Fix de conector bloqueado ("Pensando...") para modelos Ollama / HuggingFace:**
   - **Causa Raíz 1 (Precedencia de URL):** La expresión de `connectorUrl` mezclaba precedencia lógica enviando peticiones de modelos locales a URLs de API remota (p. ej. NVIDIA NIM), causando timeouts colgados en el streaming de red.
   - **Causa Raíz 2 (Reemplazo indebido en fallback):** `_streamFromOllamaFallback` sobreescribía los nombres de modelo que contenían `/` (como `hf.co/unsloth/Qwen-AgentWorld...`) sustituyéndolos por el primer modelo detectado localmente.
-  - **Solución:** Se corrigió el cálculo de `connectorUrl` asegurando que siempre resuelva al conector local `http://localhost:3500` para modelos de Giskard-Sys, y se eliminó la substitución de nombres con `/` para respetar modelos de HuggingFace Hub en Ollama.
+  - **Solución:** Se corrigió el cálculo de `connectorUrl` asegurando que siempre resuelva al conector local `http://localhost:3500` para modelos de Backend local, y se eliminó la substitución de nombres con `/` para respetar modelos de HuggingFace Hub en Ollama.
 
 ## [4.2.2] - 2026-08-10
 
 ### Fixed
 - **Resolución Inteligente de Proveedores por Conexión (Fix de "API Key missing for hf.co/..."):**
   - **Causa Raíz:** En `chatWebview.ts`, la heurística previa `!targetModel.startsWith('local:')` clasificaba erróneamente cualquier modelo cuyo nombre no iniciara explícitamente por `"local:"` como un modelo de API Remota. Para los modelos de Ollama descargados desde HuggingFace Hub (p. ej. `hf.co/unsloth/Qwen-AgentWorld-35B-A3B-GGUF:Q3_K_M`), se extraía el prefijo `hf.co` como etiqueta de proveedor remoto y fallaba solicitando una API Key inexistente.
-  - **Fix Implementado:** Se introdujo `_modelConnectionMap` en `GiskardChatWebviewProvider`. Al cargar la lista de modelos (`_sendModelsList`), el webview asocia dinámicamente cada modelo a su grupo de conexión (`Giskard-Sys`, `Ollama`, `NVIDIA NIM`, `OpenAI`, `DeepSeek`, etc.).
-  - **Ruteo Dinámico:** Si el modelo pertenece a la conexión local de `Giskard-Sys` u `Ollama`, se rutea localmente sin solicitar API Key remota. Si pertenece a una conexión remota (p. ej. `NVIDIA NIM`), se utilizan las credenciales de dicho perfil.
+  - **Fix Implementado:** Se introdujo `_modelConnectionMap` en `GiskardChatWebviewProvider`. Al cargar la lista de modelos (`_sendModelsList`), el webview asocia dinámicamente cada modelo a su grupo de conexión (`Backend local`, `Ollama`, `NVIDIA NIM`, `OpenAI`, `DeepSeek`, etc.).
+  - **Ruteo Dinámico:** Si el modelo pertenece a la conexión local de `Backend local` u `Ollama`, se rutea localmente sin solicitar API Key remota. Si pertenece a una conexión remota (p. ej. `NVIDIA NIM`), se utilizan las credenciales de dicho perfil.
   - **Aumento de Timeout Remoto:** Se incrementó el tiempo de espera inicial en la API remota de 12s a 60s para acomodar modelos grandes o de razonamiento.
 
 ## [4.2.1] - 2026-08-10
@@ -263,7 +263,7 @@ Registro cronológico de cambios, funciones e integraciones del proyecto **Giska
 
 ### Agregado & Reestructuración de Arquitectura
 - **Arquitectura Modular Multiproveedor (`src/core/providers/`):**
-  - Creación del ruteador maestro y módulos clientes independientes para **NVIDIA NIM** (`nvidiaProvider.ts`), **DeepSeek** (`deepseekProvider.ts`), **Moonshot Kimi** (`kimiProvider.ts`), **Qwen / DashScope** (`qwenProvider.ts`), **Giskard-Sys** (`giskardSysProvider.ts`) y **Ollama Local** (`ollamaProvider.ts`).
+  - Creación del ruteador maestro y módulos clientes independientes para **NVIDIA NIM** (`nvidiaProvider.ts`), **DeepSeek** (`deepseekProvider.ts`), **Moonshot Kimi** (`kimiProvider.ts`), **Qwen / DashScope** (`qwenProvider.ts`), **Backend local** (`el proveedor local`) y **Ollama Local** (`ollamaProvider.ts`).
 - **Streaming Directo Autenticado para APIs Remotas (`_streamFromRemoteApi`):**
   - Transmisión en tiempo real SSE vía `/v1/chat/completions` con soporte nativo de Bearer Tokens en SecretStorage (OS Keychain).
 - **Captura e Integración de Razonamiento Lógico (`reasoning_content`):**
@@ -273,9 +273,9 @@ Registro cronológico de cambios, funciones e integraciones del proyecto **Giska
 - **Integración Nativa MCP SSE (Puerto 3070):**
   - Descubrimiento e inspección de herramientas de filesystem e imágenes en 130ms mediante Handshake SSE evento-respuesta (`initialize` + `tools/list`).
 - **Categorías Colapsables y Tagging Dinámico en Selector de Modelos:**
-  - Listas colapsables `<details>` y `<optgroup>` clasificando modelos según proveedor activo (`NVIDIA`, `DEEPSEEK`, `KIMI`, `GISKARD-SYS`, `OLLAMA`) y permitiendo uso combinado local/remoto.
-- **Daemon Nativo Linux Systemd para `giskard-sys`:**
-  - Registro e integración de `giskard-sys.service` como daemon de usuario nativo en Linux.
+  - Listas colapsables `<details>` y `<optgroup>` clasificando modelos según proveedor activo (`NVIDIA`, `DEEPSEEK`, `KIMI`, `BACKEND LOCAL`, `OLLAMA`) y permitiendo uso combinado local/remoto.
+- **Daemon Nativo Linux Systemd para `backend local`:**
+  - Registro e integración de `servicio del backend local` como daemon de usuario nativo en Linux.
 
 ---
 
@@ -283,7 +283,7 @@ Registro cronológico de cambios, funciones e integraciones del proyecto **Giska
 
 ### Refactorización de Arquitectura
 - **Desacoplamiento Total Backend/Frontend:**
-  - Limpieza completa del System Prompt en `giskard-sys` eliminando reglas de maquetación y formateo CSS/UI.
+  - Limpieza completa del System Prompt en `backend local` eliminando reglas de maquetación y formateo CSS/UI.
   - Traslado del formateo visual, maquetación de listas, protección de bloques de código y envoltorio de árboles ASCII (`├──`, `└──`) a `giskard-assistant` (`media/chatView.js`).
 
 ---
@@ -291,7 +291,7 @@ Registro cronológico de cambios, funciones e integraciones del proyecto **Giska
 ## [3.8.0] - 2026-07-31
 
 ### Agregado
-- **Demostración Interactiva Automática en Vivo (`giskard-sys.runLiveDemo`):**
+- **Demostración Interactiva Automática en Vivo (`backend local runLiveDemo`):**
   - Autocompletado del chat, activación de envio en tiempo real y transmisión de tokens visible en vivo sobre la ventana de VSCode.
 
 ---
@@ -300,7 +300,7 @@ Registro cronológico de cambios, funciones e integraciones del proyecto **Giska
 
 ### Agregado
 - **Apertura y Enfoque Automático de la Barra de Chat:**
-  - Auto-ejecución del comando `giskard-sys.openChat` al activar la extensión para desplegar de inmediato el panel lateral del chat en la interfaz visible de VSCode.
+  - Auto-ejecución del comando `openChat` al activar la extensión para desplegar de inmediato el panel lateral del chat en la interfaz visible de VSCode.
 
 ---
 
@@ -345,7 +345,7 @@ Registro cronológico de cambios, funciones e integraciones del proyecto **Giska
   - Lectura en tiempo real de `vscode.workspace.workspaceFolders[0]`.
   - Inyección del prefijo contextual `[Proyecto Abierto en VSCode: <NombreProyecto> (<RutaAbsoluta>)]` en cada prompt.
 - **Auto-Montaje de Workspace en Backend:**
-  - Emisión automática del comando `/workspace/mount` hacia `giskard-sys` para autorizar la lectura y construcción del árbol de archivos en el Sandbox Jail.
+  - Emisión automática del comando `/workspace/mount` hacia `backend local` para autorizar la lectura y construcción del árbol de archivos en el Sandbox Jail.
 
 ---
 
@@ -434,7 +434,7 @@ Registro cronológico de cambios, funciones e integraciones del proyecto **Giska
 - **Soporte de Contexto de 128K Tokens:**
   - Contador de tokens en tiempo real hasta 131,072 tokens para modelos de razonamiento (`qwimi-k2.6:distill`).
 - **Gestor Visual de Políticas de Comandos:**
-  - Badges interactivos `[✖]` y `[+ Permitir]` para administrar comandos autorizados en `giskard-sys`.
+  - Badges interactivos `[✖]` y `[+ Permitir]` para administrar comandos autorizados en `backend local`.
 
 ---
 
@@ -513,4 +513,4 @@ Registro cronológico de cambios, funciones e integraciones del proyecto **Giska
 ### Agregado
 - **Commit Inicial de la Extensión Soberana Giskard Assistant:**
   - Webview Panel dedicado en la barra lateral de VSCode.
-  - Conexión soberana REST + SSE Streaming con el daemon `giskard-sys` en `http://localhost:3500`.
+  - Conexión soberana REST + SSE Streaming con el daemon `backend local` en `http://localhost:3500`.

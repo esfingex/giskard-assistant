@@ -46,7 +46,7 @@ export const PROVIDER_CATALOG: ProviderCatalogEntry[] = [
     },
     {
         emoji: '🦀',
-        name: 'Giskard-Sys Backend',
+        name: 'Local Backend',
         url: GISKARD_SYS_DEFAULT_URL,
         tag: 'giskard-sys',
         type: 'local',

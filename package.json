@@ -1,7 +1,7 @@
 {
     "name": "giskard-assistant",
     "displayName": "Giskard Assistant — Local AI Connector",
-    "description": "Asistente IA para VSCode con soporte nativo para Ollama local, NVIDIA NIM, DeepSeek, Moonshot Kimi, Qwen y conector opcional Giskard-Sys con Sandbox Jail.",
+    "description": "Asistente IA para VSCode con soporte nativo para Ollama local, NVIDIA NIM, DeepSeek, Moonshot Kimi, Qwen y conector opcional a backend local con Sandbox Jail.",
     "version": "0.9.0",
     "preview": true,
     "publisher": "giskard",
@@ -163,7 +163,7 @@
             },
             {
                 "command": "giskard-assistant.addModelOrConnection",
-                "title": "➕ Add / Pull AI Model (Ollama / Remote / Giskard-Sys)",
+                "title": "➕ Add / Pull AI Model (Ollama / Remote / Local Backend)",
                 "icon": "$(add)"
             },
             {
@@ -277,11 +277,11 @@
             },
             {
                 "command": "giskard-assistant.listSandbox",
-                "title": "Giskard-Sys: List Sandbox Files"
+                "title": "Local Backend: List Sandbox Files"
             },
             {
                 "command": "giskard-assistant.readSandboxFile",
-                "title": "Giskard-Sys: Read File from Sandbox"
+                "title": "Local Backend: Read File from Sandbox"
             },
             {
                 "command": "giskard-assistant.attachCodeToChat",
@@ -331,7 +331,7 @@
                     "type": "string",
                     "scope": "machine",
                     "default": "",
-                    "description": "Token for Giskard-Sys auth_mode=strict. If set, sent as X-Client-Token header in all Giskard-Sys calls (must match client_tokens in ~/.giskard/config.json)."
+                    "description": "Token for the optional local backend in strict mode. If set, sent as X-Client-Token header in all local backend calls."
                 },
                 "giskard-assistant.modelFallback": {
                     "type": "string",
@@ -423,7 +423,7 @@
                     "default": 0,
                     "minimum": 0,
                     "maximum": 200000,
-                    "description": "Tope de tokens para el contexto acumulado de tools en cada ronda. 0 = automático según la ventana del modelo (35% en proveedores remotos, 75% en giskard-sys)."
+                    "description": "Tope de tokens para el contexto acumulado de tools en cada ronda. 0 = automático según la ventana del modelo (35% en proveedores remotos, 75% en el backend local)."
                 },
                 "giskard-assistant.opencodeDelegation.enabled": {
                     "type": "boolean",
@@ -465,10 +465,10 @@
                     "default": true,
                     "description": "Enable Direct Local Ollama Mode (http://localhost:11434)."
                 },
-                "giskard-assistant.giskardSys.enabled": {
+                "giskard-assistant.localBackend.enabled": {
                     "type": "boolean",
                     "default": false,
-                    "description": "Enable optional Giskard-Sys Backend Connector (http://localhost:3500) for Sandbox Jail, exec and workspace mounting."
+                    "description": "Enable optional Local Backend Connector (http://localhost:3500) for Sandbox Jail, exec and workspace mounting."
                 },
                 "giskard-assistant.ollamaBaseUrl": {
                     "type": "string",
@@ -493,7 +493,7 @@
                     "type": "boolean",
                     "scope": "machine",
                     "default": false,
-                    "description": "Permitir que el inline completion envíe fragmentos de código a proveedores remotos. Con false (default) solo usa Ollama local (o giskard-sys local en 127.0.0.1)."
+                    "description": "Permitir que el inline completion envíe fragmentos de código a proveedores remotos. Con false (default) solo usa Ollama local (o backend local en 127.0.0.1)."
                 }
             }
         },

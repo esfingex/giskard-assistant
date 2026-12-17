@@ -3,7 +3,7 @@
  * Copyright (C) 2025-2026 Giskard Project
  *
  * Punto de entrada estable del streaming. La implementación vive en
- * ./stream/ — un módulo por backend (remote, ollama, giskard-sys) más los
+ * ./stream/ — un módulo por backend (remote, ollama, backend local) más los
  * helpers HTTP y el emisor de razonamiento.
  */
 

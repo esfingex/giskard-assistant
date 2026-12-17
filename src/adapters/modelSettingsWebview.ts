@@ -287,7 +287,7 @@ export class GiskardModelSettingsWebviewProvider implements vscode.WebviewViewPr
 </head>
 <body>
     <div class="control-group">
-        <label for="model-select">Local Model (Ollama / Giskard-Sys Engine)</label>
+        <label for="model-select">Local Model (Ollama / Local Backend Engine)</label>
         <select id="model-select">
             <option value="">Cargando modelos locales...</option>
         </select>
@@ -455,7 +455,7 @@ export class GiskardModelSettingsWebviewProvider implements vscode.WebviewViewPr
                     modelSelect.value = firstVal;
                     vscode.postMessage({ command: 'getSettings', model: firstVal });
                 } else {
-                    modelSelect.innerHTML = '<option value="">No local active models (Ollama / Giskard-Sys)</option>';
+                    modelSelect.innerHTML = '<option value="">No local active models (Ollama / Local Backend)</option>';
                 }
             } else if (msg.command === 'settingsLoaded') {
                 const s = msg.settings || { temperature: 0.8, topP: 0.9, topK: 40, numCtx: 2048, numPredict: -1, think: false, thinkBudget: 2048 };

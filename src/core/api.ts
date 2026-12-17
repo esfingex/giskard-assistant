@@ -26,7 +26,7 @@ export function getConnectorUrl(): string {
     const configured = config.get<string>('connectorUrl') || 'http://localhost:3500';
     if (_store) {
         // Wave 058: nunca caer a un proveedor remoto activo. /exec y /memory
-        // solo existen en giskard-sys; si no hay conector, va el configurado.
+        // solo existen en backend local; si no hay conector, va el configurado.
         return selectConnectorUrl(_store.getAll(), configured);
     }
     return configured.replace(/\/+$/, '');
@@ -63,7 +63,7 @@ export function getExclusionPatterns(): string[] {
 }
 
 /**
- * Returns the X-Client-Token if configured (giskard-sys auth_mode=strict).
+ * Returns the X-Client-Token if configured (backend local auth_mode=strict).
  * Configurable via the `giskard-assistant.clientToken` VS Code setting.
  */
 export function getClientToken(): string {
@@ -72,7 +72,7 @@ export function getClientToken(): string {
 }
 
 /**
- * ¿La URL pertenece al backend giskard-sys? Solo ahí se envía el
+ * ¿La URL pertenece al backend backend local? Solo ahí se envía el
  * X-Client-Token: antes se inyectaba en TODAS las requests (NVIDIA,
  * OpenRouter, DeepSeek…) y filtraba el secreto a terceros.
  */
@@ -121,7 +121,7 @@ export async function checkHealth(baseUrl?: string): Promise<boolean> {
     }
 }
 
-/** Reset LLM session context in giskard-sys (clears shared history for the workspace) */
+/** Reset LLM session context in backend local (clears shared history for the workspace) */
 export async function resetSession(): Promise<void> {
     try {
         const wsName = vscode.workspace.workspaceFolders?.[0]?.name || 'default';
@@ -193,7 +193,7 @@ export async function fetchSandboxRead<T = unknown>(path: string): Promise<Giska
     return res.json();
 }
 
-/** Dynamically fetches available LLM models according to the connected active profile (giskard-sys, NVIDIA NIM, OpenAI, Ollama) */
+/** Dynamically fetches available LLM models according to the connected active profile (backend local, NVIDIA NIM, OpenAI, Ollama) */
 import { fetchModelsForProvider } from './providers';
 
 export interface ConnectionModelsGroup {
@@ -286,9 +286,9 @@ export async function updateProviderConfig(
     return res.json();
 }
 
-/** Formas de lista de modelos de los proveedores (OpenAI-compatible, Ollama, giskard-sys). */
+/** Formas de lista de modelos de los proveedores (OpenAI-compatible, Ollama, backend local). */
 export interface ProviderModelsResponse {
-    /** OpenAI-compatible (NVIDIA NIM, DeepSeek, Kimi, Qwen, OpenRouter) y giskard-sys */
+    /** OpenAI-compatible (NVIDIA NIM, DeepSeek, Kimi, Qwen, OpenRouter) y backend local */
     data?: Array<{
         id?: string;
         name?: string;
@@ -300,7 +300,7 @@ export interface ProviderModelsResponse {
     models?: Array<{ name?: string; id?: string }>;
 }
 
-/** Envelope estándar de las respuestas REST de giskard-sys ({success, error, data}). */
+/** Envelope estándar de las respuestas REST de backend local ({success, error, data}). */
 export interface GiskardResponse<T = unknown> {
     success: boolean;
     error?: string;

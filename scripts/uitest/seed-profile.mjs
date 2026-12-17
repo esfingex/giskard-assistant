@@ -1,5 +1,5 @@
 // Siembra el perfil del harness con la conexión al proveedor falso.
-// Sin esto, un perfil nuevo arranca con el default (giskard-sys) y el chat dice
+// Sin esto, un perfil nuevo arranca con el default (backend local) y el chat dice
 // "Sin conexión ni modelos disponibles" (visto en vivo).
 //
 //   PROFILE_DIR=... PROVIDER_PORT=4010 node scripts/uitest/seed-profile.mjs

@@ -1,9 +1,9 @@
 /**
- * Giskard Assistant VSCode Extension — Core: URL del conector giskard-sys
+ * Giskard Assistant VSCode Extension — Core: URL del conector backend local
  * Copyright (C) 2025-2026 Giskard Project
  *
  * Wave 058: los endpoints REST (/exec, /memory, /list, /llm/stream…) viven en
- * giskard-sys. Antes, si no había conexión giskard, `getConnectorUrl` caía a
+ * backend local. Antes, si no había conexión giskard, `getConnectorUrl` caía a
  * CUALQUIER conexión activa (p. ej. OpenCode/NVIDIA) y mandaba /exec o
  * /memory a un proveedor externo. Ahora falla cerrado al connectorUrl
  * configurado.

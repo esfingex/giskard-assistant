@@ -57,7 +57,7 @@ export interface ModelsListMessage {
     activeTag?: string;
     activeName?: string;
     currentUrl?: string;
-    /** Modo activo: giskard-sys, conexión remota activa (NIM/DeepSeek/Kimi…) u Ollama directo */
+    /** Modo activo: backend local, conexión remota activa (NIM/DeepSeek/Kimi…) u Ollama directo */
     connectionMode?: 'giskardSysActive' | 'remoteActive' | 'ollamaDirect';
     /** Tag de la conexión remota activa, para el badge del chat (ej. "nvidia") */
     connectionTag?: string;

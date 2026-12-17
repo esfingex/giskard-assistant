@@ -50,7 +50,7 @@ export class GiskardInlineCompletionProvider implements vscode.InlineCompletionI
             const prompt = `Complete code inline:\n${prefix}`;
 
             // Preferir una conexión Ollama activa: el inline completion es
-            // local y no debe depender de giskard-sys ni de un proveedor remoto.
+            // local y no debe depender de backend local ni de un proveedor remoto.
             const connections = this.store.getAll();
             const ollamaConn = connections.find((c) => c.isActive && c.tag === 'ollama');
             const activeConn = ollamaConn || this.store.getActive() || this.store.getActiveLocal();
@@ -117,7 +117,7 @@ export class GiskardInlineCompletionProvider implements vscode.InlineCompletionI
         return String(data?.message?.content || data?.response || '');
     }
 
-    /** giskard-sys no expone /v1/chat/completions: su stream real es /llm/stream. */
+    /** backend local no expone /v1/chat/completions: su stream real es /llm/stream. */
     private async _giskardCompletion(
         connectorUrl: string,
         model: string,
