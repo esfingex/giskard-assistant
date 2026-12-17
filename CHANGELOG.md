@@ -17,7 +17,7 @@
 
 ### Integración continua
 
-- **CI + VSIX:** el workflow de GitHub Actions corre `verify` + `e2e:core`, empaqueta el `.vsix` con `npm run package` y lo publica como artefacto en cada push; los tags `v*` crean un GitHub Release con el `.vsix` adjunto.
+- **CI + VSIX:** el workflow de GitHub Actions corre `verify` + `e2e:core`, empaqueta el `.vsix` con `npm run package` y lo publica como artefacto en cada push. En `main` crea o actualiza automáticamente el GitHub Release `v<version de package.json>` con el `.vsix` adjunto (y un tag `v*` publicado apunta a su propio Release).
 - **Tests:** gate verde con **456/456 tests**.
 
 ## [0.9.0] - 2026-11-11
