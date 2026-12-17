@@ -13,7 +13,7 @@ Integra directamente modelos locales (**Ollama**), el backend en Rust Axum (**gi
 
 ## ⚠️ Estado: beta (pre-1.0)
 
-Esta extensión se usa a diario y pasa 240 tests unitarios + tsc + eslint en
+Esta extensión se usa a diario y pasa 456 tests unitarios + tsc + eslint en
 cada push, pero **el número de versión se renumeró a `0.9.x` a propósito**:
 la línea `4.x` anterior no describía madurez medida. Antes de 1.0 falta una
 batería de evaluación de tareas reales (tasa de éxito por modelo) y E2E
@@ -24,8 +24,10 @@ automatizado en CI.
 - **No garantiza que la tarea se complete.** Es un arnés: la calidad de la
   respuesta depende del modelo que conectes. Modelos chicos o "de razón"
   pueden alucinar análisis, inventar métricas o corromper traducciones.
-- **No hay eval automatizada de "lo hizo bien".** Hay 240 tests unitarios y
-  una suite E2E manual; ninguna mide éxito de tarea.
+- **La eval existe pero no corre en CI.** `evals/` tiene 10 tareas v2
+  (`npm run eval` real, `npm run eval:stub` sin modelo) con resultados en
+  `evals/results/HISTORY.md`; solo hay mediciones de 3 modelos locales y
+  ninguna gatea el merge.
 - **El índice del backend (giskard-sys) no excluye `*.log` server-side**;
   el cliente avisa pero el patrón no aplica al índice.
 - **El contrato de settings aún puede moverse** entre `0.9` y `1.0`.
@@ -71,8 +73,8 @@ automatizado en CI.
   - 🌌 **Midnight Emerald**
 * Paleta interactiva para ajustar en tiempo real los colores de texto, encabezados `H1-H4`, bordes de acento y burbujas de chat.
 
-### 8. ⌨️ Atajo Global `Ctrl+L` para Contexto de Código
-* Presiona **`Ctrl+L`** en cualquier archivo del editor para adjuntar instantáneamente las líneas seleccionadas o el bloque activo directamente a la consulta del chat.
+### 8. ⌨️ Atajo Global `Ctrl+Shift+L` para Contexto de Código
+* Presiona **`Ctrl+Shift+L`** en cualquier archivo del editor para adjuntar instantáneamente las líneas seleccionadas o el bloque activo directamente a la consulta del chat.
 
 ---
 
@@ -80,42 +82,21 @@ automatizado en CI.
 
 ```text
 giskard-assistant/
-├── media/                       # Controladores e interfaz Webview (Vanilla JS + CSS)
-│   ├── chatView.js              # Controlador principal del Chat y popover de modelos
-│   ├── chatUtils.js             # Formateador Markdown, parser de bloques y tool calls
-│   ├── connectionsView.js       # Gestor visual de conexiones y API keys
-│   └── mcpView.js               # Gestor visual de servidores y herramientas MCP
-├── src/                         # Extensión TypeScript (Extension Host)
+├── media/                       # Webview (Vanilla JS): chat, tools, parser, markdown, conexiones, MCP
+├── src/
 │   ├── extension.ts             # Punto de entrada y registro de comandos/vistas
-│   ├── adapters/                # Adapters de VSCode (comandos, vistas, webviews, streaming)
-│   │   ├── chatWebview.ts       # Adapter del panel lateral de chat
-│   │   ├── streamManager.ts     # Fachada de streaming (stream/ por backend)
-│   │   ├── htmlShell.ts         # Estructura HTML y hojas de estilo CSS
-│   │   ├── treeViewProvider.ts  # Proveedores de árboles de modelos y conexiones
-│   │   ├── mcpHandlers.ts       # Manejadores del protocolo MCP
-│   │   ├── toolHandlers.ts      # Puente de herramientas (Lectura/Escritura/Terminal)
-│   │   ├── modelSettingsWebview.ts # Vista de ajustes avanzados por modelo
-│   │   └── statusBar.ts         # Indicador de estado y heartbeat en la barra de VSCode
-│   └── core/                    # Núcleo de datos y API Client
-│       ├── api.ts               # Cliente HTTP/REST para backend Giskard-Sys
-│       ├── chatTransport.ts     # Endpoints, body y SSE multi-proveedor
-│       ├── contextWindow.ts     # Presupuesto de tokens y trimming de historial
-│       ├── connectionStore.ts   # Almacenamiento persistente SQLite / SecretStorage
-│       └── providers/           # Ruteador e integraciones de proveedores IA
-│           ├── index.ts         # Ruteador maestro
-│           ├── modelList.ts     # Listado por contrato (OpenAI/Anthropic/Gemini)
-│           ├── nvidiaProvider.ts
-│           ├── deepseekProvider.ts
-│           ├── kimiProvider.ts
-│           ├── qwenProvider.ts
-│           ├── openaiProvider.ts
-│           ├── anthropicProvider.ts
-│           ├── geminiProvider.ts
-│           ├── customProvider.ts
-│           ├── giskardSysProvider.ts
-│           └── ollamaProvider.ts
-├── package.json                 # Manifiesto de extensión y contribuciones de VSCode
-└── tsconfig.json                # Configuración del compilador TypeScript
+│   ├── adapters/                # Host VS Code: chatWebview, promptHandlers, messageRouter,
+│   │   │                        # toolHandlers/toolCheck/toolExec, agentLoop, mcpClient, htmlShell
+│   │   └── stream/              # SSE por backend: remote, ollama, giskardSys, http, thinking
+│   └── core/                    # Células puras: agentLoopCore, agentBudget, toolCalls, toolGrammar,
+│       │                        # execSandbox, security, exclusions, contextWindow, chatTransport
+│       └── providers/           # Ruteador e integraciones: NVIDIA, DeepSeek, Kimi, Qwen, OpenAI,
+│                                # Anthropic, Gemini, OpenRouter, OpenCode, Giskard-Sys, Ollama
+├── tests/                       # 456 tests unitarios/E2E de núcleo (node --test) + fixtures
+├── scripts/uitest/              # Arnés E2E con Chrome/CDP, proveedor fake, escenarios
+├── evals/                       # Eval harness v2 (10 tareas) y resultados (HISTORY.md)
+├── package.json                 # Manifiesto de extensión y contribuciones de VS Code
+└── tsconfig.json                # Configuración TypeScript (strict)
 ```
 
 ---
@@ -131,7 +112,7 @@ giskard-assistant/
 Para instalar directamente el paquete compilado `.vsix`:
 
 ```bash
-code --install-extension giskard-assistant-4.3.0.vsix --force
+code --install-extension giskard-assistant-0.9.0.vsix --force
 ```
 
 ### 2. Compilación Manual (Desarrollo)
@@ -160,7 +141,7 @@ Para probar la extensión en un entorno de desarrollo interactivo de VS Code, pr
 | :--- | :--- |
 | `giskard-assistant.openChat` | Abre el Chat interactivo en el panel lateral principal de VS Code. |
 | `giskard-assistant.openChatTab` | Abre una pestaña de Chat independiente en el editor principal. |
-| `giskard-assistant.attachCodeToChat` | Adjunta el código o selección actual al chat (**`Ctrl+L`**). |
+| `giskard-assistant.attachCodeToChat` | Adjunta el código o selección actual al chat (**`Ctrl+Shift+L`**). |
 | `giskard-assistant.addModelOrConnection` | Abre el asistente interactivo para agregar modelos o conexiones IA. |
 | `giskard-assistant.toggleConnectionActive` | Activa o desactiva un perfil de conexión IA guardado. |
 | `giskard-assistant.toggleModelForChat` | Habilita/Deshabilita un modelo para la lista del chat. |

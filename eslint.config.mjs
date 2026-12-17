@@ -1,6 +1,6 @@
 // @ts-check
 /**
- * ESLint flat config — Giskard Assistant (v4.3.0)
+ * ESLint flat config — Giskard Assistant (v0.9.0)
  *
  * Estándar: ESLint (calidad + orden de imports) + Prettier (formato).
  * Reglas de estilo que chocan con Prettier se apagan vía eslint-config-prettier;
