@@ -1,14 +1,15 @@
-name: CI
+name: CI + VSIX
 
 on:
   push:
     branches: [main]
+    tags: ["v*"]
   pull_request:
 
 jobs:
-  verify:
+  build:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -17,7 +18,32 @@ jobs:
           cache: npm
       - name: Instalar dependencias de dev
         run: npm ci || npm install
-      - name: Gates completos (tsc + format + eslint + size + tests)
+      - name: Gates completos (tsc + format + eslint + size + eval stub + tests)
         run: npm run verify
       - name: E2E de núcleo (HTTP + SSE + loop)
         run: npm run e2e:core
+      - name: Empaquetar VSIX
+        run: npm run package
+      - name: Publicar VSIX como artefacto
+        uses: actions/upload-artifact@v4
+        with:
+          name: giskard-assistant-vsix
+          path: "*.vsix"
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: giskard-assistant-vsix
+          path: dist
+      - name: Crear GitHub Release con el VSIX
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh release create "$GITHUB_REF_NAME" dist/*.vsix --generate-notes

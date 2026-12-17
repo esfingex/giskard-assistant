@@ -186,18 +186,6 @@ bucle patológico que nunca termina de pedir tools.
 
 ---
 
-## 🔁 Publicación automática a GitHub
-
-El repo de trabajo vive en Forgejo; GitHub publica solo el código (sin
-planificación interna ni configuración de CI/hooks del repo privado). Un
-workflow de Forgejo Actions (`.forgejo/workflows/sync-github.yml`) se dispara
-en cada push a `main` y además los domingos 04:00: filtra `.planning/`,
-`.giskard/`, `.sandbox/`, `.archify/`, `.forgejo/`, `.githooks/` y `.github/`,
-y empuja *fast-forward* a GitHub saliendo por el túnel SOCKS5 de Cloudflare
-WARP. El runner corre en modo host (sin Docker) en el servidor.
-
----
-
 ## 📄 Licencia
 
 Este proyecto está licenciado bajo la **GNU General Public License v3.0 (GPL-3.0)**. Consulta el archivo [LICENSE](LICENSE) para obtener más información.

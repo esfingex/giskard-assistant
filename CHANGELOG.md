@@ -15,12 +15,10 @@
 - **Avisos (105-107):** OpenCode Go vs pay-as-you-go, eliminación del modal de horario peak de DeepSeek y traza de seguimiento diferido.
 - **Sandbox y calidad (108, 111, 109a/109b):** jaula bubblewrap para `exec`/`check`, limpieza de warnings `no-explicit-any`, comandos declarados y registrados sin divergencias, y no perder el content del último chunk con `finish_reason`.
 
-### Infraestructura y repositorio
+### Integración continua
 
-- **Publicación limpia a GitHub:** workflow de Forgejo Actions (`.forgejo/workflows/sync-github.yml`) que, en cada push a `main` y semanalmente (domingos 04:00), filtra `.planning/`, `.giskard/`, `.sandbox/`, `.archify/`, `.forgejo/`, `.githooks/` y `.github/` y empuja ff-only a GitHub saliendo por el proxy SOCKS5 de Cloudflare WARP.
-- **Runner de Forgejo:** `forgejo-runner v12` en modo host (sin Docker) como servicio systemd, registrado para el repo en Hermes.
-- **Migración de Hermes a Podman:** Forgejo, PostgreSQL y renovación Let's Encrypt pasan a Quadlets de Podman (rootful, red IPv6, backup previo en `/root/backups`); Docker queda deshabilitado.
-- **Gate local:** `npm run verify` verde con **456/456 tests**.
+- **CI + VSIX:** el workflow de GitHub Actions corre `verify` + `e2e:core`, empaqueta el `.vsix` con `npm run package` y lo publica como artefacto en cada push; los tags `v*` crean un GitHub Release con el `.vsix` adjunto.
+- **Tests:** gate verde con **456/456 tests**.
 
 ## [0.9.0] - 2026-11-11
 
