@@ -402,7 +402,7 @@ export async function compressMemory(
         const data: GiskardResponse<unknown> | null = await res.json().catch(() => null);
         const msg =
             data && data.success
-                ? '✓ Memoria BCF guardada exitosamente en el backend local (memoria nativa).'
+                ? '✓ Memoria guardada exitosamente en el backend local.'
                 : `Error guardando memoria: ${(data && data.error) || 'error de conexión'}`;
 
         // Req 5 (wave 012): handoff comun — nodo de continuidad para otros agentes

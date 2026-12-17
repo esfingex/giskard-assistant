@@ -64,7 +64,7 @@ export class GiskardTreeItem extends vscode.TreeItem {
                 arguments: [rawDataBag?.id]
             };
         } else if (itemType === 'memory-bcf') {
-            this.description = 'BCF Knowledge Graph';
+            this.description = 'Memoria del backend local';
             this.iconPath = new vscode.ThemeIcon('graph');
         }
     }

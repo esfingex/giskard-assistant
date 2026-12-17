@@ -141,7 +141,7 @@ test('indexa vía /project/map con la fusión de exclusiones y respeta data.data
         .filter((m) => m.type === 'streamToken')
         .map((m) => m.token)
         .join('');
-    assert.ok(tokens.includes('Indexando estructura del proyecto'), 'token inicial de indexado');
+    assert.ok(tokens.includes('Indexando estructura'), 'token inicial de indexado');
     assert.ok(tokens.includes('mapeado: 8 símbolos'), 'el mensaje reproduce data.data del backend');
     assert.ok(messages.some((m) => m.type === 'streamComplete'));
 });

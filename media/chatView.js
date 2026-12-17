@@ -86,7 +86,7 @@ if (compressBtn) {
 
         const bMsg = document.createElement('div');
         bMsg.className = 'msg bot';
-        bMsg.textContent = '🧠 Comprimiendo contexto y guardando memoria BCF...';
+        bMsg.textContent = '🧠 Guardando contexto en la memoria del backend local...';
         messagesDiv.appendChild(bMsg);
         currentBotMsgDiv = bMsg;
         currentBotRawText = '';

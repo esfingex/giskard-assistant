@@ -71,7 +71,7 @@ Webview (media/chatView.js send)
 - Exclusiones: `core/exclusions.ts` (matcher gitignore-like) aplicadas en
   read/list/search/glob y en las reglas de proyecto; el índice
   `/project/map` del backend honra solo segmentos literales — los globs
-  se omiten del envío y se avisan (BCF id 16).
+  se omiten del envío y se avisan (id 16).
 
 ## Webview
 

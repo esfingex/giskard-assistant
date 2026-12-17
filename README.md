@@ -61,9 +61,9 @@ automatizado en CI.
 * **Integración MCP Stdio & SSE:** Conexión nativa con servidores MCP (Filesystem, GitHub, Smithery Registry).
 * **Tool Bridge:** Lectura/Escritura atómica de archivos del workspace y ejecución enjaulada de comandos terminales autorizados.
 
-### 6. 🕸️ Memoria BCF & Indexación Grafo Graphify
-* **Alicanto CaveMem:** Compresión inteligente de historial en formato BCF.
-* **Graphify LTM:** Indexación de estructura de código y relaciones de proyectos mediante grafos de conocimiento SQLite.
+### 6. 🧠 Memoria y contexto persistente
+* **Guardado de historial:** permite enviar el historial del chat a la memoria del backend local opcional (requiere tenerlo configurado y activo).
+* **Indexación de proyecto:** opcionalmente indexa la estructura del código para consultas posteriores (también requiere el backend local activo).
 
 ### 7. 🎨 Personalización Visual & Temas de Color
 * Selector dinámico con 4 presets de color instantáneos:

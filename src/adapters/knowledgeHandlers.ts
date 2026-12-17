@@ -53,12 +53,12 @@ export async function fetchSkills(ctx: KnowledgeContext): Promise<void> {
 
         skillsText += '\n🔒 [Habilidades Exclusivas del Backend Local (Puerto 3500)]:\n';
         if (isGiskardActive || (res && res.ok)) {
-            skillsText += ' • 🕸️ **graphify_ltm** (Grafo de Conocimiento Persistente LTM — Activo ✅)\n';
-            skillsText += ' • 🧠 **giskard_bcf** (Memoria BCF nativa del backend local — Activa ✅)\n';
+            skillsText += ' • 🕸️ **graphify_ltm** (Grafo de conocimiento del proyecto — Activo ✅)\n';
+            skillsText += ' • 🧠 **giskard_bcf** (Memoria del backend local — Activa ✅)\n';
         } else {
-            skillsText += ' • 🕸️ **graphify_ltm** (Grafo de Conocimiento LTM — ⚠️ Requiere backend local)\n';
             skillsText +=
-                ' • 🧠 **giskard_bcf** (Memoria BCF nativa del backend local — ⚠️ Requiere backend local)\n';
+                ' • 🕸️ **graphify_ltm** (Grafo de conocimiento del proyecto — ⚠️ Requiere backend local)\n';
+            skillsText += ' • 🧠 **giskard_bcf** (Memoria del backend local — ⚠️ Requiere backend local)\n';
         }
 
         if (res && res.ok) {
@@ -102,7 +102,7 @@ export async function runGraphify(ctx: KnowledgeContext): Promise<void> {
 
         view.webview.postMessage({
             type: 'streamToken',
-            token: '\n\n🕸️ [Graphify LTM]: Indexando estructura del proyecto y construyendo grafo de conocimiento...'
+            token: '\n\n🕸️ [Grafo del proyecto]: Indexando estructura y construyendo grafo de conocimiento...'
         });
 
         if (notIndexable.length > 0) {
@@ -110,7 +110,7 @@ export async function runGraphify(ctx: KnowledgeContext): Promise<void> {
             view.webview.postMessage({
                 type: 'streamToken',
                 token:
-                    `\n⚠️ [Graphify LTM]: ${notIndexable.length} patrón(es) con globs NO aplican al índice del ` +
+                    `\n⚠️ [Grafo del proyecto]: ${notIndexable.length} patrón(es) con globs NO aplican al índice del ` +
                     `backend (matchea por segmento de ruta): ${shown}. Los pedidos con rutas sí respetan ` +
                     `la lista completa de File Exclusions.\n`
             });
@@ -147,16 +147,16 @@ export async function runGraphify(ctx: KnowledgeContext): Promise<void> {
                 data && data.success
                     ? data.data || '✓ Grafo de conocimiento indexado.'
                     : `Error: ${data?.error || 'Falló el indexado'}`;
-            view.webview.postMessage({ type: 'streamToken', token: `\n✅ [Graphify LTM Memory]: ${msg}\n` });
+            view.webview.postMessage({ type: 'streamToken', token: `\n✅ [Grafo del proyecto]: ${msg}\n` });
         } else {
             // Honestidad de mensajes: un fallo (backend caído, timeout) no se
             // anuncia como si se hubiera indexado (era falso positivo pre-wave 021).
             const reason =
-                '\n⚠️ [Graphify LTM Memory]: No se pudo indexar el grafo (backend no disponible o tiempo agotado).\n';
+                '\n⚠️ [Grafo del proyecto]: No se pudo indexar el grafo (backend no disponible o tiempo agotado).\n';
             view.webview.postMessage({ type: 'streamToken', token: reason });
         }
         view.webview.postMessage({ type: 'streamComplete' });
     } catch (err: unknown) {
-        view.webview.postMessage({ type: 'streamError', error: `Graphify error: ${errMsg(err)}` });
+        view.webview.postMessage({ type: 'streamError', error: `Error indexando grafo: ${errMsg(err)}` });
     }
 }

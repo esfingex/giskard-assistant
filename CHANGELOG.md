@@ -165,12 +165,12 @@
 - **Estándar de calidad TypeScript (ESLint + Prettier):** flat config `eslint.config.mjs` con typescript-eslint recommended; `.prettierrc` (4 espacios, single quotes, 110); scripts `lint`/`lint:fix`/`format`; `npm run verify` ahora = compile + lint + test. Baseline: 0 errores de lint; `no-explicit-any` queda como warning documentado (solo en límites MCP/glue interno).
 
 ### Fixed
-- **compressMemory silencioso (T1):** el webview envía el historial en `history` pero el router leía `historyText` — la compresión BCF guardaba siempre `''`.
+- **compressMemory silencioso (T1):** el webview envía el historial en `history` pero el router leía `historyText` — la compresión memoria guardaba siempre `''`.
 - **Contrato webview→host alineado con payloads reales (T1):** `sendPrompt` (+contextType/includeActiveFile), `approvePlan` ({plan,model,tabId} en vez de {approved}), `openDiff` ({code,filePath} en vez de {text}), `openFile` (relativePath), `discoverMcpTools`/`testMcpServer` (serverId/serverType/commandOrUrl), `toolExec` (+args), `saveSettings`.
 - **`messageRouter` tipado con `WebviewToHostMessage` (T1):** cada case estrecha por discriminante; el compilador valida los campos que toca cada handler.
 
 ### Added
-- **`GiskardResponse<T>` (T2):** envelope tipado del contrato REST de backend local aplicado en exec, /policy, memory, graph, graphify, sandbox list/read y `execCliCommand`.
+- **`GiskardResponse<T>` (T2):** envelope tipado del contrato REST de backend local aplicado en exec, /policy, memoria, grafo, sandbox list/read y `execCliCommand`.
 - **Providers tipados (T3):** `ProviderModelsResponse` para NVIDIA NIM, DeepSeek, Kimi, Qwen, Ollama; envelope para backend local.
 - **`no-explicit-any`:** 107 → 82 warnings; el restante es MCP (protocolo dinámico) y glue interno — decisión consciente, no deuda.
 
@@ -187,9 +187,9 @@
 - **Descomposición del Monolito `chatWebview.ts` (1.762 → ~1.150 líneas, waves 0-6):**
   - `cells/streamManager.ts` — streaming SSE unificado (backend local, Ollama, API remota).
   - `cells/connectionsHandlers.ts` — ciclo de vida de conexiones (list/add/remove/reset/activate/test).
-  - `cells/agentLoop.ts` — bucle agéntico local, reglas de proyecto, memoria, auto-verificación, compresión BCF y aprobación de planes.
+  - `cells/agentLoop.ts` — bucle agéntico local, reglas de proyecto, memoria, auto-verificación, compresión memoria y aprobación de planes.
   - `cells/diffHandlers.ts` — auto-aplicación de diffs, smart-apply, snapshots y revert.
-  - `cells/knowledgeHandlers.ts` — skills de agentes y Graphify LTM.
+  - `cells/knowledgeHandlers.ts` — skills de agentes y indexación del proyecto.
   - `cells/chatStateHandlers.ts` — ensamblado de modelos, settings, acciones CLI e historial de pestañas.
   - Patrón: células puras de `this` con contexto explícito (`StreamContext`, `AgentLoopContext`, etc.); el host conserva factories `_xxxCtx()`.
   - Registro de ventanas de contexto movido a `core/contextWindow.ts` (elimina import circular).
@@ -441,8 +441,8 @@ Registro cronológico de cambios, funciones e integraciones del proyecto **Giska
 ## [2.3.0] - 2026-07-29
 
 ### Agregado
-- **Integración con Graphify:**
-  - Botón y endpoint para indexar grafos de conocimiento SQLite (`/extensions/graphify/run`).
+- **Integración con indexación:**
+  - Botón para indexar el grafo de conocimiento del proyecto.
 
 ---
 
