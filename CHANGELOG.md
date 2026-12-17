@@ -1,5 +1,27 @@
 # CHANGELOG — Giskard Assistant (VSCode Extension)
 
+## [Unreleased]
+
+### Agente y herramientas (waves 109-133)
+
+- **Skills del workspace (109, 119):** índice de skills inyectado en el system prompt e indexado recursivo de `SKILL.md` (profundidad 5) con caché por TTL.
+- **Gramáticas nativas de tool calls (110, 129, 130, 132/133):** scanner DSML (DeepSeek) y GLM nativo, parser tolerante a JSON con newlines literales, reparación de `write_file` con comillas sin escapar, y JSON forzado por gramática + few-shot en el loop Ollama.
+- **Web nativa (112, 113b):** tools `web_search` (SearXNG local) y `web_fetch` con guard SSRF, ruteadas también desde el webview y tratadas como read-only.
+- **Compactación y permisos (116, 118):** compactación mecánica del historial y política declarativa de permisos.
+- **Delegación y ejecución (114, 117, 128):** feedback de `exec` con pistas accionables, delegaciones multi-turno con registro visible y auto-ruteo de Python al venv del proyecto.
+- **Salud de proveedores y fallback (122, 126):** cadena de fallback de modelos ante fallo del proveedor y salud NIM real en el picker (`listed != alive`).
+- **Editor y UX (121, 123-125):** generador de mensajes de commit desde staged, notificación de tarea larga + contador de tokens, tool `get_diagnostics` sobre el panel Problemas.
+- **Modelos de razonamiento (131):** modo reasoner con presupuestos de salida ×4 y pasos ×2.
+- **Avisos (105-107):** OpenCode Go vs pay-as-you-go, eliminación del modal de horario peak de DeepSeek y traza de seguimiento diferido.
+- **Sandbox y calidad (108, 111, 109a/109b):** jaula bubblewrap para `exec`/`check`, limpieza de warnings `no-explicit-any`, comandos declarados y registrados sin divergencias, y no perder el content del último chunk con `finish_reason`.
+
+### Infraestructura y repositorio
+
+- **Publicación limpia a GitHub:** workflow de Forgejo Actions (`.forgejo/workflows/sync-github.yml`) que, en cada push a `main` y semanalmente (domingos 04:00), filtra `.planning/`, `.giskard/`, `.sandbox/`, `.archify/`, `.forgejo/`, `.githooks/` y `.github/` y empuja ff-only a GitHub saliendo por el proxy SOCKS5 de Cloudflare WARP.
+- **Runner de Forgejo:** `forgejo-runner v12` en modo host (sin Docker) como servicio systemd, registrado para el repo en Hermes.
+- **Migración de Hermes a Podman:** Forgejo, PostgreSQL y renovación Let's Encrypt pasan a Quadlets de Podman (rootful, red IPv6, backup previo en `/root/backups`); Docker queda deshabilitado.
+- **Gate local:** `npm run verify` verde con **456/456 tests**.
+
 ## [0.9.0] - 2026-11-11
 
 > **Renumeración honesta.** Se retira la línea pública `4.x`: el número no
