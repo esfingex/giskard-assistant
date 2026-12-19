@@ -151,6 +151,17 @@ function handleStreamControlMessage(message) {
                 }
             }
 
+            // Wave 134: sopa de tags = tool call ininteligible, no una respuesta
+            // final. Se re-pide UNA vez con el formato exacto; a la segunda, aviso.
+            var malformedTool = !hadTools && !message.hostManaged && parsedAnswer.malformed === true;
+            if (malformedTool && targetTabId === _activeTabId && !_userStoppedGeneration) {
+                if (typeof retryMalformedToolCall === 'function') {
+                    retryMalformedToolCall(message.model || currentActiveModel);
+                }
+                persistChatHistory();
+                break;
+            }
+
             // Fase 3b: model proposed a plan — show approve/discard UI, do NOT execute tools yet
             // Wave 013 — anti double-dispatch: si el agente host-side ya ejecutó
             // los tool calls (message.hostManaged), el webview NO debe

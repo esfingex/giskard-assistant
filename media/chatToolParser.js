@@ -225,6 +225,37 @@ function repairJsonEnvelope(text, startIndex) {
     return text.slice(startIndex) + '}'.repeat(depth);
 }
 
+/**
+ * Wave 134: la respuesta PARECE un tool call pero parseToolCalls no encontró
+ * ninguno (gramática nativa revuelta, cierre huérfano). Caso real
+ * (nemotron-3.5-super-vl, 2026-12-18): sopa de tags arg_key/arg_value que
+ * quedó pegada en el chat como si fuera la respuesta final.
+ *
+ * Señal conservadora (gemela de core/toolCalls.ts looksLikeMalformedToolCall):
+ * los tags deben pesar ≥ 40% del texto sin espacios. Una respuesta que
+ * explica el formato con un ejemplo entre prosa no se marca. Los tags se
+ * arman por concatenación (la gramática cruda no vive acá).
+ */
+var _toolTagRe = new RegExp(
+    [
+        '</?' + 'tool_call' + '\\b[^>]*>',
+        '</?' + 'arg_(?:key|value|type)>',
+        '\\[/?' + 'END_TOOL' + '\\]',
+        '\\[TOOL_CALL\\]',
+        '<[｜|]\\s*DSML[^>]*>'
+    ].join('|'),
+    'gi'
+);
+
+function looksLikeMalformedToolCall(text) {
+    var compact = String(text || '').replace(/\s+/g, '');
+    if (!compact) return false;
+    var tags = compact.match(_toolTagRe) || [];
+    var tagChars = 0;
+    for (var i = 0; i < tags.length; i++) tagChars += tags[i].length;
+    return tagChars > 0 && tagChars / compact.length >= 0.4;
+}
+
 function parseToolCalls(text) {
     const toolCalls = [];
     const removedRanges = [];
@@ -452,5 +483,9 @@ function parseToolCalls(text) {
         seen[key] = true;
         uniqueCalls.push(normalized);
     }
-    return { cleanText, toolCalls: uniqueCalls };
+    return {
+        cleanText,
+        toolCalls: uniqueCalls,
+        malformed: uniqueCalls.length === 0 && looksLikeMalformedToolCall(text)
+    };
 }

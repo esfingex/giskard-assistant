@@ -229,6 +229,7 @@ function send(isAutoFollowUp) {
         _toolBatchDeferred = false;
         _toolCallDepth = 0;
         _toolReinjectCount = 0;
+        _malformedToolRetries = 0;
         if (typeof resetTurnToolContext === 'function') resetTurnToolContext();
         else _turnToolResults = [];
     }

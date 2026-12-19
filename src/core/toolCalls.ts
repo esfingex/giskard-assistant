@@ -160,6 +160,37 @@ export function extractToolCalls(text: string): HostToolCall[] {
 }
 
 /**
+ * Wave 134: la respuesta PARECE un tool call pero ningún parser la pudo
+ * interpretar. Caso real (nemotron-3.5-super-vl-120b, 2026-12-18): sopa de
+ * tags arg_key/arg_value/arg_type con un cierre huérfano — 0 llamadas y el
+ * texto crudo mostrado en el chat como si fuera la respuesta final.
+ *
+ * Señal conservadora: los tags de tool call deben dominar el texto (≥ 40%,
+ * sin contar espacios). Una respuesta que explica el formato con un ejemplo
+ * entre prosa no se marca: el peso está en la prosa. Los tags se arman por
+ * concatenación (misma regla que toolGrammar: la gramática cruda no va aquí).
+ */
+const TOOL_TAG_RE = new RegExp(
+    [
+        '</?' + 'tool_call' + '\\b[^>]*>',
+        '</?' + 'arg_(?:key|value|type)>',
+        '\\[/?' + 'END_TOOL' + '\\]',
+        '\\[TOOL_CALL\\]',
+        '<[｜|]\\s*DSML[^>]*>'
+    ].join('|'),
+    'gi'
+);
+
+/** `parsedCount` = llamadas que ya extrajo el parser: con al menos una, no hay nada mal formado. */
+export function looksLikeMalformedToolCall(text: string, parsedCount = 0): boolean {
+    if (parsedCount > 0) return false;
+    const compact = (text || '').replace(/\s+/g, '');
+    if (!compact) return false;
+    const tagChars = (compact.match(TOOL_TAG_RE) || []).reduce((sum, tag) => sum + tag.length, 0);
+    return tagChars > 0 && tagChars / compact.length >= 0.4;
+}
+
+/**
  * Herramientas read-only ejecutables por el bucle agéntico host-side.
  * `opencode_delegate` entra acá porque la sesión se crea con permisos de
  * solo lectura (wave 056): no escribe ni ejecuta shell en el workspace.

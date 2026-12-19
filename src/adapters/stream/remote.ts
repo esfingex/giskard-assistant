@@ -21,6 +21,8 @@ import { buildChatRequestBody, parseChatSseData, resolveChatEndpoint } from '../
 import { resolveHistoryKey } from '../../core/chatHistory';
 import { appendAppLog } from '../../core/appLog';
 import { clearAgentActivity } from '../statusBar';
+import { createNativeToolCallAccumulator, synthesizeToolCallText } from '../../core/nativeToolCalls';
+import { logStreamEnd, reportEmptyStream, reportFirstTokenTimeout, reportIdleTimeout } from './turnReport';
 import { fetchWithRetry } from './http';
 import { createThinkingEmitter } from './thinking';
 import { outputBudgetFor } from '../../core/modelProfiles';
@@ -171,6 +173,9 @@ export async function streamFromRemoteApi(
     }, timeoutMs);
 
     let emitter: ReturnType<typeof createThinkingEmitter> | null = null;
+    // Wave 134: tool calls nativas (`delta.tool_calls`) — se ensamblan y se
+    // re-emiten al cierre en la gramática de texto del chat.
+    const nativeCalls = createNativeToolCallAccumulator();
     // Wave 032: finish_reason del proveedor ('length'/'max_tokens' = corte
     // por tope de salida — el texto se truncó de verdad y hay que decirlo).
     let lastFinish: string | undefined;
@@ -286,7 +291,8 @@ export async function streamFromRemoteApi(
                 // a mitad de string). Se registra el finish y el content sigue.
                 lastFinish = delta.finish;
             }
-            if (!delta.content && !delta.reasoning) return;
+            const native = delta.toolCalls;
+            if (!delta.content && !delta.reasoning && !native) return;
 
             if (!firstTokenSeen) {
                 firstTokenSeen = true; // primer token: latido y timer TTFB fuera
@@ -301,6 +307,7 @@ export async function streamFromRemoteApi(
                 armIdleTimer();
             }
             // Razonamiento y contenido pueden venir en el mismo chunk.
+            if (native) nativeCalls.push(native);
             if (delta.reasoning) emitter!.push(delta.reasoning, true);
             if (delta.content) emitter!.push(delta.content, false);
         };
@@ -338,28 +345,27 @@ export async function streamFromRemoteApi(
 
         // Wave 015: cierra el bloque de razonamiento (si quedó abierto) y usa
         // SOLO la respuesta visible para historial, diff y lastBotResponse.
-        const answerText = emitter.finish().answer;
-        // Wave 100: auditoría del turno — qué dijo el modelo y si trajo una
-        // tool call (sin esto, un turno sin tools era invisible en el log).
-        const replyPreview = answerText.replace(/\s+/g, ' ').slice(0, 240);
-        const hasTool = /\[TOOL_CALL\]|<tool_call>|"tool"\s*:|"action"\s*:|"name"\s*:/.test(answerText);
-        appendAppLog(
-            `stream end (${model}): chars=${answerText.length} finish=${lastFinish || 'stop'} tools=${hasTool ? 'yes' : 'no'} reply="${replyPreview}"`
-        );
+        // Wave 134: las tool calls nativas entran al texto visible antes de
+        // cerrar, así history, diff y el parser del webview las ven igual que
+        // una tool call de texto.
+        const nativeText = synthesizeToolCallText(nativeCalls.calls());
+        // Si hubo texto visible antes, el bloque va en su propia línea.
+        if (nativeText) emitter!.push(`${emitter!.answerText.trim() ? '\n' : ''}${nativeText}`, false);
+        const finalText = emitter!.finish();
+        const answerText = finalText.answer;
+        logStreamEnd({
+            model,
+            answer: answerText,
+            thinking: finalText.thinking,
+            finish: lastFinish,
+            nativeToolCalls: nativeCalls.count
+        });
 
         if (!answerText.trim()) {
             // Guard de muerte silenciosa (wave 013): stream vacío sin HTTP error
             // es una caída del proveedor; antes terminaba en streamComplete con
             // burbuja en blanco y el usuario veía "el modelo no dice nada".
-            clearAgentActivity();
-            view.webview.postMessage({
-                type: 'streamError',
-                model,
-                tabId,
-                error:
-                    `⚠️ ${model} respondió con un flujo vacío (0 tokens).\n\n` +
-                    `💡 Puede ser una caída temporal del proveedor o contexto agotado por el tamaño del prompt. Reintenta; si persiste revisa la API Key y la conectividad en Settings ⚙️.`
-            });
+            reportEmptyStream(view, model, tabId, finalText.thinking.length);
             return;
         }
 
@@ -428,16 +434,7 @@ export async function streamFromRemoteApi(
 
         if (isAbortErr(err)) {
             if (timedOut) {
-                const waited = Math.round(timeoutMs / 1000);
-                clearAgentActivity();
-                view.webview.postMessage({
-                    type: 'streamError',
-                    model,
-                    tabId,
-                    error:
-                        `⚠️ Timeout esperando el primer token (${waited}s) de '${model}'.\n\n` +
-                        `💡 La cola de modelos grandes (550B+) en free tier puede tardar más de la cuenta — reintenta, o usa un modelo más pequeño. Si persiste, verifica tu API Key en Settings ⚙️.`
-                });
+                reportFirstTokenTimeout(view, model, tabId, timeoutMs);
                 return;
             }
 
@@ -445,15 +442,7 @@ export async function streamFromRemoteApi(
             // token. No es un abort del usuario: se reporta y se conserva lo
             // parcial (el reader se cancela en finally).
             if (idleTimedOut) {
-                clearAgentActivity();
-                view.webview.postMessage({
-                    type: 'streamError',
-                    model,
-                    tabId,
-                    error:
-                        `⚠️ '${model}' dejó de enviar datos durante ${Math.max(1, Math.round(idleTimeoutMs / 1000))}s.\n\n` +
-                        `💡 La respuesta parcial quedó en el chat. Reintenta o elige otro modelo; si se repite, revisa la conectividad del proveedor.`
-                });
+                reportIdleTimeout(view, model, tabId, idleTimeoutMs);
                 return;
             }
 

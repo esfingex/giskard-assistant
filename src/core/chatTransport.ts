@@ -12,6 +12,7 @@
  */
 
 import type { ChatMessage } from './contextWindow';
+import { nativeToolCallFragments, type NativeToolCallFragment } from './nativeToolCalls';
 
 export type ChatProtocol = 'openai' | 'anthropic' | 'gemini-openai';
 
@@ -44,6 +45,8 @@ export interface ChatDelta {
     error?: string;
     /** finish_reason / stop_reason del proveedor ('length'/'max_tokens' = tope de salida). */
     finish?: string;
+    /** Wave 134: tool calls nativas del proveedor (`delta.tool_calls`). */
+    toolCalls?: NativeToolCallFragment[];
 }
 
 export interface ModelsEndpoint {
@@ -351,6 +354,7 @@ export interface SseJson {
             reasoning?: unknown;
             reasoning_details?: unknown;
             thinking?: unknown;
+            tool_calls?: unknown;
         };
         message?: {
             content?: unknown;
@@ -359,6 +363,7 @@ export interface SseJson {
             reasoning_details?: unknown;
             text?: unknown;
             thinking?: unknown;
+            tool_calls?: unknown;
         };
         text?: unknown;
         finish_reason?: unknown;
@@ -446,6 +451,10 @@ export function parseChatSseData(protocol: ChatProtocol, rawData: string): ChatD
         content: content || undefined,
         reasoning: reasoning || undefined
     };
+    // Wave 134: canal nativo de function calling. La clave sólo viaja si vino
+    // algo (los shape-tests comparan el delta completo).
+    const toolCalls = nativeToolCallFragments(delta.tool_calls);
+    if (toolCalls.length > 0) out.toolCalls = toolCalls;
     // Wave 032: finish solo cuando el proveedor lo informa (la key no viaja
     // siempre: los shape-tests del transporte quedan sin drift).
     const finishReason = choice?.finish_reason || json.finish_reason;

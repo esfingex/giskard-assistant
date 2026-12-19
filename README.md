@@ -13,7 +13,7 @@ Integra directamente modelos locales (**Ollama**), un conector opcional a backen
 
 ## ⚠️ Estado: beta (pre-1.0)
 
-Esta extensión se usa a diario y pasa 456 tests unitarios + tsc + eslint en
+Esta extensión se usa a diario y pasa 479 tests unitarios + tsc + eslint en
 cada push, pero **el número de versión se renumeró a `0.9.x` a propósito**:
 la línea `4.x` anterior no describía madurez medida. Antes de 1.0 falta una
 batería de evaluación de tareas reales (tasa de éxito por modelo) y E2E
@@ -92,7 +92,7 @@ giskard-assistant/
 │       │                        # execSandbox, security, exclusions, contextWindow, chatTransport
 │       └── providers/           # Ruteador e integraciones: NVIDIA, DeepSeek, Kimi, Qwen, OpenAI,
 │                                # Anthropic, Gemini, OpenRouter, OpenCode, backend local, Ollama
-├── tests/                       # 456 tests unitarios/E2E de núcleo (node --test) + fixtures
+├── tests/                       # 479 tests unitarios/E2E de núcleo (node --test) + fixtures
 ├── scripts/uitest/              # Arnés E2E con Chrome/CDP, proveedor fake, escenarios
 ├── evals/                       # Eval harness v2 (10 tareas) y resultados (HISTORY.md)
 ├── package.json                 # Manifiesto de extensión y contribuciones de VS Code

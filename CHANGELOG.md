@@ -2,8 +2,9 @@
 
 ## [Unreleased]
 
-### Agente y herramientas (waves 109-133)
+### Agente y herramientas (waves 109-134)
 
+- **Tool calls nativas y mal formadas (134):** las tool calls que un proveedor devuelve por el canal nativo `delta.tool_calls` se re-emiten en la gramática de texto del chat y se ejecutan por el pipeline de siempre (antes se descartaban y el turno terminaba sin hacer nada). Una respuesta que es un tool call ininteligible (sopa de tags) ya no se muestra como respuesta final: se re-pide una vez con el formato exacto y, si vuelve a fallar, el chat lo avisa. La línea `stream end` del canal de auditoría suma `think=`, `native=` y `malformed=`.
 - **Skills del workspace (109, 119):** índice de skills inyectado en el system prompt e indexado recursivo de `SKILL.md` (profundidad 5) con caché por TTL.
 - **Gramáticas nativas de tool calls (110, 129, 130, 132/133):** scanner DSML (DeepSeek) y GLM nativo, parser tolerante a JSON con newlines literales, reparación de `write_file` con comillas sin escapar, y JSON forzado por gramática + few-shot en el loop Ollama.
 - **Web nativa (112, 113b):** tools `web_search` (SearXNG local) y `web_fetch` con guard SSRF, ruteadas también desde el webview y tratadas como read-only.
@@ -18,7 +19,7 @@
 ### Integración continua
 
 - **CI + VSIX:** el workflow de GitHub Actions corre `verify` + `e2e:core`, empaqueta el `.vsix` con `npm run package` y lo publica como artefacto en cada push. En `main` crea o actualiza automáticamente el GitHub Release `v<version de package.json>` con el `.vsix` adjunto (y un tag `v*` publicado apunta a su propio Release).
-- **Tests:** gate verde con **456/456 tests**.
+- **Tests:** gate verde con **479/479 tests**.
 
 ## [0.9.0] - 2026-11-11
 

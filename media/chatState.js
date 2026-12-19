@@ -158,6 +158,7 @@ let _maxToolRounds = 24; // fusible anti-bucle (wave 023): configurable vía gis
 let _toolContextTokens = 16000; // presupuesto real por tokens (wave 023): lo fija el host según el modelo
 let _turnToolResults = []; // resultados acumulados del turno: [{path, content}] (dedupe por path)
 let _toolBudgetNoticed = false; // aviso de omisión por presupuesto: solo una vez por turno
+let _malformedToolRetries = 0; // wave 134: re-pedidas de un tool call mal formado (máx. 1 por turno del usuario)
 
 var _connBadgeState = { mode: '', tag: '' }; // último connectionMode/connectionTag recibido en modelsList
 

@@ -118,4 +118,42 @@ function buildToolFollowUp() {
     };
 }
 
-/** Flush accumulated tool results (files read, dirs listed, searches) back to the model */
+/**
+ * Wave 134: el modelo emitió un tool call que ningún parser entiende (sopa de
+ * tags nativos). Se re-pide el call con el formato exacto UNA vez por turno
+ * del usuario; a la segunda se avisa y se corta (anti-loop). Devuelve true si
+ * re-envió.
+ */
+var MALFORMED_TOOL_RETRY_PROMPT =
+    'Tu respuesta anterior contiene un tool call mal formado: no se pudo interpretar ni ejecutar. ' +
+    'Vuelve a emitir SOLO el tool call, sin texto ni explicaciones alrededor, copiando esta ' +
+    'estructura exacta (un bloque por tool):\n' +
+    '[TOOL_CALL]{"tool":"<nombre>","args":{<argumentos JSON>}}[/END_TOOL]';
+
+function retryMalformedToolCall(model) {
+    var name = String(model || '').replace(/</g, '&lt;');
+    if (_malformedToolRetries >= 1) {
+        appendSystemMessage(
+            '⚠️ <code>' +
+                name +
+                '</code> emitió dos veces un tool call mal formado y no se pudo ejecutar. ' +
+                'El texto crudo quedó en la burbuja: probá con otro modelo o pedile la respuesta sin usar tools.',
+            '⚠️'
+        );
+        return false;
+    }
+    _malformedToolRetries++;
+    appendSystemMessage(
+        '🔧 <code>' +
+            name +
+            '</code> emitió un tool call mal formado. Reintento pidiéndole el formato exacto…',
+        '🔧'
+    );
+    if (promptInput) {
+        promptInput.value = MALFORMED_TOOL_RETRY_PROMPT;
+        setTimeout(function () {
+            send(true); // isAutoFollowUp=true: conserva la pregunta original del turno
+        }, 300);
+    }
+    return true;
+}
